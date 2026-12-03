@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mobility browser checks</title>
+<style>
+body{margin:20px;font:15px/1.45 system-ui;color:#20372c;background:#f4f6ef}
+h1{margin:.4em 0} iframe{border:1px solid #b4c1b5;display:block;background:white}
+button,select{font:inherit;padding:.45em} #results{white-space:pre-wrap}
+.pass{color:#245b29}.fail{color:#a12b25}
+</style>
+<h1>Mobility browser checks</h1>
+<p id="results" role="status">Checking viewport layouts and controls…</p>
+<label>Preview <select id="viewport"></select></label>
+<label>Mode <select id="mode"><option>Learn</option><option>Inspect</option><option>Library</option></select></label>
+<div id="view"></div>
+<script id="app" type="text/plain">APP_BASE64</script>
+<script>
+const dimensions = [[320,568],[360,640],[390,844],[430,932],[844,390],[768,1024],[1440,900]];
+const [results, viewport, mode, view] = ['results','viewport','mode','view'].map(id => document.getElementById(id));
+const app = new TextDecoder().decode(Uint8Array.from(atob(document.getElementById('app').textContent), c => c.charCodeAt(0)));
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+function assert(condition, name) { if (!condition) throw Error(name); }
+function button(root, name) {
+  return Array.from(root.querySelectorAll('button')).find(b => b.textContent.trim() === name || b.getAttribute('aria-label') === name);
+}
+async function waitFor(fn, label) {
+  const end = performance.now() + 2400;
+  while (performance.now() < end) {
+    const result = fn();
+    if (result) return result;
+    await pause(15);
+  }
+  throw Error('Timed out: ' + label);
+}
+function change(node, value) {
+  const win = node.ownerDocument.defaultView;
+  const prototype = node instanceof win.HTMLSelectElement ? win.HTMLSelectElement.prototype : win.HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value);
+  node.dispatchEvent(new win.Event('input', { bubbles: true }));
+  node.dispatchEvent(new win.Event('change', { bubbles: true }));
+}
+function installFixture({ reduced, speech, fakeClock }) {
+  if (reduced) {
+    const original = matchMedia.bind(window);
+    window.matchMedia = query => query.includes('prefers-reduced-motion')
+      ? Object.assign(new EventTarget(), { matches: true, media: query })
+      : original(query);
+  }
+  if (fakeClock) {
+    let timestamp = 0;
+    let id = 0;
+    const callbacks = new Map();
+    Object.defineProperty(performance, 'now', { value: () => timestamp });
+    window.requestAnimationFrame = callback => { callbacks.set(++id, callback); return id; };
+    window.cancelAnimationFrame = id => callbacks.delete(id);
+    window.testClock = {
+      advance(ms) {
+        timestamp += ms;
+        const pending = [...callbacks.values()];
+        callbacks.clear();
+        pending.forEach(callback => callback(timestamp));
+      },
+      pending: () => callbacks.size,
+    };
+  }
+  if (speech === 'unavailable') {
+    Object.defineProperty(window, 'speechSynthesis', { value: undefined });
+  } else if (speech === 'mock') {
+    const state = { utterances: [], cancellations: 0, reads: 0 };
+    window.speechFixture = state;
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      getVoices() { return ++state.reads === 1 ? [] : [{ lang: 'en', default: true }]; },
+      speak(utterance) { state.utterances.push(utterance); },
+      cancel() { state.cancellations++; },
+    }});
+  }
+}
+async function mount(width, height, fixture = {}) {
+  const frame = document.createElement('iframe');
+  frame.title = 'Mobility preview ' + width + ' × ' + height;
+  frame.width = width; frame.height = height;
+  const setup = '<base href="about:srcdoc"><script>(' + installFixture.toString() + ')(' + JSON.stringify(fixture) + ')<\/script>';
+  frame.srcdoc = app.replace('<head>', '<head>' + setup);
+  view.replaceChildren(frame);
+  await waitFor(() => frame.contentDocument?.querySelector('nav a[href="#learn"]'), 'application');
+  return frame;
+}
+async function go(frame, name) {
+  const doc = frame.contentDocument;
+  if (name === 'Library') {
+    doc.querySelector('nav a[href="#library"]').click();
+    return waitFor(() => doc.querySelectorAll('li').length === 22, 'catalogue');
+  }
+  if (!doc.querySelector('#mode-' + name)) {
+    doc.querySelector('nav a[href="#learn"]').click();
+    await waitFor(() => doc.querySelector('#mode-' + name), 'studio tab');
+  }
+  doc.querySelector('#mode-' + name).click();
+  return waitFor(() => doc.querySelector('#panel-' + name + ':not([hidden])'), name);
+}
+function inView(node, width, height) {
+  if (!node) return false;
+  const { top, bottom, left, right } = node.getBoundingClientRect();
+  return top >= -1 && left >= -1 && bottom <= height + 1 && right <= width + 1;
+}
+function layout(doc, panel, width, height, selectors, state) {
+  const overflow = Array.from(doc.querySelectorAll('body *')).filter(node => node.getBoundingClientRect().right > width + 1)
+    .slice(0, 6).map(node => node.tagName + '.' + (node.getAttribute('class') || '') + '=' + Math.round(node.getBoundingClientRect().right));
+  assert(doc.documentElement.scrollWidth <= width, state + ' overflow at ' + width + ' (' + doc.documentElement.scrollWidth + '): ' + overflow.join(', '));
+  for (const selector of selectors) {
+    const node = typeof selector === 'function' ? selector(panel) : panel.querySelector(selector);
+    assert(inView(node, width, height), state + ' control outside ' + width + '×' + height + ' (' +
+      (node?.textContent.trim() || node?.getAttribute('aria-label') || selector) + ', y=' +
+      Math.round(node?.getBoundingClientRect().bottom) + ')');
+  }
+}
+async function layouts() {
+  for (const [width, height] of dimensions) {
+    const frame = await mount(width, height, { fakeClock: true });
+    const doc = frame.contentDocument;
+    let panel = await go(frame, 'Learn');
+    const essential = ['svg[role="img"]', '[data-cue]', 'button[aria-label="Next step"]', 'select', root => button(root, 'Voice')];
+    layout(doc, panel, width, height, [...essential, root => button(root, 'Play step')], 'Learn idle');
+    button(panel, 'Next step').click();
+    await waitFor(() => panel.textContent.includes('Lift your hips'), 'lift step');
+    button(panel, 'Play step').click();
+    await waitFor(() => button(panel, 'Pause'), 'active step');
+    frame.contentWindow.testClock.advance(250);
+    layout(doc, panel, width, height, [...essential, root => button(root, 'Pause')], 'Learn active');
+    panel = await go(frame, 'Inspect');
+    const inspect = ['svg[role="img"]', 'input[type="range"]', 'button[aria-label="Next checkpoint"]'];
+    layout(doc, panel, width, height, [...inspect, root => button(root, 'Play')], 'Inspect idle');
+    button(panel, 'Play').click();
+    await waitFor(() => button(panel, 'Pause'), 'active inspection');
+    layout(doc, panel, width, height, [...inspect, root => button(root, 'Pause')], 'Inspect active');
+    results.textContent += '\nPASS ' + width + ' × ' + height + ' — Learn and Inspect, idle and active.';
+  }
+}
+async function interaction() {
+  const frame = await mount(390, 844, { reduced: true, speech: 'mock', fakeClock: true });
+  const doc = frame.contentDocument;
+  const win = frame.contentWindow;
+  const clock = win.testClock;
+  const speech = win.speechFixture;
+  const { pending, advance } = clock;
+  assert(doc.querySelectorAll('main li').length === 22, 'initial catalogue');
+  assert(doc.querySelectorAll('main li a').length === 1, 'only one available exercise');
+  doc.querySelector('main li a').click();
+  const learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'exercise from catalogue');
+  assert(doc.querySelectorAll('[role="tab"]').length === 2, 'two modes');
+  for (const tab of doc.querySelectorAll('[role="tab"]')) {
+    assert(doc.getElementById(tab.getAttribute('aria-controls')), 'tabpanel reference');
+  }
+  assert(learn.textContent.includes('Static poses'), 'reduced motion static cue');
+  assert(pending() === 0 && speech.utterances.length === 0, 'motion and voice start off');
+  const pose = () => learn.querySelector('g[data-segment="near-thigh"]').getAttribute('transform');
+  const startingPose = pose();
+  button(learn, 'Voice').click();
+  await waitFor(() => speech.utterances.length === 1, 'initial speech with an empty voice list');
+  button(learn, 'Next step').click();
+  await waitFor(() => pose() !== startingPose, 'step changes static pose');
+  assert(speech.cancellations === 1 && speech.utterances.at(-1).voice, 'cancel and loaded voice');
+  const normal = pose();
+  learn.querySelector('input[type="checkbox"]').click();
+  await waitFor(() => pose() !== normal, 'smaller lift changes pose');
+  button(learn, 'Play step').click();
+  await waitFor(() => button(learn, 'Pause'), 'play step');
+  advance(300);
+  await pause(20);
+  const beforePause = pose();
+  button(learn, 'Pause').click();
+  await waitFor(() => button(learn, 'Resume'), 'pause');
+  advance(300);
+  assert(pose() === beforePause && pending() === 0, 'pause freezes pose');
+  button(learn, 'Resume').click();
+  await waitFor(() => button(learn, 'Pause'), 'resume');
+  advance(600);
+  await waitFor(() => button(learn, 'Resume'), 'foreground stall pause');
+  assert(pose() === beforePause && pending() === 0, 'stall preserves pose');
+  button(learn, 'Resume').click();
+  await waitFor(() => button(learn, 'Pause'), 'resume after stall');
+  Object.defineProperty(doc, 'hidden', { value: true, configurable: true });
+  doc.dispatchEvent(new win.Event('visibilitychange'));
+  await waitFor(() => button(learn, 'Resume'), 'visibility pause');
+  assert(speech.cancellations >= 4 && pending() === 0 && pose() === beforePause, 'hidden tab cancels voice and frames');
+  Object.defineProperty(doc, 'hidden', { value: false, configurable: true });
+  doc.dispatchEvent(new win.Event('visibilitychange'));
+  assert(pending() === 0, 'no hidden-tab autoresume');
+  button(learn, 'Full demo').click();
+  await waitFor(() => button(learn, 'Play demo'), 'full demo');
+  change(learn.querySelector('select'), '1.25');
+  await waitFor(() => learn.textContent.includes('4.8 s'), 'speed-derived duration');
+  const readCount = speech.utterances.length;
+  button(learn, 'Play demo').click();
+  await waitFor(() => speech.utterances.length > readCount, 'continuous speech');
+  speech.utterances.at(-1).onerror();
+  await waitFor(() => learn.textContent.includes('Speech could not play'), 'speech error falls back to written cues');
+  learn.querySelectorAll('details')[1].open = true;
+  button(learn, 'Inspect the movement').click();
+  const inspect = await waitFor(() => doc.querySelector('#panel-Inspect:not([hidden])'), 'Inspect shortcut');
+  assert(doc.activeElement.id === 'mode-Inspect' && pending() === 0, 'shortcut focus and outgoing frame cleanup');
+  const slider = inspect.querySelector('input[type="range"]');
+  assert(slider.value === '0' && inspect.querySelector('select').value === '1', 'independent Inspect start and speed');
+  button(inspect, 'Next checkpoint').click();
+  await waitFor(() => slider.value === '500', 'next checkpoint');
+  button(inspect, 'Previous checkpoint').click();
+  await waitFor(() => slider.value === '0', 'previous checkpoint');
+  change(slider, '1200');
+  await waitFor(() => slider.getAttribute('aria-valuetext')?.includes('1.2 of 6'), 'seek with accessible value');
+  change(inspect.querySelectorAll('select')[1], 'feet');
+  await waitFor(() => inspect.querySelector('svg[role="img"]').getAttribute('aria-label').includes('Foot-end'), 'camera change');
+  assert(slider.value === '1200', 'camera preserves the pose');
+  button(inspect, 'Knees inward').click();
+  await waitFor(() => inspect.querySelectorAll('svg[role="img"]').length === 2, 'matched comparison');
+  assert(inspect.textContent.includes('Standard') && inspect.textContent.includes('Knees inward'), 'comparison text labels');
+  doc.querySelector('#mode-Inspect').focus();
+  doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key:'ArrowLeft', bubbles:true, cancelable:true }));
+  await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'keyboard Learn tab');
+  assert(doc.activeElement.id === 'mode-Learn' && learn.textContent.includes('Set up'), 'keyboard focus and clean Learn start');
+
+  const withoutAudio = await mount(390, 844, { speech: 'unavailable' });
+  const silentLearn = await go(withoutAudio, 'Learn');
+  assert(button(silentLearn, 'Voice').disabled && silentLearn.textContent.includes('Voice is unavailable'), 'missing speech fallback');
+  results.textContent += '\nPASS catalogue, static/reduced-motion steps, partial range, playback, speed, seeking, camera, comparison, focus and keyboard tabs, speech availability/error/cancellation, stall and visibility.';
+}
+async function display() {
+  const frame = await mount(...dimensions[Number(viewport.value)]);
+  await go(frame, mode.value);
+}
+dimensions.forEach(([width, height], index) => viewport.add(new Option(width + ' × ' + height, index)));
+viewport.disabled = mode.disabled = true;
+(async () => {
+  try {
+    await layouts();
+    await interaction();
+    results.textContent = results.textContent.replace('Checking viewport layouts and controls…','All browser checks passed.');
+    results.className = 'pass';
+  } catch (error) {
+    results.textContent += '\nFAIL ' + error.message;
+    results.className = 'fail';
+  } finally {
+    viewport.disabled = mode.disabled = false;
+    viewport.value = 2; await display();
+  }
+})();
+viewport.addEventListener('change', display);
+mode.addEventListener('change', display);
+</script>
