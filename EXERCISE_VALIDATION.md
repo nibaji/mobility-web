@@ -9,15 +9,15 @@ All modules remain **provisional**. The source references live with each exercis
 | 03 | Seated neck turns | Animated | Review rotation axis and separation from shoulder rotation. |
 | 04 | Forward shoulder rolls | Animated | Confirm the chart intends shoulder-girdle rolls and review excursion. |
 | 05 | Backward shoulder rolls | Animated | Assess reverse path, shoulder excursion and neck position. |
-| 06 | Stick-assisted shoulder raise | Animated alternative | Confirm wand path, grip, and range. |
+| 06 | Stick-assisted shoulder raise | Animated alternative | Confirm wand path, grip, and range; note AAOS guide teaches clasped-hand flexion and stick rotation. |
 | 07 | One-arm wall slide | Animated alternative | Confirm free-hand placement and intended wall-slide pattern. |
 | 08 | Forearm wall slide | Animated alternative | Confirm intended wall drill and forearm positioning. |
-| 09 | Prone I, Y, T and W raises | Animated | Verify arm angles, hand orientation, supported forehead and small lift. |
+| 09 | Prone I, Y, T and W raises | Animated | Verify arm angles, thumb-up/palms-inward hand cues, supported forehead and small lift. |
 | 10 | Modified scapular push-up | Labelled static guide | Validate scapulothoracic movement with a rear view before animating. |
-| 11 | Hands-and-knees upper-back rotation | Animated | Review hand-to-head path, upper-back turn and fixed support. |
+| 11 | Hands-and-knees upper-back rotation | Animated | Review hand-to-temple path, axial upper-back/head turn and fixed support. |
 | 12 | Cat and Camel | Animated | Review spinal and pelvic articulation, neck following and range. |
 | 13 | Bent-knee fall-out | Animated alternative | Confirm the chart's floor hip sequence and review working-foot pivot. |
-| 14 | Prone scorpion preparation | Labelled static guide | Validate pelvis and trunk rotation before illustrating a full cross-body reach. |
+| 14 | Prone scorpion preparation | Labelled static guide | Validate pelvis and trunk rotation before illustrating a full cross-body reach; static guide shows sagittal knee flexion only. |
 | 15 | Supported forward and backward leg swing | Animated | Review standing knee, hip swing and foot clearance. |
 | 16 | Supported side-to-side leg swing | Animated | Review cross-body clearance and balance support. |
 | 17 | Supported open-the-gate march | Animated alternative | Confirm intended lateral action and review hip rotation. |
@@ -35,4 +35,4 @@ For the modified scapular push-up, the rear view marks the inward and outward bl
 
 ## Engineering evidence
 
-The catalogue sheet renders 88 SVG snapshots from the running renderer and the bridge sheet shows six side-view poses and matched technique comparisons. Automated geometry samples every new limb in all variants, checks the Cat and Camel spine and contacts, and checks selected support contacts on the standing, wall and ankle drills. Geometry tests verify drawing constraints. Physical-device usability, actual voice audio, motion and joint interpretation, and appropriate ranges still need human review.
+The catalogue sheet renders 88 SVG snapshots from the running renderer and the bridge sheet shows six side-view poses and matched technique comparisons. Automated geometry samples every limb and rigid foot in all variants across 41–201 samples, verifies zero ground/wall penetration, verifies loop-boundary and mid-cycle continuity on all animated modules, checks Cat and Camel spine chords and contacts, checks standing/wall/seated support contacts, and verifies viewBox framing and meaningful pixel separation across all matched Standard-vs-Mistake comparisons. Geometry tests verify drawing constraints. Physical-device usability, actual voice audio, real-world clinical suitability, and confirmation of the eight ambiguous chart interpretations still require specialist human review.

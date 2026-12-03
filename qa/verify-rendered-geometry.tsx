@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Instructor } from '../src/bridge/Instructor';
+import { ExerciseFigure } from '../src/exercises/Figure';
+import { exercises } from '../src/catalogue';
+import type { View } from '../src/exercises/movement';
 
 function measure(markup: string, segment: string) {
   const path = markup.match(new RegExp(`data-segment="${segment}"[^>]*><path d="([^"]+)"`))?.[1];
@@ -12,6 +15,35 @@ function measure(markup: string, segment: string) {
 
 function footTransforms(markup: string) {
   return Array.from(markup.matchAll(/data-contact="(?:near|far)-foot" transform="([^"]+)"/g), ([, transform]) => transform);
+}
+
+function extractRenderedPoints(markup: string) {
+  const points: Array<[number, number]> = [];
+  for (const m of markup.matchAll(/translate\(([\d.-]+)\s+([\d.-]+)\)\s*rotate\(([\d.-]+)\)">\s*<path d="M0\s+[\d.-]+\s+Q[\d.-]+\s+[\d.-]+\s+([\d.-]+)/g)) {
+    const x = Number(m[1]);
+    const y = Number(m[2]);
+    const deg = Number(m[3]) * Math.PI / 180;
+    const len = Number(m[4]);
+    points.push([x, y], [x + len * Math.cos(deg), y + len * Math.sin(deg)]);
+  }
+  for (const m of markup.matchAll(/<(?:circle|ellipse)[^>]*cx="([\d.-]+)"[^>]*cy="([\d.-]+)"/g)) {
+    const x = Number(m[1]);
+    const y = Number(m[2]);
+    if (x === 395 && y === 55) continue;
+    points.push([x, y]);
+  }
+  return points;
+}
+
+function maxPointShift(markupA: string, markupB: string) {
+  const ptsA = extractRenderedPoints(markupA);
+  const ptsB = extractRenderedPoints(markupB);
+  assert.equal(ptsA.length, ptsB.length, 'Comparison point count mismatch');
+  let maxShift = 0;
+  for (let i = 0; i < ptsA.length; i++) {
+    maxShift = Math.max(maxShift, Math.hypot(ptsA[i][0] - ptsB[i][0], ptsA[i][1] - ptsB[i][1]));
+  }
+  return maxShift;
 }
 
 export function verifyRenderedGeometry() {
@@ -38,5 +70,36 @@ export function verifyRenderedGeometry() {
   const feet = (markup: string) => Array.from(markup.matchAll(/<path d="M([^"]+) h18 l3 12 q-12 10 -24 0Z"/g), ([, position]) => position);
   assert.equal(feet(standard).length, 2);
   assert.deepEqual(feet(standard), feet(drift));
-  console.log('SVG regression passed: 33 side poses with fixed 105/100-unit limbs and planted feet, plus matched foot-end comparisons.');
+
+  // Verify camera framing (no viewBox clipping) and meaningful mistake comparison separation across all 22 modules.
+  for (const ex of exercises) {
+    if (ex.kind !== 'catalogue') continue;
+    for (const angle of ex.instruction.angles) {
+      for (const t of [0, 0.16, 0.25, 0.5, 0.75, 1]) {
+        const markup = renderToStaticMarkup(
+          <ExerciseFigure id={ex.movement} label={ex.instruction.conventionalName} progress={t} angle={angle.id as View} variant="standard" overlay="contacts" />,
+        );
+        for (const [x, y] of extractRenderedPoints(markup)) {
+          assert.ok(x >= 0 && x <= 480, `Horizontal clipping on ${ex.number} (${angle.id} @ ${t}): x=${x}`);
+          assert.ok(y >= 4 && y <= 266, `Vertical clipping on ${ex.number} (${angle.id} @ ${t}): y=${y}`);
+        }
+      }
+    }
+
+    const mistake = ex.instruction.examples.find(e => e.id === 'mistake');
+    assert.ok(mistake?.comparison, `Missing mistake comparison on ${ex.number}`);
+    const t = mistake.comparison.time / ex.instruction.duration;
+    const angle = mistake.comparison.angle;
+    const stdMarkup = renderToStaticMarkup(
+      <ExerciseFigure id={ex.movement} label={ex.instruction.conventionalName} progress={t} angle={angle} variant="standard" overlay="alignment" />,
+    );
+    const misMarkup = renderToStaticMarkup(
+      <ExerciseFigure id={ex.movement} label={ex.instruction.conventionalName} progress={t} angle={angle} variant="mistake" overlay="alignment" />,
+    );
+    assert.notEqual(stdMarkup, misMarkup, `Identical mistake SVG on ${ex.number}`);
+    const shift = maxPointShift(stdMarkup, misMarkup);
+    assert.ok(shift >= 4, `Mistake comparison visually indistinguishable (${shift.toFixed(1)}px) on ${ex.number} in ${angle} view`);
+  }
+
+  console.log('SVG regression passed: bridge invariants plus all 21 catalogue modules verified for framing and comparison separation.');
 }
