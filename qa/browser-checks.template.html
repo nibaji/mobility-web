@@ -83,7 +83,7 @@ async function mount(width, height, fixture = {}) {
   const setup = '<base href="about:srcdoc"><script>(' + installFixture.toString() + ')(' + JSON.stringify(fixture) + ')<\/script>';
   frame.srcdoc = app.replace('<head>', '<head>' + setup);
   view.replaceChildren(frame);
-  await waitFor(() => frame.contentDocument?.querySelector('nav a[href="#learn"]'), 'application');
+  await waitFor(() => frame.contentDocument?.querySelector('nav a[href$="/learn"]'), 'application');
   return frame;
 }
 async function go(frame, name) {
@@ -93,7 +93,7 @@ async function go(frame, name) {
     return waitFor(() => doc.querySelectorAll('li').length === 22, 'catalogue');
   }
   if (!doc.querySelector('#mode-' + name)) {
-    doc.querySelector('nav a[href="#learn"]').click();
+    doc.querySelector('nav a[href$="/learn"]').click();
     await waitFor(() => doc.querySelector('#mode-' + name), 'studio tab');
   }
   doc.querySelector('#mode-' + name).click();
@@ -145,8 +145,8 @@ async function interaction() {
   const speech = win.speechFixture;
   const { pending, advance } = clock;
   assert(doc.querySelectorAll('main li').length === 22, 'initial catalogue');
-  assert(doc.querySelectorAll('main li a').length === 1, 'only one available exercise');
-  doc.querySelector('main li a').click();
+  assert(doc.querySelectorAll('main li a').length === 22, 'all exercises link to instruction');
+  doc.querySelector('main li a[href$="/22/learn"]').click();
   const learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'exercise from catalogue');
   assert(doc.querySelectorAll('[role="tab"]').length === 2, 'two modes');
   for (const tab of doc.querySelectorAll('[role="tab"]')) {
@@ -219,6 +219,21 @@ async function interaction() {
   await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'keyboard Learn tab');
   assert(doc.activeElement.id === 'mode-Learn' && learn.textContent.includes('Set up'), 'keyboard focus and clean Learn start');
 
+  const tour = await mount(430,932,{fakeClock: true});
+  const tourDoc = tour.contentDocument;
+  for (let id = 1; id <= 22; id++) {
+    await go(tour,'Library');
+    const path = '/'+String(id).padStart(2,'0')+'/learn';
+    tourDoc.querySelector(`main li a[href$="${path}"]`).click();
+    const lesson = await waitFor(() => tourDoc.querySelector('#panel-Learn:not([hidden])'), 'Exercise '+id);
+    button(lesson,'Next step').click();
+    const inspectPanel = await go(tour,'Inspect');
+    assert(inspectPanel.querySelector('svg[role="img"]'), 'Instructor rendered for '+id);
+    const isStatic = id === 10 || id === 14;
+    assert(Boolean(button(inspectPanel,'Play')) !== isStatic, 'Playback availability '+id);
+    button(inspectPanel,'Next checkpoint').click();
+  }
+  results.textContent += '\nPASS all 22 exercise URLs, steps, inspection and static/animation status.';
   const withoutAudio = await mount(390, 844, { speech: 'unavailable' });
   const silentLearn = await go(withoutAudio, 'Learn');
   assert(button(silentLearn, 'Voice').disabled && silentLearn.textContent.includes('Voice is unavailable'), 'missing speech fallback');

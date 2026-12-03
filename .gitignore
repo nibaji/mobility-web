@@ -2,3 +2,10 @@ node_modules/
 dist/
 .pnpm-store/
 .DS_Store
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+*.bundle

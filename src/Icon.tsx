@@ -6,8 +6,6 @@ const paths: Record<string, ReactNode> = {
   inspect: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M10.5 8v5M8 10.5h5"/></>,
   play: <path d="m9 5 11 7-11 7z" fill="currentColor"/>,
   pause: <path d="M9 5v14m6-14v14" strokeWidth="3"/>,
-  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></>,
-  moon: <path d="M20 14a8 8 0 0 1-10-10 8.4 8.4 0 1 0 10 10Z"/>,
   right: <path d="M4 12h15m-6-6 6 6-6 6"/>,
   left: <path d="M20 12H5m6 6-6-6 6-6"/>,
   audio: <><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></>,

@@ -2,74 +2,114 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Studio } from './instruction/Studio';
 import type { Mode } from './instruction/Studio';
+import type { RenderInstruction } from './instruction/definition';
 import { Instructor } from './bridge/Instructor';
+import { ExerciseFigure } from './exercises/Figure';
+import type { Example, View } from './exercises/Figure';
 import { categories, exercises } from './catalogue';
+import type { Exercise } from './catalogue';
+import { exerciseHref, routeFromHash } from './navigation';
 import { Icon } from './Icon';
 import styles from './app.module.css';
 import './theme.css';
+import { applyUpdate, canUpdate, registerOffline, subscribeUpdate } from './offline';
 
-type Route = Mode | 'Library';
-
-function routeAtHash(): Route {
-  switch (window.location.hash) {
-    case '#learn': return 'Learn';
-    case '#inspect': return 'Inspect';
-    default: return 'Library';
-  }
-}
+type Theme = 'system' | 'light' | 'dark';
 
 function subscribeRoute(listener: () => void) {
   window.addEventListener('hashchange', listener);
   return () => window.removeEventListener('hashchange', listener);
 }
 
-const featuredExercise = exercises.find((exercise) => exercise.instruction);
-if (!featuredExercise?.instruction) throw new Error('Missing featured instruction');
-const { instruction } = featuredExercise;
-
 function Library() {
   return <div className={styles.library}>
     <div className={styles.libraryHeading}>
       <p className={styles.eyebrow}>22 EXERCISES</p>
       <h1>Exercise library</h1>
-      <p>Browse the full mobility sequence by movement area.</p>
+      <p>Choose an exercise to learn the setup, movement and technique.</p>
     </div>
-    <a href="#learn" className={styles.feature}>
-      <Instructor progress={.39} angle={instruction.defaultAngle} variant={instruction.defaultVariant} />
+    <a href={exerciseHref(22)} className={styles.feature}>
+      <Instructor progress={.39} angle="side" variant="standard" />
       <div>
-        <span className={styles.eyebrow}>AVAILABLE TO TRY</span>
-        <h2>{instruction.conventionalName}</h2>
-        <span>Open exercise {featuredExercise?.number} <Icon name="right" /></span>
+        <span className={styles.eyebrow}>FLOOR STRENGTH</span>
+        <h2>Glute Bridge</h2>
+        <span>Open exercise 22 <Icon name="right" /></span>
       </div>
     </a>
     <div className={styles.categoryGrid}>
-      {categories.map(({ name, range, description }) => <section className={styles.category} key={name}>
+      {categories.map(({ name, range }) => <section className={styles.category} key={name}>
         <h2>{name}</h2>
-        <p>{description}</p>
         <ul>{exercises.filter(({ id }) => id >= range[0] && id <= range[1]).map((exercise) => <li key={exercise.id}>
           <span className={styles.number}>{exercise.number}</span>
-          {exercise.instruction ? <a href="#learn">{exercise.title}</a> : <span>{exercise.title}</span>}
-          <span className={styles.status}>{exercise.status}</span>
+          <a href={exerciseHref(exercise.id)}>{exercise.title}</a>
+          <span className={styles.status}>{exercise.alternative ? 'Alternative' : exercise.availability === 'static' ? 'Illustrated guide' : 'Animation'}</span>
         </li>)}</ul>
       </section>)}
     </div>
   </div>;
 }
 
+function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
+  function setMode(next: Mode) {
+    window.location.hash = exerciseHref(exercise.id,next);
+  }
+  const [Renderer] = useState(() => {
+    if (exercise.kind !== 'catalogue') return undefined;
+    return function MovementFigure(props: RenderInstruction<View,Example>) {
+      return <ExerciseFigure {...props} id={exercise.movement} label={exercise.instruction.conventionalName} />;
+    };
+  });
+  const { instruction } = exercise;
+  return <>
+    <div className={styles.exercise}>
+      <a className={styles.back} href="#library"><Icon name="left" /> Exercise library</a>
+      <p className={styles.eyebrow}>EXERCISE {exercise.number}<span>·</span>{exercise.alternative ? 'CONVENTIONAL ALTERNATIVE' : 'PROVISIONAL GUIDE'}</p>
+      <h1>{instruction.conventionalName}</h1>
+      <p className={styles.description}>{exercise.title}</p>
+      {exercise.alternative && <details className={styles.interpretation}><summary>About this chart interpretation</summary><p>{exercise.alternative}</p></details>}
+    </div>
+    {exercise.kind === 'bridge' ? <Studio instruction={exercise.instruction} renderer={Instructor} mode={mode} setMode={setMode} />
+      : Renderer && <Studio instruction={exercise.instruction} renderer={Renderer} mode={mode} setMode={setMode} />}
+  </>;
+}
+
+function loadTheme(): Theme {
+  try {
+    const value = window.localStorage.getItem('mobility.theme');
+    if (value === 'light' || value === 'dark') return value;
+  } catch { /* The app works with storage disabled. */ }
+  return 'system';
+}
+
+function UpdateNotice() {
+  const update = useSyncExternalStore(subscribeUpdate, canUpdate);
+  return update && <p className={styles.update}>An updated guide is ready. <button type="button" onClick={applyUpdate}>Reload to update</button></p>;
+}
+
 function App() {
-  const route = useSyncExternalStore(subscribeRoute, routeAtHash);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const hash = useSyncExternalStore(subscribeRoute, () => window.location.hash);
+  const route = routeFromHash(hash);
+  const exercise = route ? exercises[route.id-1] : undefined;
+  const [theme, setTheme] = useState(loadTheme);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [route]);
+  }, [hash]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    const preference = matchMedia('(prefers-color-scheme: dark)');
+    function apply() {
+      document.documentElement.dataset.theme = theme === 'system' ? (preference.matches ? 'dark' : 'light') : theme;
+    }
+    apply();
+    preference.addEventListener('change', apply);
+    return () => preference.removeEventListener('change', apply);
   }, [theme]);
 
-  function setMode(mode: Mode) {
-    window.location.hash = mode.toLowerCase();
+  function updateTheme(next: string) {
+    if (next !== 'system' && next !== 'light' && next !== 'dark') return;
+    setTheme(next);
+    try { window.localStorage.setItem('mobility.theme', next); } catch { /* Restricted storage. */ }
   }
 
   return <>
@@ -81,30 +121,24 @@ function App() {
       <div className={styles.headerInner}>
         <a className={styles.brand} href="#library"><span><Icon name="brand" /></span>Mobility</a>
         <nav aria-label="Main navigation" className={styles.nav}>
-          <a href="#library" aria-current={route === 'Library' ? 'page' : undefined}>Library</a>
-          <a href="#learn" aria-current={route !== 'Library' ? 'page' : undefined}>Studio</a>
+          <a href="#library" aria-current={!route ? 'page' : undefined}>Library</a>
+          <a href={exerciseHref(exercise?.id ?? 22)} aria-current={route ? 'page' : undefined}>Studio</a>
         </nav>
-        <button type="button" className={styles.themeButton} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-        </button>
+        <select className={styles.appearance} aria-label="Appearance" value={theme}
+          onChange={(event) => updateTheme(event.target.value)}>
+          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className={styles.main}>
-      {route === 'Library' ? <Library /> : <>
-        <div className={styles.exercise}>
-          <a className={styles.back} href="#library"><Icon name="left" /> Exercise library</a>
-          <p className={styles.eyebrow}>EXERCISE {featuredExercise?.number}</p>
-          <h1>{instruction.conventionalName}</h1>
-          <p className={styles.description}>{featuredExercise?.title}</p>
-        </div>
-        <Studio instruction={instruction} renderer={Instructor} mode={route} setMode={setMode} />
-      </>}
+      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} mode={route.mode} /> : <Library />}
     </main>
-    <footer className={styles.footer}><span>Mobility</span><span>Instructional prototype</span></footer>
+    <UpdateNotice />
+    <footer className={styles.footer}><span>Mobility</span><span>Instructional preview</span></footer>
   </>;
 }
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root');
 createRoot(root).render(<App />);
+registerOffline();

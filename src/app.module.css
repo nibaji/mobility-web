@@ -5,8 +5,6 @@
 .nav { display: flex; gap: var(--space-3); align-self: stretch; }
 .nav a { display: flex; min-height: var(--touch); align-items: center; padding: 0 var(--space-2); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: .875rem; font-weight: 600; }
 .nav a[aria-current='page'] { color: var(--ink); border-color: var(--accent); }
-.themeButton { display: grid; place-items: center; justify-self: end; width: var(--touch); height: var(--touch); background: transparent; border: 1px solid var(--line); border-radius: 50%; }
-.themeButton:hover { background: var(--soft); }
 .main { max-width: calc(var(--max) + 3rem); margin: auto; padding: 0 max(var(--space-6), env(safe-area-inset-right)) 3rem max(var(--space-6), env(safe-area-inset-left)); }
 .main:focus { outline: none; }
 .exercise { padding: var(--space-4) 0 var(--space-6); }
@@ -59,3 +57,13 @@
   .exercise h1 { font-size: 2rem; margin: 0; }
   .exercise .eyebrow { order: 2; }
 }
+.appearance { justify-self: end; min-height: var(--touch); min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: .6rem; padding: .2rem .35rem; background: var(--panel); font-size: .78rem; }
+.interpretation { margin-top: .45rem; color: var(--muted); font-size: .86rem; }
+.interpretation summary { cursor: pointer; display: list-item; padding: .5rem 0; }
+.interpretation p { max-width: 44rem; }
+@media (max-width: 680px) {
+  .exercise .eyebrow { font-size: .65rem; letter-spacing: .05em; }
+  .exercise h1 { font-size: clamp(1.45rem, 7vw, 2.45rem); text-wrap: balance; }
+}
+.update { padding: var(--space-4); text-align: center; color: var(--ink); background: var(--soft); }
+.update button { min-height: var(--touch); border: 1px solid var(--line); border-radius: .5rem; padding: 0 .65rem; background: var(--panel); }

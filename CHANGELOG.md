@@ -14,3 +14,10 @@
 - Fixed far-side SVG limb distortion with a single consistent projection. Added regression checks of emitted paths, stationary foot contacts and matched foot-end comparisons.
 - Added pause-on-interruption, valid tab panels and keyboard focus transfer, and expanded the viewport and interaction harness.
 - Consolidated the deterministic tests on Node's test runner.
+
+## 20261203.1 · Mobility V1 candidate
+
+- Added source-backed Learn and Inspect modules for all 22 chart entries. Eight entries identify conventional alternatives and two use static diagrams pending specialist review.
+- Added constrained SVG movement geometry, shareable exercise URLs, persistent appearance, and an offline app shell with an explicit update prompt.
+- Prepared Cloudflare Static Assets, HTTPS custom-domain routing, protected preview instructions, GitHub verification, release identifiers and rollback instructions.
+- Expanded automated coverage to all exercise definitions, geometry, offline behavior and the Chrome catalogue and layout matrix.

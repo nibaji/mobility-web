@@ -1,24 +1,19 @@
-# Mobility
+# Mobility V1
 
-Mobility is a beginner exercise instruction prototype. **Exercise 22, Floor Pelvic Thrusts**, opens as a provisional glute bridge. The catalogue retains all 22 titles. Eight entries require interpretation confirmation and the other incomplete entries are marked demo pending.
+Mobility teaches the 22 exercises in the original chart through **Learn** and **Inspect**. Twenty modules have SVG playback and two have labelled static instructional alternatives. Eight modules identify a conventional interpretation of an ambiguous chart title. All exercise instruction remains provisional.
 
 ## Run locally
 
 Use Node 24 and pnpm 11.25.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-To run from disk, run `pnpm build && pnpm preview:file` and open `dist/mobility.html` in Chrome.
+Start at the exercise library. Individual exercises can be shared with a URL such as `/#exercise/12/learn` or `/#exercise/12/inspect`. The first release candidate is `20261203.1` in Asia/Kolkata.
 
-## Learn and Inspect
-
-- **Learn** opens on a static setup pose. Move through setup, lift, hold and lower one step at a time. Play the step or switch to the full demo, adjust speed, and optionally loop. The smaller lift is available throughout Learn. Details explain what contacts the floor, where to place body parts, what moves, what stays supported, expected effort, and relaxation.
-- **Inspect** opens paused at the start. Seek, move through checkpoints, change the view, and turn on contact or alignment guides. Standard and mistake poses are shown at the same time and angle. Comparisons use explicit text labels. Camera changes preserve the current pose.
-- Spoken instructions are optional in Learn. A manual step speaks its full cue. Continuous playback uses short cues when speech is available. Pausing, changing modes, or hiding the page stops active narration. A missing speech API or speech error leaves written instruction available.
-- Suggested repetitions, sets, and tempo are informational. Maya's look and motion are original SVG. The technique, range, and tempo require professional review.
+**Learn** opens on a static setup pose. Step through the movement, play an individual phase or full animation where available, and use the smaller range. Written instructions, optional speech, positioning, effort, contacts, safety and references are available with progressive disclosure. **Inspect** has a separate playhead with checkpoints, relevant angles, contact and alignment guides, and matched technique comparisons. Light, dark or system appearance is remembered in the browser.
 
 ## Verify
 
@@ -31,22 +26,22 @@ pnpm preview:file
 pnpm checkpoints
 ```
 
-Open `dist/browser-checks.html` in Chrome. It runs the production app in seven viewport sizes and uses fixtures for repeatable timing, reduced motion, visibility and speech edge cases. These fixtures are distinct from physical device, audio and touch testing. Open `dist/bridge-checkpoints.svg` for starting, early and intermediate lift, top, descent, return, and technique comparisons. The checkpoint command measures the SVG paths and shoe transforms emitted by the production renderer.
+Open `dist/mobility.html` to run the built application from disk. Open `dist/browser-checks.html` for the Chrome viewport and interaction suite. The suite covers 320×568, 360×640, 390×844, 430×932, 844×390, 768×1024, and 1440×900 and exercises all 22 modules at 430×932. The app uses fixture-controlled time and speech for repeatable edge cases. Real voice audio, physical-device touch behavior and HTTPS PWA installation require separate verification. Use `pnpm preview` on a machine that allows loopback sockets for an end-to-end service-worker check in Chrome. The Node suite verifies install, cache lookup, update waiting and cache cleanup with controlled service-worker fixtures.
 
-The current Chrome desktop run passed at 320×568, 360×640, 390×844, 430×932, 844×390, 768×1024 and 1440×900. It checked Learn and Inspect with idle and active playback. The standalone application also passed a native keyboard tab switch and an Inspect playback check using the browser clock. Physical-device layouts, actual speech audio and iOS Safari speech are unverified.
+The `dist/mobility-poses-*.svg` sheets show 88 rendered exercise poses. The separate bridge sheet captures intermediate poses and matched mistake comparisons.
 
-## Code map
+## Project map
 
 | Path | Responsibility |
 | --- | --- |
-| `src/catalogue.ts` | Chart order, original names, interpretation and availability |
-| `src/instruction/definition.ts` | Shared instruction and renderer contracts |
-| `src/bridge/definition.ts` | Glute bridge phases, cues, poses, views and references |
-| `src/bridge/movement.ts` | Constrained joint geometry |
-| `src/bridge/Instructor.tsx` | SVG overview, side and foot-end artwork |
-| `src/playback/engine.ts` | Clock-injected normalized playback, with a 500 ms interruption threshold |
-| `src/instruction/Studio.tsx` | Learn and Inspect control flow |
-| `src/instruction/voice.ts` | Opt-in speech and cancellation |
-| `qa/` | Production HTML generation, browser checks and emitted-geometry regression |
+| `src/catalogue.ts` | Original chart order, names, interpretation and availability |
+| `src/exercises/content.ts` | Per-exercise content and source references |
+| `src/exercises/rig.ts` and movement modules | Fixed-link geometry, constrained poses and contacts |
+| `src/exercises/Figure.tsx` and `src/bridge/Instructor.tsx` | SVG rendering and overlays |
+| `src/instruction/` | Definition contract, Learn, Inspect and speech |
+| `src/playback/engine.ts` | Renderer-independent playback |
+| `src/offline.ts`, `scripts/sw.template.js` | Service-worker registration, updates and offline shell |
+| `qa/` | Browser harness and rendered geometry |
+| `wrangler.jsonc`, `public/_headers` | Cloudflare Static Assets, SPA routing and headers |
 
-See [Glute bridge evidence notes](GLUTE_BRIDGE_EVIDENCE.md) for source coverage and uncertainties. The next isolated renderer can take the same normalized progress and use `bridgePose`; it needs to define its own camera and overlay capabilities. The foot-end drawing is a simplified alignment view.
+Read [exercise validation](EXERCISE_VALIDATION.md) for the module-by-module status, and [release instructions](RELEASE.md) for the protected preview, production gate, and rollback. Three.js is a separate V2 experiment that can reuse exercise definitions and the normalized timeline.

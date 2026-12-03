@@ -9,9 +9,13 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test src/**/*.test.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-offline.mjs",
     "preview:file": "node qa/create-preview.mjs",
-    "checkpoints": "vite build --ssr qa/render-checkpoints.tsx --outDir dist/checkpoint-renderer && node dist/checkpoint-renderer/render-checkpoints.js"
+    "checkpoints": "vite build --ssr qa/render-checkpoints.tsx --outDir dist/checkpoint-renderer && node dist/checkpoint-renderer/render-checkpoints.js",
+    "deploy:check": "pnpm build && pnpm dlx wrangler@4 deploy --env production --dry-run",
+    "deploy:preview": "pnpm build && pnpm dlx wrangler@4 preview --name mobility-v1-review",
+    "deploy:production": "pnpm build && pnpm dlx wrangler@4 deploy --env production",
+    "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
     "react": "18.3.1",

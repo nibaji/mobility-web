@@ -38,7 +38,7 @@ export interface Instruction<Angle extends string, Variant extends string> {
   details: readonly { label: string; text: string }[];
   dosage: string;
   references: readonly { title: string; url: string }[];
-  rendererCapabilities: { kind: 'svg' | '3d' | 'media'; overlays: readonly Overlay[] };
+  rendererCapabilities: { kind: 'svg' | '3d' | 'media'; overlays: readonly Overlay[]; staticReason?: string };
 }
 
 export type Overlay = 'contacts' | 'alignment' | 'effort';

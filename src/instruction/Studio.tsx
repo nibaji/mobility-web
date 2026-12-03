@@ -76,6 +76,7 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
     setVoiceError(true);
   }));
   const { steps, duration, defaultAngle, defaultVariant, modification } = instruction;
+  const staticReason = instruction.rendererCapabilities.staticReason;
   const step = steps[stepIndex];
 
   useEffect(() => {
@@ -145,13 +146,13 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
       <div className={styles.visual}>
         <Stage engine={engine} renderer={renderer} angle={defaultAngle}
           angleLabel={instruction.angles[0].label} variant={smaller ? modification.id : defaultVariant}
-          overlay={demo ? undefined : step.highlight} />
+          overlay={demo ? undefined : step.highlight && instruction.rendererCapabilities.overlays.includes(step.highlight) ? step.highlight : undefined} />
       </div>
       <div className={styles.instructions}>
-        <div className={styles.format} aria-label="Demo format" role="group">
+        {!staticReason && <div className={styles.format} aria-label="Demo format" role="group">
           <button type="button" aria-pressed={!demo} onClick={() => selectFormat(false)}>Step by step</button>
           <button type="button" aria-pressed={demo} onClick={() => selectFormat(true)}>Full demo</button>
-        </div>
+        </div>}
         {demo ? <DemoCue instruction={instruction} engine={engine} /> : <div className={styles.cue} data-cue="step">
           <h2>{step.label}</h2>
           <ul>{step.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>
@@ -159,8 +160,10 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
         {!demo && <Navigation kind="step" previous={() => selectStep(stepIndex - 1)} next={() => selectStep(stepIndex + 1)}
           canGoBack={stepIndex > 0} canGoNext={stepIndex < steps.length - 1}>Step {stepIndex + 1} of {steps.length}</Navigation>}
         <div className={styles.stageActions}>
-          <PlaybackButton engine={engine} play={play} label={demo ? 'Play demo' : 'Play step'} disabled={!demo && step.to === step.from} />
-          <SpeedControl engine={engine} duration={demo || step.to === step.from ? duration : step.to - step.from} />
+          {!staticReason && <>
+            <PlaybackButton engine={engine} play={play} label={demo ? 'Play demo' : 'Play step'} disabled={!demo && step.to === step.from} />
+            <SpeedControl engine={engine} duration={demo || step.to === step.from ? duration : step.to - step.from} />
+          </>}
           <button type="button" className={styles.voice} onClick={toggleVoice} disabled={!voice.available} aria-pressed={voiceEnabled}>
             <Icon name={voiceEnabled ? 'audio' : 'muted'} />Voice
           </button>
@@ -172,6 +175,7 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
             engine.setLoop(event.target.checked);
           }} /> Loop demo</label>}
         </div>
+        {staticReason && <p className={styles.note}>{staticReason}</p>}
         {voiceError && <p className={styles.note}>Speech could not play. Follow the written cues above.</p>}
         {!voice.available && <p className={styles.note}>Voice is unavailable in this browser.</p>}
         {reduced && <p className={styles.note}>Static poses are shown until you choose Play.</p>}
@@ -200,6 +204,7 @@ function Scrubber<A extends string, V extends string>({ engine, instruction }: {
   const progress = useSyncExternalStore(engine.subscribe, () => engine.read().progress);
   const { duration, checkpoints, phases } = instruction;
   const time = progress * duration;
+  const stills = Boolean(instruction.rendererCapabilities.staticReason);
   const phase = phaseAt(phases, time);
   const selected = Math.max(0, checkpoints.findLastIndex((point) => point.time <= time + 1e-8));
   const atPoint = Math.abs(checkpoints[selected].time - time) < 1e-8;
@@ -207,13 +212,13 @@ function Scrubber<A extends string, V extends string>({ engine, instruction }: {
   const next = () => engine.seek(checkpoints[selected + 1].time / duration);
 
   return <>
-    <div className={styles.scrubber}>
+    {!stills && <div className={styles.scrubber}>
       <label htmlFor="movement-progress">Movement progress</label>
       <output aria-live="off">{Math.round(progress * 100)}%</output>
       <input id="movement-progress" type="range" min="0" max={duration} step="10"
         value={Math.round(time)} aria-valuetext={`${phase.label}, ${(time / 1000).toFixed(1)} of ${duration / 1000} animation seconds`}
         onChange={(event) => engine.seek(Number(event.target.value) / duration)} />
-    </div>
+    </div>}
     <Navigation kind="checkpoint" previous={previous} next={next} canGoBack={time > 0} canGoNext={selected < checkpoints.length - 1}>
       <strong>{atPoint ? checkpoints[selected].label : phase.label}</strong>
     </Navigation>
@@ -226,6 +231,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
   const [guides, setGuides] = useState<Overlay>();
   const example = instruction.examples.find((item) => item.id === variant) ?? instruction.examples[0];
   const comparison = example.comparison;
+  const staticReason = instruction.rendererCapabilities.staticReason;
   const view = comparison?.angle ?? angle;
   const angleLabel = instruction.angles.find((item) => item.id === view)?.label ?? view;
 
@@ -250,10 +256,10 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
     </div>
     <div className={styles.inspectControls}>
       <Scrubber engine={engine} instruction={instruction} />
-      <div className={styles.stageActions}>
+      {staticReason ? <p className={styles.note}>{staticReason}</p> : <div className={styles.stageActions}>
         <PlaybackButton engine={engine} play={engine.start} />
         <SpeedControl engine={engine} duration={instruction.duration} />
-      </div>
+      </div>}
       <div className={styles.inspectOptions}>
         <label>View <select value={view} disabled={Boolean(comparison)} onChange={(event) => {
           const next = instruction.angles.find((item) => item.id === event.target.value);

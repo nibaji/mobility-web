@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Instructor } from '../src/bridge/Instructor';
 import { bridgeDefinition } from '../src/bridge/definition';
+import { renderCatalogue } from './render-catalogue';
 import { verifyRenderedGeometry } from './verify-rendered-geometry';
 
 const { checkpoints, duration } = bridgeDefinition;
@@ -39,3 +40,5 @@ const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="862"
 ${frames}
 </svg>`;
 writeFileSync('dist/bridge-checkpoints.svg', sheet);
+
+renderCatalogue();

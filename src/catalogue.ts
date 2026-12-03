@@ -1,10 +1,14 @@
-import { bridgeDefinition } from './bridge/definition';
+import { bridgeDefinition } from './bridge/definition.ts';
+import { definitionFor } from './exercises/definition.ts';
+import { content } from './exercises/content.ts';
+import type { MovementId } from './exercises/movement.ts';
 
 export const categories = [
-  { name: 'Neck & shoulders', range: [1, 8], description: 'Gentle movement for the neck and shoulder girdle.' },
-  { name: 'Upper body & spine', range: [9, 12], description: 'Explore shoulder-blade control and spinal motion.' },
-  { name: 'Hips & legs', range: [13, 19], description: 'Explore hip, knee and ankle movement.' },
-  { name: 'Floor strength', range: [20, 22], description: 'Build control through grounded movements.' },
+  { name: 'Neck mobility', range: [1, 3] },
+  { name: 'Shoulder mobility', range: [4, 10] },
+  { name: 'Spine and hip mobility', range: [11, 14] },
+  { name: 'Leg and ankle mobility', range: [15, 19] },
+  { name: 'Core and glutes', range: [20, 22] },
 ];
 
 const titles = [
@@ -32,13 +36,18 @@ const titles = [
   'Floor Pelvic Thrusts',
 ];
 
-const instructions = new Map([[22, bridgeDefinition]]);
-
-const needsConfirmation = new Set([1, 6, 7, 8, 13, 17, 20, 21]);
 export const exercises = titles.map((title, index) => {
   const id = index + 1;
-  const instruction = instructions.get(id);
-  const interpretation = needsConfirmation.has(id) ? 'needs confirmation' : 'interpreted';
-  const status = instruction ? 'Prototype' : interpretation === 'needs confirmation' ? 'Interpretation pending' : 'Demo pending';
-  return { id, title, status, interpretation, instruction, number: String(id).padStart(2, '0') };
+  const module = id === 22 ? { kind: 'bridge', instruction: bridgeDefinition } as const
+    : { kind: 'catalogue', movement: id as MovementId, instruction: definitionFor(id as MovementId) } as const;
+  const alternative = module.kind === 'catalogue' ? content[module.movement].alternative : undefined;
+  const staticReason = module.instruction.rendererCapabilities.staticReason;
+  return {
+    id, title, ...module, alternative,
+    availability: staticReason ? 'static' : 'animated',
+    interpretation: alternative ? 'needs confirmation' : 'interpreted',
+    number: String(id).padStart(2, '0'),
+  };
 });
+
+export type Exercise = typeof exercises[number];
