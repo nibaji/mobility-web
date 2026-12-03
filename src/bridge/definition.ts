@@ -28,7 +28,7 @@ export const bridgeDefinition: Instruction<Angle, Variant> = {
       highlight: 'effort' },
     { label: 'Hold briefly', from: holdStart, to: lowerStart, pose: 2300,
       cues: ['Keep a gentle squeeze in your buttocks and breathe normally.', 'At a comfortable height, your shoulders, hips and knees are roughly in line.'],
-      spoken: 'Hold a gentle squeeze and keep breathing. Stop at a comfortable height.',
+      spoken: 'Hold a gentle squeeze and keep breathing.',
       highlight: 'alignment' },
     { label: 'Lower and settle', from: lowerStart, to: duration, pose: resetStart,
       cues: ['Lower slowly until your hips touch down. Take a moment to reset.'],

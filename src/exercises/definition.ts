@@ -39,7 +39,7 @@ export function definitionFor(id: MovementId): Instruction<View,Example> {
     defaultAngle: views[0], defaultVariant: 'standard',
     examples: [
       { id: 'standard', label: 'Standard', explanation: alignment },
-      { id: 'mistake', label: mistake[0], explanation: mistake[1], comparison: { angle: views[0], time: mistake[2]*duration } },
+      { id: 'mistake', label: mistake[0], explanation: mistake[1], comparison: { angle: mistake[3] ?? views[0], time: mistake[2]*duration } },
       { id: 'partial', label: 'Smaller range', explanation: easier },
     ],
     modification: { id: 'partial', label: 'Smaller range', cue: easier },

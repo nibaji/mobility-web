@@ -17,9 +17,9 @@ const skinFar = '#a4674a';
 const hair = '#382b31';
 
 function camera(view: View, floor: boolean, id: MovementId): Project {
-  if (id === 18 && view === 'front') return ([x,y,z]) => [240+x*2.35,221-y*2.38+z*.12];
-  if (id === 19 && view === 'side') return ([,y,z]) => [230+z*2.85,226-y*2.35];
-  if (id === 10 && view === 'rear') return ([x,y,z]) => [240-x*2.25,156-z*1.35-y*.95];
+  if (id === 18 && view === 'front') return ([x,y,z]) => [240+x*1.55,232-y*1.58+z*.12];
+  if (id === 19 && view === 'side') return ([,y,z]) => [240+z*1.25,232-y*1.22];
+  if (id === 10 && view === 'rear') return ([x,y,z]) => [240-x*2.05,134-z*1.12-y*.85];
   if (view === 'overhead') return ([x,,z]) => [240+x*1.07,117-z*1.07];
   if (view === 'side') return ([,y,z]) => [240+z*(floor ? 1.78 : 1.18),226-y*(floor ? 1.78 : 1.12)];
   if (view === 'rear') return ([x,y,z]) => [240-x*1.6,145-z*.9-y*.85];
