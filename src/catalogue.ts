@@ -36,7 +36,7 @@ const titles = [
   'Floor Pelvic Thrusts',
 ];
 
-export const exercises = titles.map((title, index) => {
+const catalogue = titles.map((title, index) => {
   const id = index + 1;
   const module = id === 22 ? { kind: 'bridge', instruction: bridgeDefinition } as const
     : { kind: 'catalogue', movement: id as MovementId, instruction: definitionFor(id as MovementId) } as const;
@@ -49,5 +49,12 @@ export const exercises = titles.map((title, index) => {
     number: String(id).padStart(2, '0'),
   };
 });
+
+export const exerciseGroups = categories.map(({ name, range: [first, last] }) => ({
+  name,
+  entries: catalogue.filter(({ id }) => id >= first && id <= last),
+}));
+
+export const exercises = exerciseGroups.flatMap(({ entries }) => entries);
 
 export type Exercise = typeof exercises[number];

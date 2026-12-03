@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Studio } from './instruction/Studio';
 import type { Mode } from './instruction/Studio';
@@ -6,9 +6,10 @@ import type { RenderInstruction } from './instruction/definition';
 import { Instructor } from './bridge/Instructor';
 import { ExerciseFigure } from './exercises/Figure';
 import type { Example, View } from './exercises/Figure';
-import { categories, exercises } from './catalogue';
+import { exerciseGroups, exercises } from './catalogue';
 import type { Exercise } from './catalogue';
 import { exerciseHref, routeFromHash } from './navigation';
+import { videoReferences } from './video-references';
 import { Icon } from './Icon';
 import styles from './app.module.css';
 import './theme.css';
@@ -22,32 +23,48 @@ function subscribeRoute(listener: () => void) {
   return () => window.removeEventListener('hashchange', listener);
 }
 
+function previewProgress(exercise: Exercise) {
+  if (exercise.kind === 'bridge') return 2300 / exercise.instruction.duration;
+  const pose = exercise.instruction.steps[1]?.pose ?? 0;
+  return pose / exercise.instruction.duration;
+}
+
+function ExercisePreview({ exercise }: { exercise: Exercise }) {
+  const progress = previewProgress(exercise);
+  return <div className={styles.preview} aria-hidden="true">
+    {exercise.kind === 'bridge'
+      ? <Instructor progress={progress} angle={exercise.instruction.defaultAngle} variant={exercise.instruction.defaultVariant} />
+      : <ExerciseFigure id={exercise.movement} label={exercise.instruction.conventionalName} progress={progress}
+          angle={exercise.instruction.defaultAngle} variant={exercise.instruction.defaultVariant} />}
+  </div>;
+}
+
 function Library() {
   return <div className={styles.library}>
-    <div className={styles.libraryHeading}>
-      <p className={styles.eyebrow}>22 EXERCISES</p>
-      <h1>Exercise library</h1>
-      <p>Choose an exercise to learn the setup, movement and technique.</p>
-    </div>
-    <a href={exerciseHref(22)} className={styles.feature}>
-      <Instructor progress={.39} angle="side" variant="standard" />
-      <div>
-        <span className={styles.eyebrow}>FLOOR STRENGTH</span>
-        <h2>Glute Bridge</h2>
-        <span>Open exercise 22 <Icon name="right" /></span>
-      </div>
-    </a>
-    <div className={styles.categoryGrid}>
-      {categories.map(({ name, range }) => <section className={styles.category} key={name}>
-        <h2>{name}</h2>
-        <ul>{exercises.filter(({ id }) => id >= range[0] && id <= range[1]).map((exercise) => <li key={exercise.id}>
-          <span className={styles.number}>{exercise.number}</span>
-          <a href={exerciseHref(exercise.id)}>{exercise.title}</a>
-          <span className={styles.status}>{exercise.alternative ? 'Alternative' : exercise.availability === 'static' ? 'Illustrated guide' : 'Animation'}</span>
-        </li>)}</ul>
-      </section>)}
-    </div>
+    {exerciseGroups.map(({ name, entries }) => <section className={styles.category} key={name}>
+      <h2>{name}</h2>
+      <ul>{entries.map((exercise) => <li key={exercise.id}>
+        <a className={styles.card} href={exerciseHref(exercise.id)}>
+          <ExercisePreview exercise={exercise} />
+          <span className={styles.cardLabel}>
+            <span className={styles.number}>{exercise.number}</span>
+            <span>{exercise.title}</span>
+          </span>
+        </a>
+      </li>)}</ul>
+    </section>)}
   </div>;
+}
+
+function ExerciseLink({ direction, exercise }: { direction: 'Previous' | 'Next'; exercise?: Exercise }) {
+  const label = <>
+    {direction === 'Previous' && <Icon name="left" />}
+    {direction}
+    {direction === 'Next' && <Icon name="right" />}
+  </>;
+  return exercise
+    ? <a href={exerciseHref(exercise.id)}>{label}</a>
+    : <button type="button" disabled>{label}</button>;
 }
 
 function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
@@ -61,16 +78,30 @@ function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
     };
   });
   const { instruction } = exercise;
+  const position = exercises.indexOf(exercise);
+  const video = videoReferences[exercise.id];
   return <>
+    <nav aria-label="Exercise navigation" className={styles.exerciseNav}>
+      <a className={styles.back} href="#library"><Icon name="left" /> Library</a>
+      <div className={styles.neighbours}>
+        <ExerciseLink direction="Previous" exercise={exercises[position - 1]} />
+        <ExerciseLink direction="Next" exercise={exercises[position + 1]} />
+      </div>
+    </nav>
     <div className={styles.exercise}>
-      <a className={styles.back} href="#library"><Icon name="left" /> Exercise library</a>
       <p className={styles.eyebrow}>EXERCISE {exercise.number}<span>·</span>{exercise.alternative ? 'CONVENTIONAL ALTERNATIVE' : 'PROVISIONAL GUIDE'}</p>
-      <h1>{instruction.conventionalName}</h1>
+      <h1 tabIndex={-1}>{instruction.conventionalName}</h1>
       <p className={styles.description}>{exercise.title}</p>
       {exercise.alternative && <details className={styles.interpretation}><summary>About this chart interpretation</summary><p>{exercise.alternative}</p></details>}
     </div>
     {exercise.kind === 'bridge' ? <Studio instruction={exercise.instruction} renderer={Instructor} mode={mode} setMode={setMode} />
       : Renderer && <Studio instruction={exercise.instruction} renderer={Renderer} mode={mode} setMode={setMode} />}
+    {video && <details className={styles.videoReference}>
+      <summary>Video reference</summary>
+      <p><strong>{video.title}</strong> · {video.publisher}</p>
+      {video.note && <p>{video.note}</p>}
+      <p><a href={video.url} target="_blank" rel="noopener noreferrer">Watch on YouTube (opens in a new tab)</a></p>
+    </details>}
   </>;
 }
 
@@ -90,12 +121,22 @@ function UpdateNotice() {
 function App() {
   const hash = useSyncExternalStore(subscribeRoute, () => window.location.hash);
   const route = routeFromHash(hash);
-  const exercise = route ? exercises[route.id-1] : undefined;
+  const exercise = route ? exercises.find(({ id }) => id === route.id) : undefined;
+  const exerciseId = exercise?.id;
+  const lastExerciseId = useRef(exerciseId);
+  const main = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState(loadTheme);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [hash]);
+
+  useEffect(() => {
+    if (exerciseId === lastExerciseId.current) return;
+    lastExerciseId.current = exerciseId;
+    const destination = main.current?.querySelector('h1') ?? main.current;
+    destination?.focus({ preventScroll: true });
+  }, [exerciseId]);
 
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: dark)');
@@ -121,17 +162,13 @@ function App() {
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <a className={styles.brand} href="#library"><span><Icon name="brand" /></span>Mobility</a>
-        <nav aria-label="Main navigation" className={styles.nav}>
-          <a href="#library" aria-current={!route ? 'page' : undefined}>Library</a>
-          <a href={exerciseHref(exercise?.id ?? 22)} aria-current={route ? 'page' : undefined}>Studio</a>
-        </nav>
         <select className={styles.appearance} aria-label="Appearance" value={theme}
           onChange={(event) => updateTheme(event.target.value)}>
           <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
         </select>
       </div>
     </header>
-    <main id="main-content" tabIndex={-1} className={styles.main}>
+    <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise ? undefined : 'Exercise library'}>
       {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} mode={route.mode} /> : <Library />}
     </main>
     <UpdateNotice />
