@@ -12,6 +12,7 @@ import { exerciseHref, routeFromHash } from './navigation';
 import { Icon } from './Icon';
 import styles from './app.module.css';
 import './theme.css';
+import { id as appVersion } from '../release.json';
 import { applyUpdate, canUpdate, registerOffline, subscribeUpdate } from './offline';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -134,7 +135,7 @@ function App() {
       {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} mode={route.mode} /> : <Library />}
     </main>
     <UpdateNotice />
-    <footer className={styles.footer}><span>Mobility</span><span>Instructional preview</span></footer>
+    <footer className={styles.footer}><span>Mobility</span><span>v{appVersion} · Instructional preview</span></footer>
   </>;
 }
 

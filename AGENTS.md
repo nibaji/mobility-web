@@ -8,3 +8,5 @@ Read [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md) and the affected code 
 - Preserve keyboard operation, off-by-default voice, safe areas, and compact controls. Support manual steps and static positions.
 - Update [CHANGELOG.md](CHANGELOG.md) for behavior changes and the [README](README.md) when setup or verification changes.
 - Run type checking, lint, tests and a production build. Report the viewports and browsers actually exercised.
+- Use [RELEASE.md](RELEASE.md) and the milestone command for version changes. Milestone tags preserve checkpoints. Only publishing a stable GitHub Release triggers production deployment.
+- Keep credentials, local paths, personal information, generated output and unapproved assets outside tracked content. Review [asset provenance](ASSET_PROVENANCE.md) before a public push.

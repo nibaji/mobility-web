@@ -18,3 +18,4 @@
 - Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` and `pnpm checkpoints`. After `pnpm preview:file`, exercise the browser harness and report the actual browser and viewport results.
 - Verify emitted limb lengths, planted contacts, intermediate poses, hold and return. Compare technique variants at the same progress and view.
 - Test manual steps, continuous playback, looping, speed, visibility, interruptions, cleanup, focus and off-by-default speech. Use the injected clock and browser fixtures to reproduce edge cases.
+- Keep production credentials in the GitHub production environment. The stable release workflow promotes the tested archive for the exact annotated milestone commit. Ordinary pushes and milestone tags run verification.

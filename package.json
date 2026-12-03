@@ -1,6 +1,6 @@
 {
   "name": "mobility",
-  "version": "0.1.0",
+  "version": "20261203.1.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -8,14 +8,16 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --test src/**/*.test.ts",
+    "test": "node --test src/**/*.test.ts scripts/*.test.mjs",
     "build": "tsc --noEmit && vite build && node scripts/build-offline.mjs",
     "preview:file": "node qa/create-preview.mjs",
     "checkpoints": "vite build --ssr qa/render-checkpoints.tsx --outDir dist/checkpoint-renderer && node dist/checkpoint-renderer/render-checkpoints.js",
-    "deploy:check": "pnpm build && pnpm dlx wrangler@4 deploy --env production --dry-run",
-    "deploy:preview": "pnpm build && pnpm dlx wrangler@4 preview --name mobility-v1-review",
-    "deploy:production": "pnpm build && pnpm dlx wrangler@4 deploy --env production",
-    "preview": "vite preview --host 127.0.0.1"
+    "deploy:check": "pnpm build && pnpm dlx wrangler@4.170.0 deploy --env production --dry-run",
+    "deploy:preview": "pnpm build && pnpm dlx wrangler@4.170.0 preview --name mobility-v1-review",
+    "preview": "vite preview --host 127.0.0.1",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm preview:file && pnpm checkpoints",
+    "test:browser": "node qa/run-browser.mjs",
+    "milestone": "node scripts/milestone.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

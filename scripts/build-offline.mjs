@@ -1,10 +1,16 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { checkReleaseMetadata } from './release-version.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
-const { id } = JSON.parse(await readFile(new URL('../release.json', import.meta.url), 'utf8'));
-if (!/^\d{8}\.[1-9]\d*$/.test(id)) throw new Error('Invalid Mobility release ID');
+const id = checkReleaseMetadata();
+const commit = process.env.MOBILITY_COMMIT ?? (() => {
+  try { return execFileSync('git',['rev-parse','HEAD'],{ cwd:new URL('../',import.meta.url),encoding:'utf8',stdio:['ignore','pipe','ignore'] }).trim(); }
+  catch { return null; }
+})();
+if (commit !== null && !/^[a-f0-9]{40}$/.test(commit)) throw new Error('Invalid build commit SHA');
 const files = ['index.html','manifest.webmanifest','icon-192.png','icon-512.png',
   ...readdirSync(new URL('assets/',dist)).sort().map(name => 'assets/' + name)];
 const hash = createHash('sha256');
@@ -12,5 +18,5 @@ for (const name of files) hash.update(name).update(readFileSync(new URL(name,dis
 const inputs = { cacheName: `mobility-shell-${id}-${hash.digest('hex').slice(0,12)}`, files: files.map(name => '/' + name) };
 const template = await readFile(new URL('./sw.template.js',import.meta.url),'utf8');
 writeFileSync(new URL('sw.js',dist),template.replace('/* BUILD_INPUTS */ null',JSON.stringify(inputs)));
-writeFileSync(new URL('release.json',dist),JSON.stringify({ id, cache: inputs.cacheName })+'\n');
+writeFileSync(new URL('release.json',dist),JSON.stringify({ id, commit, cache: inputs.cacheName })+'\n');
 console.log(`Offline shell ${inputs.cacheName}: ${files.length} files`);

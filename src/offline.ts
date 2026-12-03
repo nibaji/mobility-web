@@ -30,5 +30,11 @@ export function registerOffline() {
     notify();
     checkInstalling();
     registration.addEventListener('updatefound', checkInstalling);
+    let checked = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || Date.now() - checked < 60_000) return;
+      checked = Date.now();
+      void registration.update().catch(() => { /* Retain the current offline version. */ });
+    });
   }).catch(() => { /* Online use remains available. */ });
 }

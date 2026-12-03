@@ -4,14 +4,14 @@ Mobility teaches the 22 exercises in the original chart through **Learn** and **
 
 ## Run locally
 
-Use Node 24 and pnpm 11.25.
+Use Node 24.12.0 and pnpm 11.25.0.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Start at the exercise library. Individual exercises can be shared with a URL such as `/#exercise/12/learn` or `/#exercise/12/inspect`. The first release candidate is `20261203.1` in Asia/Kolkata.
+Start at the exercise library. Individual exercises can be shared with a URL such as `/#exercise/12/learn` or `/#exercise/12/inspect`. The footer and `/release.json` identify the currently loaded milestone.
 
 **Learn** opens on a static setup pose. Step through the movement, play an individual phase or full animation where available, and use the smaller range. Written instructions, optional speech, positioning, effort, contacts, safety and references are available with progressive disclosure. **Inspect** has a separate playhead with checkpoints, relevant angles, contact and alignment guides, and matched technique comparisons. Light, dark or system appearance is remembered in the browser.
 
@@ -45,3 +45,5 @@ The `dist/mobility-poses-*.svg` sheets show 88 rendered exercise poses. The sepa
 | `wrangler.jsonc`, `public/_headers` | Cloudflare Static Assets, SPA routing and headers |
 
 Read [exercise validation](EXERCISE_VALIDATION.md) for the module-by-module status, and [release instructions](RELEASE.md) for the protected preview, production gate, and rollback. Three.js is a separate V2 experiment that can reuse exercise definitions and the normalized timeline.
+
+Milestone tags use the Asia/Kolkata `YYYYMMDD.N` convention and run CI. Only publishing a stable GitHub Release triggers production deployment. See [asset provenance](ASSET_PROVENANCE.md) for shipping and licensing details.

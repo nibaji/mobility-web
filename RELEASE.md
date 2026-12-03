@@ -1,38 +1,46 @@
-# Mobility V1 release
+# Mobility milestones and production releases
 
-## Build and verify
+Milestone tags preserve completed checkpoints. **Only publishing a stable GitHub Release triggers production deployment.** A draft, prerelease, branch push, merge, or milestone tag push does not deploy.
 
-Use Node 24 and pnpm 11.25. Install with `pnpm install --frozen-lockfile`. Run type checking, lint, tests and the production build. Generate the browser harness and pose sheets after building. Wrangler commands rebuild a clean `dist/` before packaging so review-only files stay outside deployed assets.
+## Repository and verification
 
-Update `release.json` with an Asia/Kolkata calendar date and a positive sequence, `YYYYMMDD.N`. Increment the sequence for a subsequent release on the same date. Record the identifier, Git commit and Cloudflare deployment version together.
+Use [nibaji/mobility-web](https://github.com/nibaji/mobility-web), with `main` as its default branch and `https://github.com/nibaji/mobility-web.git` as `origin`. CI uses Node 24.12.0 and pnpm 11.25.0, verifies a frozen lockfile, and runs on branch pushes, pull requests and milestone tag pushes. The CI browser driver runs the same responsive/exercise harness as the local review page and adds an offline/update test on loopback. Reports and failure screenshots are attached to Actions runs.
 
-## Repository and CI
+## Create a milestone
 
-Intended remote is a private GitHub repository named `mobility` under the owner’s chosen GitHub account, with `main` as the default branch and the Verify Mobility workflow as a required check. Confirm the exact owner before creating the remote. The included workflow runs without credentials and performs verification. When connecting to Workers Builds for protected previews, use the preview workflow, disable automatic production deployments, and keep production deployment manual.
+1. Write user-visible notes below the heading in [changelog/upcoming.md](changelog/upcoming.md). Commit the reviewed changes on `main` and start from a clean tree.
+2. Install Playwright Chromium for the local browser check. For example, run `npm install --prefix "$PWD/test-results/browser" --no-save playwright@1.58.2` and `"$PWD/test-results/browser/node_modules/.bin/playwright" install chromium`. Export `MOBILITY_PLAYWRIGHT_MODULE="$PWD/test-results/browser/node_modules/playwright"`.
+3. Run `pnpm milestone --dry-run` to preview the next ID. Run `pnpm milestone` to validate, commit, annotate and atomically push the branch and tag. Use `--prepare-only` to prepare locally when GitHub transport is unavailable. It uses local tags and changelog history and runs the local code/build checks. Before pushing a locally staged milestone, confirm remote branch, tag availability and browser verification.
+4. Verify the push-triggered CI run. A tag follows `vYYYYMMDD.N`. The date is calculated in Asia/Kolkata, and the SemVer-compatible package version is `YYYYMMDD.N.0`. Published metadata, the footer and cache names use the canonical release ID.
 
-## Private preview
+The milestone command never creates a GitHub Release. It checks existing refs instead of overwriting tags. If the push fails after committing and tagging, inspect GitHub's branch and tag state before retrying the atomic push.
 
-Set up the `mobility` Worker and an Access policy that requires reviewer sign-in for **both** the stable and unique Preview hostnames. Confirm the policy applies before uploading exercise content. With authorized Cloudflare credentials and that policy in place, run `pnpm deploy:preview`. Verify the authenticated URL and confirm an unauthenticated request reaches Access rather than the app. Credentials are managed by Wrangler or CI environment secrets.
+## Configure GitHub and Cloudflare
 
-[Cloudflare Worker Previews](https://developers.cloudflare.com/workers/previews/get-started/) · [Cloudflare GitHub integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)
+- In GitHub, enable Actions and create an environment called **production**. Add environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Restrict the environment to milestone tags if environment policies are available. Keep normal branch and PR verification free of Cloudflare credentials.
+- Scope the Cloudflare token to the appropriate account with **Workers Scripts Edit**. Adding or changing the custom domain also requires **Workers Routes Write** for the `nibaji.xyz` zone. Verify the target Worker `mobility`, the zone, and any existing hostname record before the first release. The production Wrangler environment specifies `mobility.nibaji.xyz`; Cloudflare provisions HTTPS for the custom domain.
+- Disable automatic production deployments through Workers Builds. GitHub Releases are the production authority. Optionally configure branch previews only after Cloudflare Access protects both stable and unique preview hostnames. Run `pnpm deploy:preview` with authorized credentials and verify a logged-out request is challenged before sharing a preview.
+- Protect milestone tags against modification or deletion if the repository supports rulesets. Treat deployment settings and token rotation as separate management operations.
 
-## Production
+[Cloudflare routing and HTTPS](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [Cloudflare Worker authorization](https://developers.cloudflare.com/workers/authorization/workers/) · [GitHub environments](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments)
 
-Public release requires an independent engineering review, appropriate professional validation of exercise content and SVG movements, and explicit owner approval. Confirm the eight conventional alternatives or explicitly approve their labels. Verify install, reload, offline operation and update on the private HTTPS preview first.
+## Draft, publish, and verify
 
-1. Run the complete verification suite and `pnpm deploy:check`.
-2. Record the approved release identifier and source commit. Check the zone has no conflicting record for `mobility.nibaji.xyz`.
-3. Run `pnpm deploy:production`. This selects the Wrangler production configuration and attaches the custom domain. Cloudflare provisions the domain's DNS and HTTPS certificate.
-4. Verify the production URL, deep links, asset headers, manifest, service-worker installation, cache refresh and Access separation. Record the Wrangler deployment version.
+Create a GitHub **draft** for an existing, pushed milestone tag. Use `gh release create TAG --verify-tag --draft --title "Mobility TAG" --notes-file changelog/RELEASE_ID.md`, or choose the existing tag in GitHub's Releases UI and save as draft. Resolve the readiness items in [exercise validation](EXERCISE_VALIDATION.md), including independent engineering review, professional review of cues and SVG movement, and testing on a protected HTTPS preview. Publish the stable release only once you have approved public availability. Publication is the owner decision that starts the pipeline.
 
-[Static Assets configuration](https://developers.cloudflare.com/workers/static-assets/binding/) · [Custom Domains and HTTPS](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [Static Assets headers](https://developers.cloudflare.com/workers/static-assets/headers/)
+The release job checks out the exact tagged commit, verifies its annotated tag and membership in `main`, and validates version and changelog consistency. It runs the entire CI suite and hashes a production-only archive. The production job extracts the verified archive without rebuilding it. It serializes deployments, checks current GitHub releases and recent Cloudflare deployment annotations, and rejects stale or conflicting deployments. A retry of an already active, matching version repeats smoke tests. Existing Workers without Mobility annotations require readable live release metadata before migration.
 
-## Rollback
+Check the Actions run summary for the release ID, commit, Worker version, deployment ID and URL. Verify `https://mobility.nibaji.xyz/release.json` and the live UI. Module-level exercise validation remains documented in [EXERCISE_VALIDATION.md](EXERCISE_VALIDATION.md).
 
-Use Cloudflare’s Deployments screen or `pnpm dlx wrangler@4 rollback VERSION_ID --env production` for the recorded last approved version. Verify the custom domain and `/release.json`, then confirm clients detect the returned worker version and install the matching cached shell. Installed clients can accept the in-app reload prompt or reopen the app. Check an offline return after the replacement shell installs.
+## Troubleshoot and roll back
 
-[Cloudflare rollback documentation](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+- Tag run without a deploy is normal. A skipped release run can indicate the release is a draft, prerelease, or outside the approved repository. Use the workflow logs to distinguish validation, credentials, and smoke-check failures.
+- For hostname or permission errors, inspect Cloudflare's existing route and confirm both account and zone scopes. For a propagation failure, compare Cloudflare's active deployment with `/release.json`. A retry for the same release skips re-upload if the matching deployment is already active.
+- Roll back deliberately in Cloudflare under Workers → Deployments or with `pnpm dlx wrangler@4.170.0 rollback WORKER_VERSION_ID --env production`. Record the previous release and verify `/release.json`, a deep link and online-to-offline update. Republishing an earlier milestone is not the rollback mechanism.
+- Keep Three.js work on an experimental branch. Use review builds or Access-protected previews. Keep SVG production changes on the normal milestone and release path.
 
-## Offline behavior
+[Cloudflare Worker deployment and rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 
-A build-generated service worker precaches the app shell, CSS, JavaScript and icons under a release-and-content-specific name. The installed version serves its own HTML and hashed assets. An updated worker precaches the complete replacement before offering a reload, then removes older Mobility caches on activation. Preference storage is optional and the app remains usable with storage restricted. External references and installed system voices depend on browser or network availability.
+## Offline updates
+
+Build metadata at `/release.json` bypasses service-worker caching. A waiting worker downloads the full new shell before offering reload. Activation removes superseded Mobility caches while retaining preferences in separate browser storage. A visible app also checks for updates on return to the foreground. External references and system voice availability depend on the host device or network.

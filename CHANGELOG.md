@@ -1,5 +1,7 @@
 # Changelog
 
+- [20261203.1](changelog/20261203.1.md)
+
 ## 0.1.0 · 2026-12-03
 
 - Added the 22-exercise catalogue and a provisional glute bridge with Learn, Inspect and Practice.

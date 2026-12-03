@@ -9,3 +9,9 @@ dist/
 .dev.vars.*
 .wrangler/
 *.bundle
+test-results/
+playwright-report/
+release-artifact/
+mobility-production.tgz
+mobility-production.tgz.sha256
+deploy-output/
