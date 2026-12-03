@@ -1,6 +1,6 @@
 {
   "name": "mobility",
-  "version": "20261203.3.0",
+  "version": "20261203.4.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
