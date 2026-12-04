@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { measureWebGL } from './three-performance.mjs';
 
 function installTracking({ noWebGL = false } = {}) {
   let id = 0;
@@ -228,10 +226,6 @@ export async function testThreeBrowser(browser, base, reports, results) {
     await fallback.getByRole('status').filter({ hasText: '3D is unavailable' }).waitFor();
     assert.equal(await selector(fallback).inputValue(), 'svg');
     results.push('PASS matching SVG/3D position, pause/resume, seek, speed, navigation, resource disposal and fallback.');
-    const performance = await measureWebGL(browser, base);
-    const { frameIntervalMs, drawTaskMs, gpuTimerMs } = performance;
-    await writeFile(resolve(reports, 'bridge-three-performance.json'), JSON.stringify(performance, null, 2) + '\n');
-    results.push(`Browser timing (${performance.backend}): animation-frame interval p50 ${frameIntervalMs.p50} ms / p95 ${frameIntervalMs.p95} ms; WebGL task p50 ${drawTaskMs.p50} ms / p95 ${drawTaskMs.p95} ms. GPU timer: ${gpuTimerMs ? `p50 ${gpuTimerMs.p50} ms / p95 ${gpuTimerMs.p95} ms` : 'unavailable or disjoint'}.`);
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }

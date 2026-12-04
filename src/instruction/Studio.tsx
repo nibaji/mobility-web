@@ -342,8 +342,8 @@ function MotionPanel<A extends string, V extends string>({ instruction, mode, op
 
 const modes = ['Learn', 'Inspect'] as const;
 
-export function Studio<A extends string, V extends string>({ mode, setMode, ...props }: StudioProps<A, V> & {
-  mode: Mode; setMode: (mode: Mode) => void;
+export function Studio<A extends string, V extends string>({ mode, setMode, modeAction, modeStatus, ...props }: StudioProps<A, V> & {
+  mode: Mode; setMode: (mode: Mode) => void; modeAction?: ReactNode; modeStatus?: ReactNode;
 }) {
   function activate(mode: Mode) {
     document.getElementById(`mode-${mode}`)?.focus({ preventScroll: true });
@@ -360,13 +360,17 @@ export function Studio<A extends string, V extends string>({ mode, setMode, ...p
     activate('Inspect');
   }
   return <>
-    <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
-      {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
-        aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
-        onKeyDown={(event) => moveTab(event, item)} onClick={() => activate(item)}>
-        <Icon name={item === 'Learn' ? 'book' : 'inspect'} />{item}
-      </button>)}
+    <div className={modeAction ? styles.modeBar : undefined}>
+      <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
+        {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
+          aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
+          onKeyDown={(event) => moveTab(event, item)} onClick={() => activate(item)}>
+          <Icon name={item === 'Learn' ? 'book' : 'inspect'} />{item}
+        </button>)}
+      </div>
+      {modeAction}
     </div>
+    {modeStatus}
     {modes.map((item) => <section key={item} role="tabpanel" hidden={mode !== item} tabIndex={0}
       aria-labelledby={`mode-${item}`} id={`panel-${item}`} className={styles.panel}>
       {mode === item && <MotionPanel {...props} mode={item} openInspect={openInspect} />}

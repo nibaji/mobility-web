@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve, sep } from 'node:path';
 import { testThreeBrowser } from './three-browser.mjs';
+import { measureWebGL } from './three-performance.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.MOBILITY_PLAYWRIGHT_MODULE || 'playwright');
@@ -48,32 +49,52 @@ try {
     args: three && process.env.MOBILITY_HARDWARE_WEBGL !== '1'
       ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
   });
-  const context = await browser.newContext();
-  page = await context.newPage();
-  await page.goto(`${base}/browser-checks.html`);
-  const results = page.locator('#results.pass, #results.fail');
-  await results.waitFor({ timeout:90_000 });
-  messages.push(await results.innerText());
-  assert.match(messages.at(-1), /All browser checks passed\./);
-  await page.goto(`${base}/#exercise/12/learn`);
-  await page.getByRole('heading',{name:'Cat and Camel'}).waitFor();
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await page.getByRole('combobox',{name:'Appearance'}).selectOption('dark');
-  await context.setOffline(true);
-  await page.goto(`${base}/exercise#exercise/22/inspect`);
-  await page.getByRole('heading',{name:'Glute Bridge'}).waitFor();
-  assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
-  messages.push('PASS controlled app serves an offline deep link and keeps appearance.');
-  await context.setOffline(false);
-  updated = true;
-  await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
-  await page.getByRole('button',{name:'Reload to update'}).click();
-  await page.locator('#pwa-test-version').waitFor();
-  assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
-  messages.push('PASS service worker update activates on request and preserves appearance.');
+  try {
+    const context = await browser.newContext();
+    page = await context.newPage();
+    await page.goto(`${base}/browser-checks.html`);
+    const results = page.locator('#results.pass, #results.fail');
+    await results.waitFor({ timeout:90_000 });
+    messages.push(await results.innerText());
+    assert.match(messages.at(-1), /All browser checks passed\./);
+    await page.goto(`${base}/#exercise/12/learn`);
+    await page.getByRole('heading',{name:'Cat and Camel'}).waitFor();
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.getByRole('combobox',{name:'Appearance'}).selectOption('dark');
+    await context.setOffline(true);
+    await page.goto(`${base}/exercise#exercise/22/inspect`);
+    await page.getByRole('heading',{name:'Glute Bridge'}).waitFor();
+    assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
+    messages.push('PASS controlled app serves an offline deep link and keeps appearance.');
+    await context.setOffline(false);
+    updated = true;
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.getByRole('button',{name:'Reload to update'}).click();
+    await page.locator('#pwa-test-version').waitFor();
+    assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
+    messages.push('PASS service worker update activates on request and preserves appearance.');
+  } catch (error) {
+    messages.push(`FAIL SVG browser checks: ${error.message}`);
+    if (page) await page.screenshot({path:resolve(reports,'browser-failure.png')}).catch(() => {});
+    process.exitCode = 1;
+  }
   if (three) {
     updated = false;
-    await testThreeBrowser(browser, base, reports, messages);
+    try {
+      await testThreeBrowser(browser, base, reports, messages);
+    } catch (error) {
+      messages.push(`FAIL 3D browser checks: ${error.stack}`);
+      process.exitCode = 1;
+    }
+    try {
+      const performance = await measureWebGL(browser, base);
+      const { frameIntervalMs, drawTaskMs, gpuTimerMs } = performance;
+      await writeFile(resolve(reports, 'bridge-three-performance.json'), JSON.stringify(performance, null, 2) + '\n');
+      messages.push(`Browser timing (${performance.backend}): animation-frame interval p50 ${frameIntervalMs.p50} ms / p95 ${frameIntervalMs.p95} ms; WebGL task p50 ${drawTaskMs.p50} ms / p95 ${drawTaskMs.p95} ms. GPU timer: ${gpuTimerMs ? `p50 ${gpuTimerMs.p50} ms / p95 ${gpuTimerMs.p95} ms` : 'unavailable or disjoint'}.`);
+    } catch (error) {
+      messages.push(`FAIL 3D browser timing: ${error.stack}`);
+      process.exitCode = 1;
+    }
   }
 } catch (error) {
   messages.push(`FAIL ${error.message}`);

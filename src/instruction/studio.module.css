@@ -1,3 +1,9 @@
+.modeBar { display: flex; align-items: center; gap: var(--space-2); }
+.modeBar .tabs { flex: 1; }
+@media (max-width: 400px) {
+  .modeBar .tabs { gap: 0; }
+  .modeBar .tabs button { padding-inline: .35rem; }
+}
 .tabs { display: flex; gap: var(--space-3); border-bottom: 1px solid var(--line); }
 .tabs button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--touch); padding: .5rem var(--space-5); border: 1px solid transparent; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: var(--muted); border-radius: .65rem .65rem 0 0; font-weight: 650; }
 .tabs button[aria-selected='true'], .tabs button:hover { background: var(--soft); color: var(--accent-strong); }

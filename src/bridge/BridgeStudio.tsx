@@ -95,21 +95,17 @@ export function BridgeStudio({ mode, setMode }: { mode: Mode; setMode: (mode: Mo
   const adjustment = mode === 'Inspect' ? camera : defaultCamera;
   const render = useMemo(() => ({ Stage, adjustment, onFailure }), [Stage, adjustment, onFailure]);
 
-  return <>
-    <div className={styles.selector}>
-      <label>Experimental renderer
-        <select value={selected ? '3d' : 'svg'} onChange={select}>
-          <option value="svg">SVG (default)</option>
-          <option value="3d">3D (experimental)</option>
-        </select>
-      </label>
-      {failed && <p role="status">3D is unavailable. Showing SVG.</p>}
-      {selected && !loaded && <p role="status">Loading 3D…</p>}
-    </div>
-    <RenderContext.Provider value={render}>
-      <Studio instruction={Stage ? instruction3d : bridgeDefinition} renderer={BridgeRenderer} mode={mode} setMode={setMode}
-        inspectOptions={Stage ? <CameraControls adjustment={camera} adjust={adjust} reset={reset} /> : undefined}
-        onInspectViewChange={Stage ? reset : undefined} />
-    </RenderContext.Provider>
-  </>;
+  const modeAction = <select className={styles.selector} aria-label="Experimental renderer"
+    value={selected ? '3d' : 'svg'} onChange={select}>
+    <option value="svg">SVG (default)</option>
+    <option value="3d">3D (experimental)</option>
+  </select>;
+  const status = failed ? '3D is unavailable. Showing SVG.' : selected && !loaded ? 'Loading 3D…' : null;
+
+  return <RenderContext.Provider value={render}>
+    <Studio instruction={Stage ? instruction3d : bridgeDefinition} renderer={BridgeRenderer} mode={mode} setMode={setMode}
+      modeAction={modeAction} modeStatus={status && <p className={styles.status} role="status">{status}</p>}
+      inspectOptions={Stage ? <CameraControls adjustment={camera} adjust={adjust} reset={reset} /> : undefined}
+      onInspectViewChange={Stage ? reset : undefined} />
+  </RenderContext.Provider>;
 }
