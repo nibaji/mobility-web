@@ -94,7 +94,7 @@ async function go(frame, name) {
     return waitFor(() => doc.querySelectorAll('main li a').length === 22, 'catalogue');
   }
   if (!doc.querySelector('#mode-' + name)) {
-    doc.querySelector('main li a[href$="/22/learn"]').click();
+    doc.querySelector('main li a[href$="/12/learn"]').click();
     await waitFor(() => doc.querySelector('#mode-' + name), 'studio tab');
   }
   doc.querySelector('#mode-' + name).click();
@@ -124,7 +124,7 @@ async function layouts() {
     const essential = ['svg[role="img"]', '[data-cue]', 'button[aria-label="Next step"]', 'select', root => button(root, 'Voice')];
     layout(doc, panel, width, height, [...essential, root => button(root, 'Play step')], 'Learn idle');
     button(panel, 'Next step').click();
-    await waitFor(() => panel.textContent.includes('Lift your hips'), 'lift step');
+    await waitFor(() => panel.textContent.includes('Round your back'), 'lift step');
     button(panel, 'Play step').click();
     await waitFor(() => button(panel, 'Pause'), 'active step');
     frame.contentWindow.testClock.advance(250);
@@ -151,7 +151,7 @@ async function interaction() {
   assert(pending() === 0, 'catalogue thumbnails do not start animation frames');
   win.scrollTo(0, 420);
   win.dispatchEvent(new win.Event('scroll'));
-  doc.querySelector('main li a[href$="/22/learn"]').click();
+  doc.querySelector('main li a[href$="/07/learn"]').click();
   const learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'exercise from catalogue');
   assert(Math.round(win.scrollY) === 0, 'opening an exercise resets scroll to top');
   assert(doc.activeElement === doc.querySelector('h1'), 'opening an exercise focuses its heading');
@@ -161,20 +161,20 @@ async function interaction() {
   }
   assert(learn.textContent.includes('Static poses'), 'reduced motion static cue');
   assert(pending() === 0 && speech.utterances.length === 0, 'motion and voice start off');
-  const pose = () => learn.querySelector('g[data-segment="near-thigh"]').getAttribute('transform');
+  const pose = () => learn.querySelector('svg[role="img"]').innerHTML;
   const startingPose = pose();
   button(learn, 'Voice').click();
   await waitFor(() => speech.utterances.length === 1, 'initial speech with an empty voice list');
   button(learn, 'Next step').click();
   await waitFor(() => pose() !== startingPose, 'step changes static pose');
   assert(speech.cancellations === 1 && speech.utterances.at(-1).voice, 'cancel and loaded voice');
-  assert(speech.utterances.at(-1).text.includes('Gently squeeze your buttocks'), 'static step uses detailed narration');
+  assert(speech.utterances.at(-1).text.includes('Let your hand travel up the wall'), 'static step reads the written cue');
   const normal = pose();
   learn.querySelector('input[type="checkbox"]').click();
   await waitFor(() => pose() !== normal, 'smaller lift changes pose');
   button(learn, 'Play step').click();
   await waitFor(() => button(learn, 'Pause'), 'play step');
-  assert(speech.utterances.at(-1).text === 'Lift gently.', 'timed step playback uses short movement cue');
+  assert(speech.utterances.at(-1).text.includes('Let your hand travel up the wall'), 'timed step playback reads the written cue');
   advance(300);
   await pause(20);
   const beforePause = pose();
@@ -199,7 +199,7 @@ async function interaction() {
   button(learn, 'Full demo').click();
   await waitFor(() => button(learn, 'Play demo'), 'full demo');
   change(learn.querySelector('select'), '1.25');
-  await waitFor(() => learn.textContent.includes('4.8 s'), 'speed-derived duration');
+  await waitFor(() => learn.textContent.includes('4 s'), 'speed-derived duration');
   const readCount = speech.utterances.length;
   button(learn, 'Play demo').click();
   await waitFor(() => speech.utterances.length > readCount, 'continuous speech');
@@ -212,39 +212,38 @@ async function interaction() {
   const slider = inspect.querySelector('input[type="range"]');
   assert(slider.value === '0' && inspect.querySelector('select').value === '1', 'independent Inspect start and speed');
   button(inspect, 'Next checkpoint').click();
-  await waitFor(() => slider.value === '500', 'next checkpoint');
+  await waitFor(() => slider.value === '625', 'next checkpoint');
   button(inspect, 'Previous checkpoint').click();
   await waitFor(() => slider.value === '0', 'previous checkpoint');
   change(slider, '1200');
-  await waitFor(() => slider.getAttribute('aria-valuetext')?.includes('1.2 of 6'), 'seek with accessible value');
-  change(inspect.querySelectorAll('select')[1], 'feet');
-  await waitFor(() => inspect.querySelector('svg[role="img"]').getAttribute('aria-label').includes('Foot-end'), 'camera change');
+  await waitFor(() => slider.getAttribute('aria-valuetext')?.includes('1.2 of 5'), 'seek with accessible value');
+  change(inspect.querySelectorAll('select')[1], 'front');
+  await waitFor(() => inspect.querySelector('svg[role="img"]').getAttribute('aria-label').includes('front view'), 'camera change');
   assert(slider.value === '1200', 'camera preserves the pose');
-  button(inspect, 'Knees inward').click();
+  button(inspect, 'Leaning sideways').click();
   await waitFor(() => inspect.querySelectorAll('svg[role="img"]').length === 2, 'matched comparison');
-  assert(inspect.textContent.includes('Standard') && inspect.textContent.includes('Knees inward'), 'comparison text labels');
+  assert(inspect.textContent.includes('Standard') && inspect.textContent.includes('Leaning sideways'), 'comparison text labels');
   doc.querySelector('#mode-Inspect').focus();
   doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key:'ArrowLeft', bubbles:true, cancelable:true }));
   await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'keyboard Learn tab');
   assert(doc.activeElement.id === 'mode-Learn' && learn.textContent.includes('Set up'), 'keyboard focus and clean Learn start');
   const videoDetails = Array.from(doc.querySelectorAll('details')).find(d => d.textContent.includes('Video reference'));
   assert(videoDetails && !videoDetails.open && !doc.querySelector('iframe[src*="youtube"]'), 'collapsed video reference without embeds');
-  assert(button(doc, 'Next')?.disabled, 'Next disabled on exercise 22');
   button(doc, 'Voice').click();
   button(doc, 'Full demo').click();
   await waitFor(() => button(doc, 'Play demo'), 'full demo before Previous navigation');
   button(doc, 'Play demo').click();
   await waitFor(() => button(doc, 'Pause') && pending() > 0, 'active playback before Previous navigation');
   const cancellationsBeforePrev = speech.cancellations;
-  doc.querySelector('nav[aria-label="Exercise navigation"] a[href$="/21/learn"]').click();
-  await waitFor(() => doc.querySelector('h1')?.textContent.includes('Prone W raise'), 'Previous exercise navigation');
+  doc.querySelector('nav[aria-label="Exercise navigation"] a[href$="/06/learn"]').click();
+  await waitFor(() => doc.querySelector('h1')?.textContent.includes('Stick-assisted shoulder raise'), 'Previous exercise navigation');
   assert(speech.cancellations > cancellationsBeforePrev && pending() === 0, 'exercise navigation cancels active speech and animation');
   assert(doc.activeElement === doc.querySelector('h1'), 'Previous navigation focuses new exercise heading');
   await go(frame, 'Library');
   await waitFor(() => Math.abs(win.scrollY - 420) <= 2, 'returning to Library restores catalogue scroll position');
   const tour = await mount(430,932,{fakeClock: true});
   const tourDoc = tour.contentDocument;
-  for (let id = 1; id <= 22; id++) {
+  for (let id = 1; id <= 21; id++) {
     await go(tour,'Library');
     const path = '/'+String(id).padStart(2,'0')+'/learn';
     tourDoc.querySelector(`main li a[href$="${path}"]`).click();
@@ -274,7 +273,12 @@ async function interaction() {
     assert(Boolean(button(inspectPanel,'Play')) !== isStatic, 'Playback availability '+id);
     button(inspectPanel,'Next checkpoint').click();
   }
-  results.textContent += '\nPASS all 22 exercise URLs, steps, inspection and static/animation status.';
+  await go(tour, 'Library');
+  tourDoc.querySelector('main li a[href="#exercise/22"]').click();
+  await waitFor(() => tourDoc.querySelector('h1')?.textContent === 'Glute Bridge', 'unified Glute Bridge route');
+  assert(!tourDoc.querySelector('[role="tablist"]') && button(tourDoc, 'Next')?.disabled, 'unified route and final catalogue boundary');
+  assert(tourDoc.querySelector('[aria-label="Exercise instructions"]').textContent.includes('Set up'), 'written bridge instructions in the file preview');
+  results.textContent += '\nPASS all 22 exercise URLs, legacy SVG instruction and inspection, and the unified bridge entry.';
   const withoutAudio = await mount(390, 844, { speech: 'unavailable' });
   const silentLearn = await go(withoutAudio, 'Learn');
   assert(button(silentLearn, 'Voice').disabled && silentLearn.textContent.includes('Voice is unavailable'), 'missing speech fallback');

@@ -34,7 +34,7 @@ function ExercisePreview({ exercise }: { exercise: Exercise }) {
   const progress = previewProgress(exercise);
   return <div className={styles.preview} aria-hidden="true">
     {exercise.kind === 'bridge'
-      ? <Instructor progress={progress} angle={exercise.instruction.defaultAngle} variant={exercise.instruction.defaultVariant} />
+      ? <Instructor progress={progress} angle="side" />
       : <ExerciseFigure id={exercise.movement} label={exercise.instruction.conventionalName} progress={progress}
           angle={exercise.instruction.defaultAngle} variant={exercise.instruction.defaultVariant} />}
   </div>;
@@ -95,7 +95,7 @@ function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
       <p className={styles.description}>{exercise.title}</p>
       {exercise.alternative && <details className={styles.interpretation}><summary>About this chart interpretation</summary><p>{exercise.alternative}</p></details>}
     </div>
-    {exercise.kind === 'bridge' ? <BridgeStudio mode={mode} setMode={setMode} />
+    {exercise.kind === 'bridge' ? <BridgeStudio />
       : Renderer && <Studio instruction={exercise.instruction} renderer={Renderer} mode={mode} setMode={setMode} />}
     {video && <details className={styles.videoReference}>
       <summary>Video reference</summary>

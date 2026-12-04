@@ -11,8 +11,6 @@ export type Mode = 'Learn' | 'Inspect';
 type StudioProps<A extends string, V extends string> = {
   instruction: Instruction<A, V>;
   renderer: ComponentType<RenderInstruction<A, V>>;
-  inspectOptions?: ReactNode;
-  onInspectViewChange?: () => void;
 };
 type PanelProps<A extends string, V extends string> = StudioProps<A, V> & {
   engine: PlaybackEngine;
@@ -246,7 +244,7 @@ function Scrubber<A extends string, V extends string>({ engine, instruction }: {
   </>;
 }
 
-function Inspect<A extends string, V extends string>({ instruction, engine, renderer, inspectOptions, onInspectViewChange }: PanelProps<A, V>) {
+function Inspect<A extends string, V extends string>({ instruction, engine, renderer }: PanelProps<A, V>) {
   const [angle, setAngle] = useState(instruction.defaultAngle);
   const [variant, setVariant] = useState(instruction.defaultVariant);
   const [guides, setGuides] = useState<Overlay>();
@@ -266,7 +264,6 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
       engine.pause();
     }
     setVariant(id);
-    onInspectViewChange?.();
   }
 
   function startPlayback() {
@@ -292,7 +289,6 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
           if (next) {
             engine.pause();
             setAngle(next.id);
-            onInspectViewChange?.();
           }
         }}>
           {instruction.angles.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -305,7 +301,6 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
             <option key={item} value={item}>{item === 'contacts' ? 'Contact points' : 'Alignment'}</option>)}
         </select></label>
       </div>
-      {inspectOptions}
       <fieldset className={styles.variants}><legend>Technique example</legend>
         <div>{instruction.examples.map((item) => <button type="button" key={item.id} aria-pressed={variant === item.id}
           onClick={() => changeExample(item.id)}>{item.label}</button>)}</div>
@@ -342,8 +337,8 @@ function MotionPanel<A extends string, V extends string>({ instruction, mode, op
 
 const modes = ['Learn', 'Inspect'] as const;
 
-export function Studio<A extends string, V extends string>({ mode, setMode, modeAction, modeStatus, ...props }: StudioProps<A, V> & {
-  mode: Mode; setMode: (mode: Mode) => void; modeAction?: ReactNode; modeStatus?: ReactNode;
+export function Studio<A extends string, V extends string>({ mode, setMode, ...props }: StudioProps<A, V> & {
+  mode: Mode; setMode: (mode: Mode) => void;
 }) {
   function activate(mode: Mode) {
     document.getElementById(`mode-${mode}`)?.focus({ preventScroll: true });
@@ -359,16 +354,14 @@ export function Studio<A extends string, V extends string>({ mode, setMode, mode
   function openInspect() {
     activate('Inspect');
   }
-  const modeTabs = <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
-    {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
-      aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
-      onKeyDown={(event) => moveTab(event, item)} onClick={() => activate(item)}>
-      <Icon name={item === 'Learn' ? 'book' : 'inspect'} />{item}
-    </button>)}
-  </div>;
   return <>
-    {modeAction ? <div className={styles.modeBar}>{modeTabs}{modeAction}</div> : modeTabs}
-    {modeStatus}
+    <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
+      {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
+        aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
+        onKeyDown={(event) => moveTab(event, item)} onClick={() => activate(item)}>
+        <Icon name={item === 'Learn' ? 'book' : 'inspect'} />{item}
+      </button>)}
+    </div>
     {modes.map((item) => <section key={item} role="tabpanel" hidden={mode !== item} tabIndex={0}
       aria-labelledby={`mode-${item}`} id={`panel-${item}`} className={styles.panel}>
       {mode === item && <MotionPanel {...props} mode={item} openInspect={openInspect} />}

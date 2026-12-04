@@ -11,7 +11,6 @@ export const body = {
   stanceHalfWidth: .132,
   ankleHeight: .079,
   ankleX: .908,
-  mat: { minX: -.405, maxX: 1.205, halfWidth: .345, thickness: .016 },
 };
 
 export const palette = {

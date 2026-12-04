@@ -1,17 +1,7 @@
-import type { Angle } from './movement';
+import type { ViewPreset } from '../three/view.ts';
 
-export type BridgeView = Angle | 'oblique';
-
-export interface CameraAdjustment {
-  orbit: number;
-  elevation: number;
-  zoom: number;
-}
-
-export const defaultCamera: CameraAdjustment = { orbit: 0, elevation: 0, zoom: 1 };
-
-export const cameraPresets: Record<BridgeView, { yaw: number; elevation: number }> = {
-  side: { yaw: 0, elevation: 12 },
-  feet: { yaw: 90, elevation: 26 },
-  oblique: { yaw: 44, elevation: 32 },
-};
+export const cameraPresets = [
+  { id: 'side', label: 'Side view', yaw: 0, elevation: 12 },
+  { id: 'feet', label: 'Foot-end view', yaw: 90, elevation: 26 },
+  { id: 'oblique', label: 'Oblique view', yaw: 44, elevation: 32 },
+] as const satisfies readonly ViewPreset[];

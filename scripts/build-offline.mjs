@@ -15,7 +15,7 @@ const files = ['index.html','manifest.webmanifest','icon-192.png','icon-512.png'
   ...readdirSync(new URL('assets/',dist)).sort().map(name => 'assets/' + name)];
 const hash = createHash('sha256');
 for (const name of files) hash.update(name).update(readFileSync(new URL(name,dist)));
-// Precache only the static import graph. Experimental chunks are cached on first use.
+// Precache the app shell and the renderer required by the Glute Bridge route.
 const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8'));
 const shellAssets = new Set();
 const visited = new Set();
@@ -27,6 +27,7 @@ function addStaticAssets(key) {
   imports.forEach(addStaticAssets);
 }
 Object.keys(manifest).filter(key => manifest[key].isEntry).forEach(addStaticAssets);
+addStaticAssets('src/bridge/three-scene.ts');
 const inputs = { cacheName: `mobility-shell-${id}-${hash.digest('hex').slice(0,12)}`, files: files.filter(name => !name.startsWith('assets/') || shellAssets.has(name)).map(name => '/' + name),
   lazyFiles: files.filter(name => name.startsWith('assets/') && !shellAssets.has(name)).map(name => '/' + name), };
 const template = await readFile(new URL('./sw.template.js',import.meta.url),'utf8');

@@ -6,15 +6,15 @@ import { renderCatalogue } from './render-catalogue';
 import { verifyRenderedGeometry } from './verify-rendered-geometry';
 
 const { checkpoints, duration } = bridgeDefinition;
-import type { Angle, Variant } from '../src/bridge/movement';
+import type { Angle } from '../src/bridge/movement';
 
 const theme = readFileSync('src/theme.css', 'utf8').split(":root[data-theme='dark']")[0];
 const figure = readFileSync('src/bridge/figure.module.css', 'utf8');
 verifyRenderedGeometry();
-type Frame = { label: string; time: number; angle?: Angle; variant?: Variant };
+type Frame = { label: string; time: number; angle?: Angle };
 
-function renderScene({ label, time, angle = 'side', variant = 'standard' }: Frame, x: number, y: number) {
-  const scene = renderToStaticMarkup(<Instructor progress={time / duration} angle={angle} variant={variant} overlay="alignment" />);
+function renderScene({ label, time, angle = 'side' }: Frame, x: number, y: number) {
+  const scene = renderToStaticMarkup(<Instructor progress={time / duration} angle={angle} overlay="alignment" />);
   return `<g transform="translate(${x} ${y})">
     <rect width="368" height="236" rx="10" fill="#fffcf5" stroke="#d9ddd0"/>
     <text x="14" y="23" fill="#1b332b" font-family="Helvetica" font-size="14" font-weight="600">${label}</text>
@@ -24,9 +24,7 @@ function renderScene({ label, time, angle = 'side', variant = 'standard' }: Fram
 
 const illustrations: Frame[] = [
   ...checkpoints.map(({ label, time }) => ({ label: `${label} · ${(time / 1000).toFixed(1)} s`, time })),
-  { label: 'Low-back arch · at the hold', time: 2300, variant: 'arch' },
   { label: 'Knees over feet · foot-end view', time: 2300, angle: 'feet' },
-  { label: 'Inward knee drift · foot-end view', time: 2300, angle: 'feet', variant: 'knee-drift' },
 ];
 
 const rootStyles = theme.replace(':root', 'svg').trim();
@@ -36,7 +34,7 @@ const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="862"
 <style>${rootStyles} ${overlayStyles}</style>
 <rect width="1184" height="862" fill="#f7f4ec"/>
 <text x="24" y="43" fill="#1b332b" font-family="Georgia" font-size="31">Glute Bridge checkpoints</text>
-<text x="25" y="69" fill="#52645b" font-family="Helvetica" font-size="14">Exercise 22 · Maya’s production renderer · Alignment guides on</text>
+<text x="25" y="69" fill="#52645b" font-family="Helvetica" font-size="14">Exercise 22 · SVG geometry reference · Alignment guides on</text>
 ${frames}
 </svg>`;
 writeFileSync('dist/bridge-checkpoints.svg', sheet);

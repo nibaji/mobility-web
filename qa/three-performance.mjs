@@ -70,8 +70,7 @@ export async function measureWebGL(browser, base) {
   try {
     await context.addInitScript(trackWebGL);
     const page = await context.newPage();
-    await page.goto(`${base}/#exercise/22/inspect`);
-    await page.getByRole('combobox', { name: 'Experimental renderer' }).selectOption('3d');
+    await page.goto(`${base}/#exercise/22`);
     const canvas = page.locator('canvas[role="img"]');
     await canvas.waitFor();
     await page.waitForFunction(() => window.mobilityPerformance.context);
@@ -79,7 +78,7 @@ export async function measureWebGL(browser, base) {
     // Warm shaders and shadow textures before collecting samples.
     await page.getByRole('slider', { name: 'Movement progress' }).fill('500');
     await page.getByRole('slider', { name: 'Movement progress' }).fill('0');
-    const timing = await page.getByRole('button', { name: 'Play', exact: true }).evaluate(async (play) => {
+    const timing = await page.getByRole('button', { name: 'Play demo', exact: true }).evaluate(async (play) => {
       const probe = window.mobilityPerformance;
       const intervals = [];
       probe.capture = true;

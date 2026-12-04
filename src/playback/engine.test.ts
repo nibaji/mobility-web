@@ -144,3 +144,46 @@ test('timing stays within one frame at 30, 60 and 120 Hz', () => {
     assert.ok(Math.abs(elapsed - 4800) <= interval + 1e-8);
   }
 });
+
+test('guided looping starts at the current pose, wraps and resumes after a pause', () => {
+  const { engine, advance, callbacks } = fixture();
+  engine.seek(.96);
+  engine.playLoop();
+  close(engine.read().progress, .96);
+  advance(300);
+  close(engine.read().progress, .01);
+  engine.pause();
+  advance(1000);
+  close(engine.read().progress, .01);
+  engine.playLoop();
+  advance(240);
+  close(engine.read().progress, .05);
+  assert.equal(callbacks.size, 1);
+});
+
+test('guided navigation animates both ways, supersedes demo and replaces in-flight destinations', () => {
+  const { engine, advance, callbacks } = fixture();
+  engine.seek(.3);
+  engine.playLoop();
+  advance(120);
+  const start = engine.read().progress;
+  engine.transitionTo(.5);
+  close(engine.read().progress, start);
+  advance(160);
+  const middle = engine.read().progress;
+  assert.ok(middle > start && middle < .5);
+  const staleTick = [...callbacks.values()][0];
+  engine.transitionTo(.18);
+  engine.transitionTo(.16);
+  staleTick();
+  close(engine.read().progress, middle);
+  assert.equal(callbacks.size, 1);
+  assert.equal(engine.read().target, .16);
+  advance(180);
+  assert.ok(engine.read().progress < middle && engine.read().progress > .16);
+  for (let i = 0; i < 4; i++) advance(260);
+  assert.equal(engine.read().progress, .16);
+  assert.equal(engine.read().status, 'paused');
+  assert.equal(engine.read().target, undefined);
+  assert.equal(callbacks.size, 0);
+});

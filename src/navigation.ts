@@ -10,4 +10,4 @@ export function routeFromHash(hash: string): { id: number; mode: Mode } | undefi
 }
 
 export const exerciseHref = (id: number, mode: Mode = 'Learn') =>
-  `#exercise/${String(id).padStart(2, '0')}/${mode.toLowerCase()}`;
+  id === 22 ? '#exercise/22' : `#exercise/${String(id).padStart(2, '0')}/${mode.toLowerCase()}`;

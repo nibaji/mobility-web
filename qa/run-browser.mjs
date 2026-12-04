@@ -20,7 +20,7 @@ const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'applic
 const server = createServer(async (request,response) => {
   try {
     const path = new URL(request.url,'http://localhost').pathname;
-    if (!bridgeChunkAvailable && /^\/assets\/ThreeStage-.*\.js$/.test(path)) {
+    if (!bridgeChunkAvailable && /^\/assets\/three-scene-.*\.js$/.test(path)) {
       response.destroy();
       return;
     }

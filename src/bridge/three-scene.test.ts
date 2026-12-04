@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Line, Mesh, WebGLRenderTarget } from 'three';
-import { createBridgeScene, disposeBridgeScene } from './three-scene.ts';
+import { createBridgeScene } from './three-scene.ts';
+import { disposeScene } from '../three/viewport.ts';
 
 test('scene cleanup disposes each shared mesh resource once and releases the shadow map', () => {
   const { scene, light } = createBridgeScene();
@@ -23,7 +24,7 @@ test('scene cleanup disposes each shared mesh resource once and releases the sha
   let shadowDisposals = 0;
   shadow.addEventListener('dispose', () => { shadowDisposals++; });
 
-  disposeBridgeScene(scene, light);
+  disposeScene(scene, light);
   assert.ok([...resources.values()].every((count) => count === 1));
   assert.equal(shadowDisposals, 1);
 });

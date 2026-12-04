@@ -1,8 +1,8 @@
 # Changelog
 
-## Glute Bridge 3D experiment
+## Glute Bridge unified 3D lesson
 
-- Added an opt-in Three.js instructor for Exercise 22 with matched technique examples and Inspect camera controls. SVG remains the default and is shown automatically if 3D fails.
+- Unified Exercise 22 around an interactive Three.js view, a looping demo, and animated step navigation. Added camera gestures, presets, guide pills and a written lesson with retry when 3D is unavailable. Existing bookmarks open the unified lesson.
 
 - [20261203.4](changelog/20261203.4.md)
 

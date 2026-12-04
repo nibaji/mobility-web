@@ -1,7 +1,6 @@
 import { Vector3 } from 'three';
 import { body } from '../three/proportions.ts';
 import { liftAt } from './movement.ts';
-import type { Variant } from './movement.ts';
 
 const radians = Math.PI / 180;
 const sideSigns = [-1, 1] as const;
@@ -10,13 +9,11 @@ const restBend = 2 * radians;
 const restTrunkSpan = Math.hypot(body.chest + body.lowerTrunk * Math.cos(restBend), body.lowerTrunk * Math.sin(restBend));
 const restAngle = Math.asin((body.restingPelvisHeight - body.shoulderHeight) / restTrunkSpan);
 
-export function bridgeSpacePose(progress: number, variant: Variant) {
+export function bridgeSpacePose(progress: number) {
   const lift = liftAt(progress);
-  const range = variant === 'partial' ? .48 : 1;
-  const torsoAngle = restAngle + 24.5 * radians * range * lift;
-  // Split the trunk into two fixed links. Extend the lumbar joint for the arch
-  // example and rotate the rib cage up. The hip follows almost the same path.
-  const spinalBend = restBend + (variant === 'arch' ? 25 : 3) * radians * lift;
+  const torsoAngle = restAngle + 24.5 * radians * lift;
+  // Split the trunk into two fixed links and coordinate their rotation.
+  const spinalBend = restBend + 3 * radians * lift;
   const chestAngle = torsoAngle + Math.atan2(body.lowerTrunk * Math.sin(spinalBend),
     body.chest + body.lowerTrunk * Math.cos(spinalBend));
   const lowerAngle = chestAngle - spinalBend;
@@ -27,7 +24,7 @@ export function bridgeSpacePose(progress: number, variant: Variant) {
   const sides = sideSigns.map((sign) => {
     const hip = pelvis.clone().setZ(body.hipHalfWidth * sign);
     const ankle = new Vector3(body.ankleX, body.ankleHeight, body.stanceHalfWidth * sign);
-    const kneeZ = (body.stanceHalfWidth + kneeOutward - (variant === 'knee-drift' ? .071 * lift : 0)) * sign;
+    const kneeZ = (body.stanceHalfWidth + kneeOutward) * sign;
 
     // Intersect the two fixed-radius spheres at this lateral coordinate.
     // Use the upper solution in the sagittal plane.
