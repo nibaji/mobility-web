@@ -37,7 +37,7 @@ test('service worker precaches the full shell and serves it offline on a deep na
     await promise;
   }
   await wait('install');
-  assert.deepEqual([...cached],['/index.html','/assets/app.js']);
+  assert.deepEqual([...cached],['/','/assets/app.js']);
   const request = (path: string,mode: string) => {
     let response: Promise<unknown> | undefined;
     handlers.get('fetch')?.({
@@ -46,7 +46,7 @@ test('service worker precaches the full shell and serves it offline on a deep na
     });
     return response;
   };
-  assert.equal(await request('/anything','navigate'),'cached /index.html');
+  assert.equal(await request('/anything','navigate'),'cached /');
   assert.equal(await request('/assets/app.js','cors'),'cached /assets/app.js');
   assert.equal(await request('/unknown','cors'),undefined);
   assert.equal(activated,false);
@@ -55,4 +55,47 @@ test('service worker precaches the full shell and serves it offline on a deep na
   await wait('activate');
   assert.deepEqual(deleted,['mobility-shell-old']);
   assert.equal(claimed,true);
+});
+
+test('service worker copies a redirected shell before answering Safari', async () => {
+  const script = readFileSync('scripts/sw.template.js','utf8').replace('/* BUILD_INPUTS */ null',
+    JSON.stringify({cacheName:'mobility-shell-test',files:['/index.html']}));
+  type Listener = (event: Record<string,unknown>) => void;
+  const handlers = new Map<string, Listener>();
+  const redirected = {
+    redirected: true,
+    body: 'shell',
+    status: 200,
+    statusText: 'OK',
+    headers: new Headers({ 'content-type': 'text/html' }),
+  };
+  runInNewContext(script,{
+    URL, Response, Headers,
+    Request: class { path: string; constructor(path: string) { this.path = path; } },
+    fetch: async () => redirected,
+    caches: { open: async () => ({ addAll: async () => {}, match: async (path: string) => path === '/' ? redirected : undefined }) },
+    self: {
+      location: { origin: 'https://example.test' },
+      addEventListener: (event: string, listener: Listener) => handlers.set(event, listener),
+      clients: { claim: async () => {} },
+      skipWaiting: async () => {},
+    },
+  });
+  let response: Promise<Response> | undefined;
+  handlers.get('fetch')?.({
+    request: { method: 'GET', url: 'https://example.test/exercise', mode: 'navigate' },
+    respondWith: (value: Promise<Response>) => { response = value; },
+  });
+  const shell = await response;
+  assert.equal(shell?.redirected, false);
+  assert.equal(await shell?.text(), 'shell');
+
+  let fallback: Promise<Response> | undefined;
+  handlers.get('fetch')?.({
+    request: { method: 'GET', url: 'https://example.test/index.html', mode: 'cors' },
+    respondWith: (value: Promise<Response>) => { fallback = value; },
+  });
+  const asset = await fallback;
+  assert.equal(asset?.redirected, false);
+  assert.equal(await asset?.text(), 'shell');
 });
