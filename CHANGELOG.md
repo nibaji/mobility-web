@@ -1,5 +1,7 @@
 # Changelog
 
+- [20261204.3](changelog/20261204.3.md)
+
 - Glute Bridge uses the approved guided Three.js lesson.
 
 - [20261204.2](changelog/20261204.2.md)
