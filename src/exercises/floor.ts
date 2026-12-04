@@ -7,17 +7,18 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
   const { sign, amount: unilateral } = bilateral(p);
   const smaller = variant === 'partial' ? .45 : 1;
   const mistake = variant === 'mistake';
-  const hipCenter: Vec = [0, 14, -28];
-  const chest: Vec = [0, 14, 23];
+  const hipCenter: Vec = [0, 8, -28];
+  const chest: Vec = [0, 8, 23];
   const contacts: Vec[] = [[0, 0, 23], [0, 0, -28], [0, 0, 42]];
   let effortPoint: Vec = chest;
 
   const pose = body((side: Side): Half => {
-    const shoulder: Vec = [13 * side, 14, 23];
+    const shoulder: Vec = [13 * side, 8, 23];
     const lift = id === 14 && side === sign ? unilateral * smaller : 0;
     const pelvicRoll = id === 13 && mistake ? (side === sign ? -3.5 : 4.5) * unilateral : 0;
-    const hip: Vec = [10 * side, 14 + lift * 12 + pelvicRoll, -28];
+    const hip: Vec = [10 * side, 8 + lift * 12 + pelvicRoll, -28];
     let arm = linkedArm(shoulder, side);
+    if (onBack) contacts.push([arm[2][0], 0, arm[2][2]]);
     if (id === 9 || id === 21) {
       const segment = id === 9 ? Math.min(3, Math.floor(p * 4)) : 3;
       const local = id === 9 ? p * 4 - segment : p;
@@ -34,22 +35,22 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
       const raisedShoulder = add(shoulder, shrugOffset);
       arm = [
         raisedShoulder,
-        along(raisedShoulder, [side * Math.sin(angle), liftAmount * .20 - .11, Math.cos(angle)], 25),
+        along(raisedShoulder, [side * Math.sin(angle), liftAmount * .36 - .16, Math.cos(angle)], 25),
         [0, 0, 0],
       ];
       arm[2] = along(
         arm[1],
-        [side * Math.sin(angle) * (1 - bend) - side * .19 * bend, liftAmount * .20 - .11, Math.cos(angle) * (1 - bend) + bend],
+        [side * Math.sin(angle) * (1 - bend) - side * .19 * bend, liftAmount * .36 - .085, Math.cos(angle) * (1 - bend) + bend],
         24,
       );
     }
     if (id === 14) {
       arm = linkedArm(shoulder, side, true);
-      contacts.push(arm[2]);
+      contacts.push([arm[2][0], 0, arm[2][2]]);
     }
 
-    let leg: Half['leg'] = [hip, along(hip, [0, -.14, -1], 43), [0, 0, 0]];
-    leg[2] = along(leg[1], [0, -.09, -1], 41);
+    let leg: Half['leg'] = [hip, along(hip, [0, -.08, -1], 43), [0, 0, 0]];
+    leg[2] = along(leg[1], [0, -.04, -1], 41);
 
     if (onBack) {
       const foot: Vec = [side * 14, 3, -83];
@@ -61,15 +62,15 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
     }
     if (id === 14 && side === sign) {
       const bend = lift * (mistake ? 1.3 : .9);
-      const thighDir = mix([0, -.14, -1], [0, Math.sin(bend) * .24, -1], Math.min(1, lift * 2));
-      const shinDir = mix([0, -.09, -1], [0, .94, .34], Math.min(1, bend));
+      const thighDir = mix([0, -.08, -1], [0, Math.sin(bend) * .24, -1], Math.min(1, lift * 2));
+      const shinDir = mix([0, -.04, -1], [0, .94, .34], Math.min(1, bend));
       const knee = along(hip, thighDir, 43);
       leg = [hip, knee, along(knee, shinDir, 41)];
     }
     if (id === 13 && side === sign) effortPoint = hip;
     if (id === 14 && side === sign) effortPoint = midpoint(leg[0], leg[1]);
 
-    const foot = along(leg[2], [0, -.1, -1], 14);
+    const foot = along(leg[2], [0, -.06, -1], 14);
     return { arm, leg, foot };
   }, [hipCenter, chest], [0, 0, 1], onBack ? up : down, contacts, chest);
 
@@ -89,9 +90,9 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
 
 function linkedArm(shoulder: Vec, side: Side, tPose = false): Half['arm'] {
   if (tPose) {
-    const elbow = along(shoulder, [side, -.1, 0], 25);
-    return [shoulder, elbow, along(elbow, [side, -.05, 0], 24)];
+    const elbow = along(shoulder, [side, -.16, 0], 25);
+    return [shoulder, elbow, along(elbow, [side, -.085, 0], 24)];
   }
-  const elbow = along(shoulder, [side * .13, -.1, -1], 25);
-  return [shoulder, elbow, along(elbow, [0, -.06, -1], 24)];
+  const elbow = along(shoulder, [side * .13, -.18, -1], 25);
+  return [shoulder, elbow, along(elbow, [0, -.07, -1], 24)];
 }

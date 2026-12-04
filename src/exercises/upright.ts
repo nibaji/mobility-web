@@ -31,7 +31,6 @@ export function upright(id: number, p: number, variant: string): Pose {
   const swing = (id === 15 || id === 16)
     ? swingSign * Math.sin(local * 2 * Math.PI) * Math.sin(local * Math.PI) * range
     : 0;
-  const swingLift = Math.sin(local * Math.PI) * range * 3.4;
   const standingSupport = (id >= 15 && id <= 17) || id === 19;
   const seated = id === 2 || id === 3 || id === 18;
   const rock = id === 19 ? -Math.sin(cycle) * .35 * range : 0;
@@ -42,7 +41,7 @@ export function upright(id: number, p: number, variant: string): Pose {
   let leanX = 0;
   let leanZ = 0;
   if (mistake) {
-    if (id === 2) leanZ = 11 * Math.sin(cycle) * range;
+    if (id === 2) leanZ = 9 * Math.sin(cycle) * range;
     else if (id === 6 || id === 8) leanZ = -12 * pulseAmount;
     else if (id === 7) leanX = -sideMoving * 11 * pulse(local) * range;
     else if (id === 15) leanZ = -14 * swing;
@@ -57,7 +56,7 @@ export function upright(id: number, p: number, variant: string): Pose {
     : id === 2
       ? [0, -.7 * Math.sin(cycle) * range, 1]
       : forward;
-  const turnedChest = mistake && id === 3 ? .38 * Math.sin(cycle) : 0;
+  const turnedChest = mistake && id === 3 ? .45 * Math.sin(cycle) : 0;
   const contact: Vec[] = [];
 
   const pose = body((side): Half => {
@@ -94,11 +93,11 @@ export function upright(id: number, p: number, variant: string): Pose {
       if (elbow[2] >= 21.999) contact.push(elbow, arm[2]);
     }
     if (standingSupport && side === -1) {
-      arm = reach(shoulder, [-33, 106, 21], [0, -1, 0], 25, 24);
+      arm = reach(shoulder, [-28, 106, 18], [0, -1, 0], 25, 24);
       contact.push(arm[2]);
     }
     if (seated) {
-      arm = reach(shoulder, [10 * side, 61, 9], [side, -1, 0], 25, 24);
+      arm = reach(shoulder, [10 * side, 60, 3], [side, -1, 0], 25, 24);
       contact.push(arm[2]);
     }
 
@@ -126,7 +125,7 @@ export function upright(id: number, p: number, variant: string): Pose {
       const shinSoft = -Math.acos((41 * 41 + d * d - 43 * 43) / (2 * 41 * d));
       const standThigh: Vec = [0, -Math.cos(thighSoft), Math.sin(thighSoft)];
       const standShin: Vec = [0, -Math.cos(shinSoft), Math.sin(shinSoft)];
-      const angle = swing * (mistake ? .9 : .52);
+      const angle = swing * (mistake ? (id === 16 ? .72 : .9) : .52);
       if (id === 15) {
         const tDir = mix([0, -Math.cos(angle), Math.sin(angle)], standThigh, restBlend);
         const sDir = mix(
@@ -136,14 +135,18 @@ export function upright(id: number, p: number, variant: string): Pose {
         );
         leg = linked(hip, tDir, sDir, 43, 41);
       } else if (id === 16) {
-        const clearance = swingLift * .02;
-        const tDir = mix([Math.sin(angle) * side, -Math.cos(angle), clearance], standThigh, restBlend);
-        const sDir = mix([Math.sin(angle) * side, -Math.cos(angle), 0], standShin, restBlend);
+        const active = smooth(Math.min(1, local / .14, (1 - local) / .14));
+        const activeBlend = 1 - active;
+        const across = Math.max(0, -swing / range);
+        const fwdHip = (.65 * across + .32) * active;
+        const kneeBend = -.15 * active;
+        const tDir = mix([Math.sin(angle) * side, -Math.cos(angle), fwdHip], standThigh, activeBlend);
+        const sDir = mix([Math.sin(angle) * side, -Math.cos(angle), kneeBend], standShin, activeBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
       } else {
         const a = pulse(local) * range;
         const yaw = side * (.9 * (1 - Math.cos(local * 2 * Math.PI)) * .5);
-        const flex = a * (mistake ? 1.55 : 1.1);
+        const flex = a * (mistake ? 1.42 : 1.1);
         const tDir = mix([Math.sin(yaw) * Math.sin(flex), -Math.cos(flex), Math.cos(yaw) * Math.sin(flex)], standThigh, restBlend);
         const sDir = mix([0, -1, -.32 * a], standShin, restBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
@@ -156,15 +159,17 @@ export function upright(id: number, p: number, variant: string): Pose {
     }
 
     if (id === 18 && side === sideMoving) {
-      const lift = Math.sin(local * Math.PI);
-      const angle = local * 4 * Math.PI;
-      const circle = local < .5 ? angle : -angle;
+      const lift = smooth(Math.min(1, local / .14, (1 - local) / .14));
+      const u = Math.max(0, Math.min(1, (local - .14) / .72));
+      const circle = u <= .5
+        ? 2 * Math.PI * smooth(u * 2)
+        : 2 * Math.PI * (1 - smooth((u - .5) * 2));
       const radius = lift * 10 * range;
-      const wobbleX = mistake ? Math.sin(angle) * lift * 10 : 0;
-      const elevatedAnkle = mix([10 * side, 6, 41], [10 * side + wobbleX, 14, 49], lift);
+      const wobbleX = mistake ? Math.sin(circle) * lift * 10 : 0;
+      const elevatedAnkle = mix([10 * side, 6, 41], [10 * side + wobbleX, 15, 49], lift);
       leg = reach(hip, elevatedAnkle, [0, 1, 1], 43, 41);
       ankle = leg[2];
-      const footDir = mix([0, -.2, 1], [Math.sin(circle) * radius / 15, Math.cos(circle) * radius / 15, 1], lift);
+      const footDir = mix([0, -.2, 1], [Math.sin(circle) * radius / 15, (.2 - Math.cos(circle) * .65) * radius / 15, 1], lift);
       foot = along(ankle, footDir, 15);
     }
 

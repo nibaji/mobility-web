@@ -18,7 +18,7 @@ const hair = '#382b31';
 
 function camera(view: View, floor: boolean, id: MovementId): Project {
   if (id === 18 && view === 'front') return ([x,y,z]) => [240+x*1.55,232-y*1.58+z*.12];
-  if (id === 19 && view === 'side') return ([,y,z]) => [240+z*1.25,232-y*1.22];
+  if (id === 19 && view === 'side') return ([,y,z]) => [240+z*1.25,226-y*1.18];
   if (id === 10 && view === 'rear') return ([x,y,z]) => [240-x*2.05,134-z*1.12-y*.85];
   if (view === 'overhead') return ([x,,z]) => [240+x*1.07,117-z*1.07];
   if (view === 'side') return ([,y,z]) => [240+z*(floor ? 1.78 : 1.18),226-y*(floor ? 1.78 : 1.12)];
@@ -45,11 +45,11 @@ function Bone({ from, to, width, tip, color, project }: {
 function Surface({ pose, project, angle }: { pose: Pose; project: Project; angle: View }) {
   const point = (x: number,y: number,z: number) => project([x,y,z]);
   const mat = angle === 'side'
-    ? `M52 226H428L445 235H35Z`
-    : path([point(-55,0,-113),point(55,0,-113),point(55,0,81),point(-55,0,81)]) + 'Z';
+    ? `M10 226H462L474 235H4Z`
+    : path([point(-55,0,-130),point(55,0,-130),point(55,0,86),point(-55,0,86)]) + 'Z';
   const wall = angle === 'side'
     ? path([point(0,0,22),point(0,179,22)])
-    : 'M151 227V32H329V227';
+    : path([point(-75,0,22),point(-75,179,22),point(75,179,22),point(75,0,22)]);
   return <>
     {angle !== 'overhead' && angle !== 'rear' && <path d="M0 226H480V270H0Z" fill="var(--studio-floor)" />}
     {pose.floor && <path d={mat} fill="#698679" opacity=".77" />}
@@ -60,7 +60,7 @@ function Surface({ pose, project, angle }: { pose: Pose; project: Project; angle
         : path([point(-22,0,-14),point(-22,46,-14),point(22,46,-14),point(22,0,-14)])} />
     </g>}
     {pose.prop === 'rail' && <g stroke="#658078" strokeWidth="5" fill="none" strokeLinecap="round">
-      <path d={path([point(-33,0,21),point(-33,105,21),point(-56,105,21)])} />
+      <path d={path([point(-68,0,18),point(-68,105,18),point(-28,105,18)])} />
     </g>}
   </>;
 }
