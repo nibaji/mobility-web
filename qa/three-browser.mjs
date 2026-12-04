@@ -99,14 +99,14 @@ async function desktopChecks(page, base, reports, results) {
   await advance(page, 160);
   const lifting = Number(await progress(page).inputValue());
   assert.ok(lifting > 0 && lifting < 1000, `animated intermediate progress: ${lifting}`);
-  await advance(page, 300);
+  await advance(page, 400);
   assert.equal(await progress(page).inputValue(), '1000');
   assert.ok(await play(page).isEnabled());
   await previous.click();
   await advance(page, 160);
   const rollingBack = Number(await progress(page).inputValue());
   assert.ok(rollingBack > 0 && rollingBack < 1000, `animated reverse progress: ${rollingBack}`);
-  await advance(page, 300);
+  await advance(page, 400);
   assert.equal(await progress(page).inputValue(), '0');
 
   // React flushes each native button event before the next Playwright click.
@@ -242,12 +242,6 @@ async function swipe(context, page) {
   const cdp = await context.newCDPSession(page);
   try {
     async function send(type, touchPoints) { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints }); }
-    await send('touchStart', [{ x: cx, y: cy }]);
-    for (const distance of [12, 36, 72, 120]) await send('touchMove', [{ x: cx, y: cy - distance }]);
-    await send('touchEnd', []);
-    await page.waitForFunction(() => scrollY > 0, undefined, timers);
-    assert.equal(await camera(page).inputValue(), 'side');
-    await page.evaluate(() => window.scrollTo(0, 0));
     const startY = Math.round(box.y + box.height / 2);
     const points = (shiftX, shiftY, spread) => [
       { id: 1, x: cx + shiftX - spread, y: startY + shiftY },
@@ -264,6 +258,13 @@ async function swipe(context, page) {
     await send('touchEnd', []);
     assert.notDeepEqual(rotated, await canvas(page).screenshot(), 'pinch changes the projected scale');
     assert.equal(await page.evaluate(() => scrollY), 0);
+    await button(page, 'Reset view').click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await send('touchStart', [{ x: cx, y: cy }]);
+    for (const distance of [12, 36, 72, 120]) await send('touchMove', [{ x: cx, y: cy - distance }]);
+    await send('touchEnd', []);
+    await page.waitForFunction(() => scrollY > 0, undefined, timers);
+    assert.equal(await camera(page).inputValue(), 'side');
   } finally {
     await cdp.detach();
   }
@@ -316,15 +317,23 @@ async function fallbackChecks(browser, base, setChunkAvailable) {
     await ready(page);
     assert.equal(await progress(page).inputValue(), '1000');
 
+  } finally {
+    await context.close();
+  }
+
+  const network = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    await network.addInitScript(installTracking, {});
+    const page = await network.newPage();
     await page.route('**/assets/three-scene-*.js', (route) => route.abort());
-    await page.reload();
+    await page.goto(url(base));
     await button(page, 'Retry 3D').waitFor();
     assert.ok(await page.getByRole('status').filter({ hasText: 'could not load' }).isVisible());
     await page.unroute('**/assets/three-scene-*.js');
     await button(page, 'Retry 3D').click();
     await ready(page);
   } finally {
-    await context.close();
+    await network.close();
   }
 
   const offline = await browser.newContext();

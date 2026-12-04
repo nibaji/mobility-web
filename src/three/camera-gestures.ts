@@ -28,8 +28,13 @@ export function attachCameraGestures(canvas: HTMLCanvasElement, adjust: Adjust, 
     if (mouse === event.pointerId) mouse = undefined;
   }
 
-  function touchStart(event: TouchEvent) {
+  function rebaseTouches(event: TouchEvent) {
     pair = event.targetTouches.length === 2 ? touchPair(event.targetTouches) : undefined;
+  }
+
+  function touchStart(event: TouchEvent) {
+    rebaseTouches(event);
+    if (pair && event.cancelable) event.preventDefault();
   }
 
   function touchMove(event: TouchEvent) {
@@ -74,10 +79,10 @@ export function attachCameraGestures(canvas: HTMLCanvasElement, adjust: Adjust, 
   canvas.addEventListener('pointerdown', pointerDown, { signal });
   canvas.addEventListener('pointermove', pointerMove, { signal });
   canvas.addEventListener('lostpointercapture', pointerEnd, { signal });
-  canvas.addEventListener('touchstart', touchStart, { signal, passive: true });
+  canvas.addEventListener('touchstart', touchStart, { signal, passive: false });
   canvas.addEventListener('touchmove', touchMove, { signal, passive: false });
-  canvas.addEventListener('touchend', touchStart, { signal, passive: true });
-  canvas.addEventListener('touchcancel', touchStart, { signal, passive: true });
+  canvas.addEventListener('touchend', rebaseTouches, { signal, passive: true });
+  canvas.addEventListener('touchcancel', rebaseTouches, { signal, passive: true });
   canvas.addEventListener('wheel', wheel, { signal, passive: false });
   canvas.addEventListener('keydown', keyboard, { signal });
   return () => {

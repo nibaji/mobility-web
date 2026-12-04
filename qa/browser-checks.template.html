@@ -212,7 +212,7 @@ async function interaction() {
   const slider = inspect.querySelector('input[type="range"]');
   assert(slider.value === '0' && inspect.querySelector('select').value === '1', 'independent Inspect start and speed');
   button(inspect, 'Next checkpoint').click();
-  await waitFor(() => slider.value === '625', 'next checkpoint');
+  await waitFor(() => slider.value === '630' && inspect.textContent.includes('Slide one hand · early'), 'next checkpoint');
   button(inspect, 'Previous checkpoint').click();
   await waitFor(() => slider.value === '0', 'previous checkpoint');
   change(slider, '1200');

@@ -51,7 +51,7 @@ function DemoControls({ engine, duration, ready }: { engine: PlaybackEngine; dur
   </div>;
 }
 
-function StepPanel({ engine, instruction }: { engine: PlaybackEngine; instruction: GuidedInstruction }) {
+function StepPanel({ engine, instruction, animate }: { engine: PlaybackEngine; instruction: GuidedInstruction; animate: boolean }) {
   function currentStep() {
     const { progress, target } = engine.read();
     return activeStep(instruction, target ?? progress);
@@ -63,7 +63,7 @@ function StepPanel({ engine, instruction }: { engine: PlaybackEngine; instructio
     const destination = instruction.steps[currentStep() + direction];
     if (!destination) return;
     const progress = destination.pose / instruction.duration;
-    if (matchMedia(reducedMotion).matches) engine.seek(progress);
+    if (!animate || matchMedia(reducedMotion).matches) engine.seek(progress);
     else engine.transitionTo(progress);
   }
 
@@ -194,7 +194,7 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
     <div className={styles.instruction}>
       <DemoControls engine={engine} duration={instruction.duration} ready={status === 'ready'} />
       <Progress engine={engine} instruction={instruction} />
-      <StepPanel engine={engine} instruction={instruction} />
+      <StepPanel engine={engine} instruction={instruction} animate={status === 'ready'} />
     </div>
     <ExerciseDetails instruction={instruction} />
   </div>;
