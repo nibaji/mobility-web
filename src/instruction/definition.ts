@@ -5,6 +5,7 @@ export interface InstructionStep {
   pose: number;
   cues: readonly string[];
   spoken: string;
+  playSpoken?: string;
   highlight?: 'contacts' | 'effort' | 'alignment';
 }
 

@@ -5,7 +5,7 @@ export interface VideoReference {
   note?: string;
 }
 
-export const videoReferences: Record<number, VideoReference> = {
+export const videoReferences: Partial<Record<number, VideoReference>> = {
   1: {
     title: 'Supine Chin Tuck',
     publisher: '[P]rehab',
@@ -57,18 +57,6 @@ export const videoReferences: Record<number, VideoReference> = {
     url: 'https://www.youtube.com/watch?v=Yv6sUKOwOY8',
     note: 'Demonstrates the four prone positions in I-T-W-Y sequence rather than I-Y-T-W.',
   },
-  10: {
-    title: 'Scapular push up from knees',
-    publisher: 'Revo Physiotherapy and Sports Performance Denver',
-    url: 'https://www.youtube.com/watch?v=hTbo2QcQK7E',
-    note: 'Demonstrates a kneeling plank scapular push-up; our static guide uses a conservative hands-and-knees setup.',
-  },
-  11: {
-    title: 'Thoracic Rotation in Quadruped - Ask Doctor Jo',
-    publisher: 'AskDoctorJo',
-    url: 'https://www.youtube.com/watch?v=snzLuyYgbVI',
-    note: 'Demonstrates thoracic rotation from the forearms; our module keeps the supporting hand planted on a straight arm.',
-  },
   12: {
     title: 'How to do the cat camel stretch',
     publisher: 'Rehab My Patient',
@@ -80,12 +68,6 @@ export const videoReferences: Record<number, VideoReference> = {
     url: 'https://www.youtube.com/watch?v=VQ7oBBrxy74',
     note: 'Demonstrates supine alternating bent-knee fall-out, our conventional alternative for Floor Multi Hips.',
   },
-  14: {
-    title: 'Prone Scorpion Exercise',
-    publisher: 'Coury & Buehler Physical Therapy',
-    url: 'https://www.youtube.com/watch?v=Ta1wtgZCsVE',
-    note: 'Demonstrates the full cross-body scorpion rotation; our static guide shows only the conservative bent-knee preparation.',
-  },
   15: {
     title: 'Leg Swings Forwards and Backwards',
     publisher: 'PhysiHub Library',
@@ -96,12 +78,6 @@ export const videoReferences: Record<number, VideoReference> = {
     publisher: 'Special Olympics',
     url: 'https://www.youtube.com/watch?v=EBmvMaPc1kg',
     note: 'Includes both forward-and-back and side-to-side leg swings in a single clip.',
-  },
-  17: {
-    title: 'Hip Openers - Open the Gate - Close the Gate',
-    publisher: 'Dr. Christy Lee',
-    url: 'https://www.youtube.com/watch?v=XJem9O8OaTk',
-    note: 'Demonstrates open-the-gate and close-the-gate steps without fixed hand support.',
   },
   18: {
     title: 'Seated Ankle Circles',

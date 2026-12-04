@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Studio } from './instruction/Studio';
 import type { Mode } from './instruction/Studio';
@@ -39,8 +39,8 @@ function ExercisePreview({ exercise }: { exercise: Exercise }) {
   </div>;
 }
 
-function Library() {
-  return <div className={styles.library}>
+function Library({ onLeave }: { onLeave: () => void }) {
+  return <div className={styles.library} onClickCapture={onLeave}>
     {exerciseGroups.map(({ name, entries }) => <section className={styles.category} key={name}>
       <h2>{name}</h2>
       <ul>{entries.map((exercise) => <li key={exercise.id}>
@@ -124,16 +124,28 @@ function App() {
   const exercise = route ? exercises.find(({ id }) => id === route.id) : undefined;
   const exerciseId = exercise?.id;
   const lastExerciseId = useRef(exerciseId);
+  const libraryScroll = useRef(0);
   const main = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState(loadTheme);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [hash]);
+  function saveLibraryScroll() {
+    if (!routeFromHash(window.location.hash)) libraryScroll.current = window.scrollY;
+  }
 
   useEffect(() => {
+    if (exerciseId !== undefined) return;
+    window.addEventListener('scroll', saveLibraryScroll, { passive: true });
+    return () => window.removeEventListener('scroll', saveLibraryScroll);
+  }, [exerciseId]);
+
+  useLayoutEffect(() => {
     if (exerciseId === lastExerciseId.current) return;
     lastExerciseId.current = exerciseId;
+    if (exerciseId === undefined) {
+      window.scrollTo(0, libraryScroll.current);
+    } else {
+      window.scrollTo(0, 0);
+    }
     const destination = main.current?.querySelector('h1') ?? main.current;
     destination?.focus({ preventScroll: true });
   }, [exerciseId]);
@@ -169,7 +181,7 @@ function App() {
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise ? undefined : 'Exercise library'}>
-      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} mode={route.mode} /> : <Library />}
+      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} mode={route.mode} /> : <Library onLeave={saveLibraryScroll} />}
     </main>
     <UpdateNotice />
     <footer className={styles.footer}><span>Mobility</span><span>v{appVersion} · Instructional preview</span></footer>

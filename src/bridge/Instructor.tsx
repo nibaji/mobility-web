@@ -80,11 +80,12 @@ function SidePose({ pose, overlay }: { pose: Pose; overlay?: Overlay }) {
     {overlay === 'alignment' && <g className={styles.overlay}>
       <path d={`M${shoulder.x} ${shoulder.y} Q${spine.x} ${spine.y - arch * .38} ${hip.x} ${hip.y}
         L${knee.x} ${knee.y} ${ankle.x} ${ankle.y}`} />
-      {[shoulder, hip, knee, ankle].map((point) => <circle key={point.x} cx={point.x} cy={point.y} r="4" />)}
+      {[['shoulder', shoulder], ['hip', hip], ['knee', knee], ['ankle', ankle]].map(([joint, point]) =>
+        <circle key={joint as string} cx={(point as Point).x} cy={(point as Point).y} r="4" />)}
     </g>}
     {overlay === 'contacts' && <g className={styles.overlay}>
-      {[{ x: 94, y: 210 }, { x: 144, y: 209 }, { x: 250, y: 210 }, { x: 374, y: 212 }].map((point) =>
-        <circle key={point.x} cx={point.x} cy={point.y} r="5" />)}
+      {[['head', 94, 210], ['shoulders', 144, 209], ['hands', 250, 210], ['feet', 374, 212]].map(([part, x, y]) =>
+        <circle key={part as string} cx={x as number} cy={y as number} r="5" />)}
       {pose.liftAmount < .001 && <circle cx={hip.x} cy={212} r="5" />}
     </g>}
     {overlay === 'effort' && <ellipse className={styles.effort} cx={hip.x - 4} cy={hip.y + 7} rx="19" ry="15" />}

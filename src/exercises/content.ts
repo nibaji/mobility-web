@@ -14,7 +14,6 @@ const scap = source('UCSF Sports Medicine · Scapular stabilization', 'https://s
 const thoracic = source('US Navy Fitness · Quadruped thoracic rotation', 'https://www.navyfitness.org/modules/media/?__cb=636307946256800000&do=download&id=cd04b178-26f4-48c8-931f-ec7649030146#page=82');
 const cat = source('Leicestershire Partnership NHS · Physiotherapy Pilates, cat and camel', 'https://www.leicspart.nhs.uk/wp-content/uploads/2024/08/608-Physio-based-pilates.pdf#page=14');
 const fallout = source('Wirral University Teaching Hospital · Bent knee fall-out', 'https://www.wuth.nhs.uk/media/30877/physiotherapy-pilates-patient-information-leaflet-on-completion.pdf#page=4');
-const scorpion = source('Ron Jones, exercise physiology and coaching · Scorpion movement preparation', 'https://www.ronjones.org/Coach%26Train/BodyXerciseLibrary/WarmUps/MovementPrep/Scorpion.html');
 const swings = source('Sport Singapore · Supported leg swings', 'https://www.inclusivesport.gov.sg/learning-opportunities/resources/warm-up-cool-down-exercises/');
 const sideSwing = source('Special Olympics · Forward and lateral leg swings', 'https://resources.specialolympics.org/sports-essentials/sports-and-coaching/warm-up-and-cool-down-videos/dynamic-warm-up-forward-and-lateral-leg-swings');
 const gate = source('Johns Hopkins Medicine · Open gates', 'https://www.hopkinsmedicine.org/health/expert-qa/soccer-warmups-to-prepare-for-your-game');
@@ -36,7 +35,7 @@ export interface Content {
   mistake: readonly [label: string, correction: string, pose: number, view?: View];
   easier: string;
   views: readonly [View, ...View[]];
-  sources: readonly [Source, ...Source[]];
+  sources: readonly Source[];
   safety?: string;
 }
 
@@ -70,7 +69,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Turn to one side','Turn your nose to one side. Keep your chin level and return to centre.',.25],['Turn the other way','Repeat to the other side at an easy pace.',.75]],
     alignment: 'Your nose moves left or right. Keep your chest facing front and avoid bringing your ear toward your shoulder.',
     sensation: 'You may feel an easy stretch along one side of your neck. Let the shoulders and jaw relax.',
-    mistake: ['Turning the shoulders','Keep both shoulders facing forward. Stop the head turn before the chest follows.',.25],
+    mistake: ['Turning the shoulders','Keep both shoulders facing forward. Stop the head turn before the chest follows.',.25,'overhead'],
     easier: 'Turn only far enough to look just past the edge of your centre view.', views: ['front','overhead'], sources: [neck], safety: neckSafety,
   },
   4: {
@@ -99,7 +98,7 @@ export const content: Record<MovementId, Content> = {
     alignment: 'Keep a soft bend in your elbows if needed. Your hands move together, feet stay flat and your chest stays over your hips.',
     sensation: 'Expect light shoulder effort or a mild stretch. Let the comfortable arm share the work and avoid tensing your neck.',
     mistake: ['Leaning to raise the stick','Stop the lift before your ribs or chest tip. Use less height.',.5],
-    easier: 'Stop at or below shoulder height.', views: ['side','front'], sources: [wand,wallPhysio],
+    easier: 'Stop at or below shoulder height.', views: ['side','front'], sources: [wand],
   },
   7: {
     name: 'One-arm wall slide', alternative: 'A conventional single-arm slide with the free hand resting near the hip. The original hold and slide pattern needs confirmation.',
@@ -108,7 +107,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Slide one hand','Let your hand travel up the wall. Stop before your trunk leans or twists.',.25],['Change sides','Slide back down. Swap hands and repeat with the other arm.',.75]],
     alignment: 'Maintain easy hand contact with the wall. Keep hips and chest facing it. Your shoulder blade can move naturally as your arm rises.',
     sensation: 'You may feel mild shoulder effort. Relax the free arm and keep your neck easy.',
-    mistake: ['Leaning sideways','Keep your chest above your hips and shorten the slide.',.25],
+    mistake: ['Leaning sideways','Keep your chest above your hips and shorten the slide.',.25,'front'],
     easier: 'Slide only a little above the starting point or use a smooth cloth.', views: ['side','front'], sources: [wall,wallPhysio],
   },
   8: {
@@ -181,7 +180,7 @@ export const content: Record<MovementId, Content> = {
     alignment: 'Keep both arms and the upper chest supported during the preparation. A full scorpion adds a cross-body reach and rotation.',
     sensation: 'You may feel light effort behind the thigh. Use an easy range and avoid pinching in the back.',
     mistake: ['Forcing the lift','Use less bend and keep the chest comfortably supported.',.25],
-    easier: 'Bend the knee gently with the thigh resting on the mat.', views: ['overhead','side'], sources: [scorpion],
+    easier: 'Bend the knee gently with the thigh resting on the mat.', views: ['overhead','side'], sources: [],
   },
   15: {
     name: 'Supported forward and backward leg swing', purpose: 'Explore a comfortable front-and-back hip swing.', equipment: 'Fixed rail, wall, or sturdy counter.',

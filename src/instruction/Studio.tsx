@@ -44,7 +44,7 @@ function PlaybackButton({ engine, play, label = 'Play', disabled = false }: {
   const status = useSyncExternalStore(engine.subscribe, () => engine.read().status);
   const playing = status === 'playing';
   return <button type="button" className={styles.primary} disabled={disabled}
-    onClick={playing ? engine.pause : () => play()}>
+    onClick={playing ? engine.pause : play}>
     <Icon name={playing ? 'pause' : 'play'} />{playing ? 'Pause' : status === 'paused' ? 'Resume' : label}
   </button>;
 }
@@ -122,15 +122,32 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
   }
 
   function play() {
+    const stepCue = step.playSpoken ?? step.spoken;
     if (engine.read().status === 'paused') {
-      if (!demo && voiceEnabled) voice.speak(step.spoken);
+      if (!demo && voiceEnabled && stepCue) voice.speak(stepCue);
       engine.start();
     } else if (demo) {
       engine.start({ loop });
     } else if (step.to > step.from) {
-      if (voiceEnabled) voice.speak(step.spoken);
+      if (voiceEnabled && stepCue) voice.speak(stepCue);
       engine.start({ from: step.from / duration, to: step.to / duration });
     }
+  }
+
+  function showStepByStep() {
+    selectFormat(false);
+  }
+
+  function showFullDemo() {
+    selectFormat(true);
+  }
+
+  function previousStep() {
+    selectStep(stepIndex - 1);
+  }
+
+  function nextStep() {
+    selectStep(stepIndex + 1);
   }
 
   function toggleVoice() {
@@ -150,14 +167,14 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
       </div>
       <div className={styles.instructions}>
         {!staticReason && <div className={styles.format} aria-label="Demo format" role="group">
-          <button type="button" aria-pressed={!demo} onClick={() => selectFormat(false)}>Step by step</button>
-          <button type="button" aria-pressed={demo} onClick={() => selectFormat(true)}>Full demo</button>
+          <button type="button" aria-pressed={!demo} onClick={showStepByStep}>Step by step</button>
+          <button type="button" aria-pressed={demo} onClick={showFullDemo}>Full demo</button>
         </div>}
         {demo ? <DemoCue instruction={instruction} engine={engine} /> : <div className={styles.cue} data-cue="step">
           <h2>{step.label}</h2>
-          <ul>{step.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>
+          <ul>{step.cues.map((cue, index) => <li key={`${index}-${cue}`}>{cue}</li>)}</ul>
         </div>}
-        {!demo && <Navigation kind="step" previous={() => selectStep(stepIndex - 1)} next={() => selectStep(stepIndex + 1)}
+        {!demo && <Navigation kind="step" previous={previousStep} next={nextStep}
           canGoBack={stepIndex > 0} canGoNext={stepIndex < steps.length - 1}>Step {stepIndex + 1} of {steps.length}</Navigation>}
         <div className={styles.stageActions}>
           {!staticReason && <>
@@ -194,7 +211,9 @@ function Learn<A extends string, V extends string>({ instruction, engine, render
       <details><summary>Equipment, suggested repetitions and sources</summary>
         <p>{instruction.equipment}</p><p>{instruction.dosage}</p><p>{instruction.safety}</p>
         <p>Instructional demo · {instruction.reviewStatus}</p>
-        <ul>{instruction.references.map(({ title, url }) => <li key={url}><a href={url}>{title}</a></li>)}</ul>
+        {instruction.references.length > 0
+          ? <ul>{instruction.references.map(({ title, url }, index) => <li key={`${index}-${url}`}><a href={url}>{title}</a></li>)}</ul>
+          : <p>No external written reference is currently linked while this provisional preparation awaits specialist review.</p>}
       </details>
     </div>
   </>;
@@ -247,6 +266,10 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
     setVariant(id);
   }
 
+  function startPlayback() {
+    engine.start();
+  }
+
   return <div className={styles.inspect}>
     <div className={comparison ? styles.comparison : styles.visual}>
       {comparison && <Stage engine={engine} renderer={renderer} angle={view} angleLabel={angleLabel}
@@ -257,7 +280,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
     <div className={styles.inspectControls}>
       <Scrubber engine={engine} instruction={instruction} />
       {staticReason ? <p className={styles.note}>{staticReason}</p> : <div className={styles.stageActions}>
-        <PlaybackButton engine={engine} play={engine.start} />
+        <PlaybackButton engine={engine} play={startPlayback} />
         <SpeedControl engine={engine} duration={instruction.duration} />
       </div>}
       <div className={styles.inspectOptions}>
@@ -325,6 +348,9 @@ export function Studio<A extends string, V extends string>({ mode, setMode, ...p
     event.preventDefault();
     activate(next[event.key as keyof typeof next]);
   }
+  function openInspect() {
+    activate('Inspect');
+  }
   return <>
     <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
       {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
@@ -335,7 +361,7 @@ export function Studio<A extends string, V extends string>({ mode, setMode, ...p
     </div>
     {modes.map((item) => <section key={item} role="tabpanel" hidden={mode !== item} tabIndex={0}
       aria-labelledby={`mode-${item}`} id={`panel-${item}`} className={styles.panel}>
-      {mode === item && <MotionPanel {...props} mode={item} openInspect={() => activate('Inspect')} />}
+      {mode === item && <MotionPanel {...props} mode={item} openInspect={openInspect} />}
     </section>)}
   </>;
 }
