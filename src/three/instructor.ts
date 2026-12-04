@@ -32,6 +32,8 @@ const upperLeg: Profile = [[.0, .075, .085], [.18, .080, .089], [.42, .072, .080
 const lowerLeg: Profile = [[.09, .051, .052], [.26, .057, .062], [.47, .048, .054], [.78, .032, .036], [.96, .032, .031], [1.02, 0, 0]];
 const upperArm: Profile = [[-.12, 0, 0], [0, .044, .043], [.22, .044, .041], [.65, .033, .033], [.92, .028, .027]];
 const forearm: Profile = [[.07, .030, .030], [.25, .032, .031], [.62, .024, .024], [.93, .020, .022], [1.04, .017, .020]];
+const supportedForearm: Profile = [[.07, .044, .031], [.25, .042, .032], [.62, .036, .024],
+  [.93, .030, .020], [1.04, .028, .017]];
 
 export function buildInstructor() {
   const root = new Group();
@@ -197,22 +199,28 @@ export function buildInstructor() {
       ], 0);
       writeSections(arm.geometry, [
         ...limbSections(upperArm, shoulder, elbow),
-        ...limbSections([[1, .028, .034]], shoulder, elbow),
-        ...limbSections(forearm, elbow, wrist),
+        ...limbSections([[0, exercise === 8 ? .044 : .028, .034]], elbow, wrist),
+        ...limbSections(exercise === 8 ? supportedForearm : forearm, elbow, wrist),
       ], 0, wall);
       writeSections(sleeve.geometry, limbSections([[-.12, 0, 0], [-.04, .050, .052],
         [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]], shoulder, elbow), 0, wall);
 
       const floorHand = pose.floor && wrist.y < .055;
-      const wallHand = wall !== undefined && wrist.z >= wall - .045;
-      const palmDirection = wallHand ? new Vector3(fore.x, fore.y, 0) :
-        floorHand ? new Vector3(fore.x, 0, fore.z) : fore.clone();
-      if (palmDirection.lengthSq() < .01) palmDirection.set(0, wallHand ? 1 : 0, wallHand ? 0 : 1);
-      const palmTop = wallHand ? new Vector3(0, 0, -1) : floorHand ? up : new Vector3(0, 0, 1);
+      const wallWeight = wall === undefined ? 0 : Math.min(1, Math.max(0, (wrist.z - wall + .067) / .038));
+      const palmDirection = fore.clone();
+      if (floorHand) palmDirection.y = 0;
+      const againstWall = new Vector3(fore.x, fore.y, 0);
+      if (againstWall.lengthSq() < .01) againstWall.set(0, 1, 0);
+      palmDirection.lerp(againstWall.normalize(), wallWeight);
+      if (palmDirection.lengthSq() < .01) palmDirection.set(0, 0, 1);
+      const palmTop = floorHand ? up : new Vector3(0, -Math.sin(Math.PI * wallWeight), Math.cos(Math.PI * wallWeight));
       orient(hand, palmDirection, palmTop);
       hand.position.copy(wrist).sub(new Vector3(0, .018, 0).applyQuaternion(hand.quaternion));
-      if (wallHand) hand.position.z += wall - bounds(hand, 'z')[1];
-      else if (floorHand || hand.position.y < .07) hand.position.y += Math.max(0, -bounds(hand, 'y')[0]);
+      if (wall !== undefined) {
+        const wallOffset = wall - bounds(hand, 'z')[1];
+        hand.position.z += wallOffset > 0 ? wallOffset * wallWeight : wallOffset;
+      }
+      if (pose.floor || hand.position.y < .11) hand.position.y += Math.max(0, -bounds(hand, 'y')[0]);
       if (floorHand && wrist.y <= .021) hand.position.y -= bounds(hand, 'y')[0];
 
       const footVector = world(foot).sub(ankle).normalize();

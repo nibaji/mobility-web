@@ -13,33 +13,26 @@ export function catSpine(bend: number): Vec[] {
   });
 }
 
-export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: string): Pose {
+export function quadruped(id: 10 | 11 | 12 | 20, progress: number): Pose {
   const { sign, amount } = bilateral(progress);
-  const magnitude = variant === 'partial' ? .45 : 1;
-  const mistake = variant === 'mistake';
-  const extension = amount * magnitude;
-  const bend = id === 12
-    ? -sign * amount * (mistake ? 1.32 : .9) * magnitude
-    : id === 20 && mistake
-      ? -.38 * extension
-      : 0;
+  const extension = amount;
+  const bend = id === 12 ? -sign * amount * .9 : 0;
   const bladePhase = id === 10 ? pulse(progress) : 0;
   const curve = catSpine(bend);
   const zStart = curve[0][2];
   const baseChestY = curve.at(-1)![1];
   const pitch = Math.asin(2.75 / (curve.at(-1)![2] - zStart));
-  const turn = id === 11 ? amount * (mistake ? 1.15 : .85) * magnitude : 0;
+  const turn = id === 11 ? amount * .85 : 0;
   const supShoulderX = -13 * sign;
   const chestRotX = id === 11 ? supShoulderX + 13 * sign * Math.cos(turn) : 0;
   const chestRotDY = id === 11 ? 13 * Math.sin(turn) : 0;
   const spine = curve.map(([x, y, z], index): Vec => {
     const thoracicWeight = id === 11 && index > 2 ? smooth((index - 2) / 6) : 0;
-    const hipSway = id === 11 && mistake ? -sign * 5 * amount * (1 - index / 8) : 0;
-    const scapShift = id === 10 ? (bladePhase * 2.5 - (mistake ? 1.2 : 0)) * (index / 8) * magnitude : 0;
+    const scapShift = id === 10 ? bladePhase * 2.5 * (index / 8) : 0;
     const height = y - baseChestY + scapShift;
     const depth = z - zStart;
     return [
-      x + chestRotX * thoracicWeight + hipSway,
+      x + chestRotX * thoracicWeight,
       baseChestY + height * Math.cos(pitch) + depth * Math.sin(pitch) + chestRotDY * thoracicWeight,
       zStart + depth * Math.cos(pitch) - height * Math.sin(pitch),
     ];
@@ -47,6 +40,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
   const hipCenter = spine[0];
   const chest = spine[8];
   const baseChestHeight = baseChestY + 2.75;
+  const baseChestDepth = zStart + (curve.at(-1)![2] - zStart) * Math.cos(pitch);
   const contacts: Vec[] = [];
   const headUp = unit(add(
     [id === 11 ? sign * .35 * Math.sin(turn) : 0, .35 + (id === 11 ? .25 * Math.sin(turn) : 0), 1],
@@ -60,15 +54,13 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
 
   const pose = body((side: Side): Half => {
     const knee: Vec = [10 * side, 4.5, -25];
-    const hip: Vec = id === 11 && mistake
-      ? along(knee, [hipCenter[0] + 10 * side - knee[0], 43, 0], lengths.thigh)
-      : [10 * side, hipCenter[1], hipCenter[2]];
+    const hip: Vec = [10 * side, hipCenter[1], hipCenter[2]];
     const working = id === 11 && side === sign;
     const shoulder: Vec = id === 11
       ? working
         ? [supShoulderX + 26 * sign * Math.cos(turn), baseChestHeight + 26 * Math.sin(turn), chest[2]]
         : [supShoulderX, baseChestHeight, chest[2]]
-      : [13 * side, id === 10 ? baseChestHeight : chest[1], chest[2]];
+      : [13 * side, id === 10 ? baseChestHeight : chest[1], id === 10 ? baseChestDepth : chest[2]];
     const wrist: Vec = [13 * side, 2, 26];
     const ankle = along(knee, [0, -.05, -1], lengths.shin);
     const plantedArm = reach(shoulder, wrist, [0, 0, -1], lengths.upper, lengths.fore);
@@ -86,7 +78,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
     const isBirdArm = id === 20 && side === sign;
     const isBirdLeg = id === 20 && side !== sign;
     const reachingArm = reach(shoulder, add(wrist, [0, 45 * extension, 47 * extension]), [0, 0, -1], 25, 24);
-    const reachingLeg = reach(hip, add(plantedLeg[2], [0, (mistake ? 60 : 43) * extension, -42 * extension]), [0, -1, 0], 43, 41);
+    const reachingLeg = reach(hip, add(plantedLeg[2], [0, 43 * extension, -42 * extension]), [0, -1, 0], 43, 41);
     if ((!isBirdArm && !working) || amount === 0) contacts.push([wrist[0], 0, wrist[2]]);
     if (!isBirdLeg || amount === 0) contacts.push([knee[0], 0, knee[2]]);
     const leg = isBirdLeg ? reachingLeg : plantedLeg;
@@ -97,7 +89,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
     };
   }, spine, headUp, gaze, contacts, id === 12 ? spine[4] : id === 20 ? spine[2] : chest);
 
-  if (id === 10) pose.blades = sides.map(side => add(chest, [side * (6 + bladePhase * 4 * magnitude), 3, -9])) as [Vec, Vec];
+  if (id === 10) pose.blades = sides.map(side => add(chest, [side * (6 + bladePhase * 4), 3, -9])) as [Vec, Vec];
   pose.floor = true;
   return pose;
 }

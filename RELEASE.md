@@ -26,7 +26,7 @@ The milestone command never creates a GitHub Release. It checks existing refs in
 
 ## Draft, publish, and verify
 
-Create a GitHub **draft** for an existing, pushed milestone tag. Use `gh release create TAG --verify-tag --draft --title "Mobility TAG" --notes-file changelog/RELEASE_ID.md`, or choose the existing tag in GitHub's Releases UI and save as draft. Resolve the readiness items in [exercise validation](EXERCISE_VALIDATION.md), including independent engineering review, professional review of cues and SVG movement, and testing on a protected HTTPS preview. Publish the stable release only once you have approved public availability. Publication is the owner decision that starts the pipeline.
+Create a GitHub **draft** for an existing, pushed milestone tag. Use `gh release create TAG --verify-tag --draft --title "Mobility TAG" --notes-file changelog/RELEASE_ID.md`, or choose the existing tag in GitHub's Releases UI and save as draft. Resolve the readiness items in [exercise validation](EXERCISE_VALIDATION.md), including independent engineering review, professional review of cues and 3D movement, and testing on a protected HTTPS preview. Publish the stable release only once you have approved public availability. Publication is the owner decision that starts the pipeline.
 
 The release job checks out the exact tagged commit, verifies its annotated tag and membership in `main`, and validates version and changelog consistency. It runs the entire CI suite and hashes a production-only archive. The production job extracts the verified archive without rebuilding it. It serializes deployments, checks current GitHub releases and recent Cloudflare deployment annotations, and rejects stale or conflicting deployments. A retry of an already active, matching version repeats smoke tests. Existing Workers without Mobility annotations require readable live release metadata before migration.
 
@@ -37,10 +37,10 @@ Check the Actions run summary for the release ID, commit, Worker version, deploy
 - Tag run without a deploy is normal. A skipped release run can indicate the release is a draft, prerelease, or outside the approved repository. Use the workflow logs to distinguish validation, credentials, and smoke-check failures.
 - For hostname or permission errors, inspect Cloudflare's existing route and confirm both account and zone scopes. For a propagation failure, compare Cloudflare's active deployment with `/release.json`. A retry for the same release skips re-upload if the matching deployment is already active.
 - Roll back deliberately in Cloudflare under Workers → Deployments or with `pnpm dlx wrangler@4.170.0 rollback WORKER_VERSION_ID --env production`. Record the previous release and verify `/release.json`, a deep link and online-to-offline update. Republishing an earlier milestone is not the rollback mechanism.
-- Keep Three.js work on an experimental branch. Use review builds or Access-protected previews. Keep SVG production changes on the normal milestone and release path.
+- Verify the complete Three.js catalogue on a review build or Access-protected preview before publishing a production milestone.
 
 [Cloudflare Worker deployment and rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 
 ## Offline updates
 
-Build metadata at `/release.json` bypasses service-worker caching. A waiting worker downloads the full new shell before offering reload. Activation removes superseded Mobility caches while retaining preferences in separate browser storage. A visible app also checks for updates on return to the foreground. External references and system voice availability depend on the host device or network.
+Build metadata at `/release.json` bypasses service-worker caching. A waiting worker downloads the full new shell before offering reload. Activation removes superseded Mobility caches while retaining preferences in separate browser storage. A visible app also checks for updates on return to the foreground. External references require network access.

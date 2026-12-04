@@ -1,5 +1,3 @@
-import type { Instruction } from './definition.ts';
-
 export interface GuidedStep {
   label: string;
   start: number;
@@ -7,10 +5,18 @@ export interface GuidedStep {
   cues: readonly string[];
 }
 
-export interface GuidedInstruction extends Pick<Instruction<string, string>,
-  'conventionalName' | 'purpose' | 'equipment' | 'safety' | 'reviewStatus' |
-  'duration' | 'checkpoints' | 'details' | 'dosage' | 'references'> {
+export interface GuidedInstruction {
+  conventionalName: string;
+  purpose: string;
+  equipment: string;
+  safety: string;
+  reviewStatus: 'provisional' | 'professionally reviewed';
+  duration: number;
   steps: readonly GuidedStep[];
+  checkpoints: readonly { label: string; time: number }[];
+  details: readonly { label: string; text: string }[];
+  dosage: string;
+  references: readonly { title: string; url: string }[];
 }
 
 export function activeStep(instruction: GuidedInstruction, progress: number) {

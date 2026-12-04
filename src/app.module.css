@@ -55,6 +55,7 @@
 }
 .card:hover .cardLabel > span:last-child { text-decoration: underline; }
 .preview { aspect-ratio: 16 / 9; overflow: hidden; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+.preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cardLabel { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) var(--space-3); font-size: .9rem; font-weight: 600; }
 .number { color: var(--quiet); font-variant-numeric: tabular-nums; font-size: .75rem; }
 .videoReference { margin-top: var(--space-5); max-width: 44rem; border-top: 1px solid var(--line); color: var(--muted); }

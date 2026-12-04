@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve, sep } from 'node:path';
+import { allOffline, catalogueChecks } from './catalogue-browser.mjs';
 import { testThreeBrowser } from './three-browser.mjs';
 import { measureWebGL } from './three-performance.mjs';
 
@@ -13,6 +14,8 @@ const reports = resolve('test-results');
 await mkdir(reports,{recursive:true});
 const shell = await readFile(resolve(dist,'index.html'),'utf8');
 const serviceWorker = await readFile(resolve(dist,'sw.js'),'utf8');
+const baseline = process.env.MOBILITY_UPGRADE_DIST && resolve(process.env.MOBILITY_UPGRADE_DIST);
+let serveBaseline = false;
 const metadata = JSON.parse(await readFile(resolve(dist,'release.json'),'utf8'));
 let updated = false;
 let bridgeChunkAvailable = true;
@@ -24,19 +27,30 @@ const server = createServer(async (request,response) => {
       response.destroy();
       return;
     }
-    const file = resolve(dist,'.'+path);
-    if (file !== dist && !file.startsWith(dist+sep)) { response.writeHead(404).end(); return; }
-    const navigation = path === '/' || path === '/index.html' || path === '/exercise';
-    if (navigation) {
+    const root = serveBaseline ? baseline : dist;
+    const file = resolve(root,'.'+path);
+    if (file !== root && !file.startsWith(root+sep)) { response.writeHead(404).end(); return; }
+    if (path === '/index.html') {
+      response.writeHead(302, { Location: '/' }).end();
+      return;
+    }
+    const navigation = path === '/' || path === '/exercise';
+    if (navigation && !serveBaseline) {
       response.setHeader('Content-Type','text/html');
       response.setHeader('Cache-Control','no-store');
       response.end(updated ? shell.replace('</body>','<span id="pwa-test-version">updated</span></body>') : shell);
       return;
     }
-    if (path === '/sw.js') {
+    if (path === '/sw.js' && !serveBaseline) {
       response.setHeader('Content-Type','text/javascript');
       response.setHeader('Cache-Control','no-store');
       response.end(updated ? serviceWorker.replace(metadata.cache,`${metadata.cache}-ci-update`) : serviceWorker);
+      return;
+    }
+    if (serveBaseline && (navigation || path === '/sw.js')) response.setHeader('Cache-Control', 'no-store');
+    if (serveBaseline && navigation) {
+      response.setHeader('Content-Type', 'text/html');
+      response.end(await readFile(resolve(root, 'index.html')));
       return;
     }
     response.setHeader('Content-Type',types[path.slice(path.lastIndexOf('.')+1)] || 'application/octet-stream');
@@ -57,11 +71,6 @@ try {
   try {
     const context = await browser.newContext();
     page = await context.newPage();
-    await page.goto(`${base}/browser-checks.html`);
-    const results = page.locator('#results.pass, #results.fail');
-    await results.waitFor({ timeout:90_000 });
-    messages.push(await results.innerText());
-    assert.match(messages.at(-1), /All browser checks passed\./);
     await page.goto(`${base}/#exercise/12/learn`);
     await page.getByRole('heading',{name:'Cat and Camel'}).waitFor();
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
@@ -79,12 +88,45 @@ try {
     assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
     messages.push('PASS service worker update activates on request and preserves appearance.');
   } catch (error) {
-    messages.push(`FAIL SVG browser checks: ${error.message}`);
+    messages.push(`FAIL browser upgrade checks: ${error.message}`);
     if (page) await page.screenshot({path:resolve(reports,'browser-failure.png')}).catch(() => {});
     process.exitCode = 1;
   }
   if (three) {
     updated = false;
+    if (baseline) {
+      const context = await browser.newContext();
+      try {
+        serveBaseline = true;
+        const upgrade = await context.newPage();
+        await upgrade.goto(`${base}/#exercise/22/inspect`);
+        await upgrade.getByRole('heading', { name: 'Glute Bridge' }).waitFor();
+        await upgrade.getByRole('tab', { name: 'Inspect' }).waitFor();
+        await upgrade.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+        await upgrade.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
+        serveBaseline = false;
+        await upgrade.evaluate(async () => (await navigator.serviceWorker.ready).update());
+        const applyUpdate = upgrade.getByRole('button', { name: 'Reload to update' });
+        await applyUpdate.waitFor();
+        // A controlled, already-open client remains on the old shell while the
+        // server only has new hashed assets, then activates the staged build.
+        await upgrade.getByRole('tab', { name: 'Learn' }).click();
+        await upgrade.getByRole('tab', { name: 'Learn' }).waitFor();
+        await applyUpdate.click();
+        await upgrade.getByRole('img', { name: /Interactive 3D demonstration/ }).waitFor();
+        assert.equal(await upgrade.getByRole('combobox', { name: 'Appearance' }).inputValue(), 'dark');
+        await context.setOffline(true);
+        await upgrade.goto(`${base}/exercise#exercise/18/inspect`);
+        await upgrade.getByRole('img', { name: /Interactive 3D demonstration/ }).waitFor();
+        messages.push('PASS v20261204.2 upgrade with stale SVG client, new hashed assets, explicit activation and offline 3D deep link.');
+      } catch (error) {
+        messages.push(`FAIL published-release upgrade checks: ${error.stack}`);
+        process.exitCode = 1;
+      } finally {
+        serveBaseline = false;
+        await context.close();
+      }
+    }
     try {
       await testThreeBrowser(browser, base, reports, messages, (available) => { bridgeChunkAvailable = available; });
     } catch (error) {
@@ -92,10 +134,21 @@ try {
       process.exitCode = 1;
     }
     try {
-      const performance = await measureWebGL(browser, base);
-      const { frameIntervalMs, drawTaskMs, gpuTimerMs } = performance;
-      await writeFile(resolve(reports, 'bridge-three-performance.json'), JSON.stringify(performance, null, 2) + '\n');
-      messages.push(`Browser timing (${performance.backend}): animation-frame interval p50 ${frameIntervalMs.p50} ms / p95 ${frameIntervalMs.p95} ms; WebGL task p50 ${drawTaskMs.p50} ms / p95 ${drawTaskMs.p95} ms. GPU timer: ${gpuTimerMs ? `p50 ${gpuTimerMs.p50} ms / p95 ${gpuTimerMs.p95} ms` : 'unavailable or disjoint'}.`);
+      await catalogueChecks(browser, base, reports, messages);
+      await allOffline(browser, base, (available) => { bridgeChunkAvailable = available; });
+      messages.push('PASS all 22 3D exercises offline after service-worker readiness.');
+    } catch (error) {
+      messages.push(`FAIL catalogue checks: ${error.stack}`);
+      process.exitCode = 1;
+    }
+    try {
+      const timings = [];
+      for (const number of ['03', '08', '10', '16', '22']) {
+        const sample = await measureWebGL(browser, base, number);
+        timings.push(sample);
+        messages.push(`Browser timing exercise ${number} (${sample.backend}): frame interval p50 ${sample.frameIntervalMs.p50} ms / p95 ${sample.frameIntervalMs.p95} ms; draw task p50 ${sample.drawTaskMs.p50} ms; elapsed WebGL p50 ${sample.gpuTimerMs?.p50 ?? 'unavailable'} ms.`);
+      }
+      await writeFile(resolve(reports, 'three-performance.json'), JSON.stringify(timings, null, 2) + '\n');
     } catch (error) {
       messages.push(`FAIL 3D browser timing: ${error.stack}`);
       process.exitCode = 1;

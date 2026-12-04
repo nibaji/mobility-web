@@ -64,13 +64,13 @@ function summarize(samples) {
   return { samples: samples.length, p50: at(.5), p95: at(.95) };
 }
 
-export async function measureWebGL(browser, base) {
+export async function measureWebGL(browser, base, number = '22') {
   const viewport = { width: 1440, height: 900 };
   const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
   try {
     await context.addInitScript(trackWebGL);
     const page = await context.newPage();
-    await page.goto(`${base}/#exercise/22`);
+    await page.goto(`${base}/#exercise/${number}`);
     const canvas = page.locator('canvas[role="img"]');
     await canvas.waitFor();
     await page.waitForFunction(() => window.mobilityPerformance.context);
@@ -102,7 +102,7 @@ export async function measureWebGL(browser, base) {
     });
     assert.ok(timing.tasks.length > 5, 'measure real browser-driven 3D playback');
     return {
-      browser: browser.version(), viewport, drawingBuffer, backend: timing.backend, timerSupported: timing.timerSupported,
+      exercise: number, browser: browser.version(), viewport, drawingBuffer, backend: timing.backend, timerSupported: timing.timerSupported,
       frameIntervalMs: summarize(timing.intervals),
       drawTaskMs: summarize(timing.tasks),
       gpuTimerMs: summarize(timing.gpu),

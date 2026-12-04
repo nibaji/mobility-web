@@ -1,12 +1,10 @@
-import { add, along, bilateral, body, down, midpoint, pulse, reach, smooth, up } from './rig.ts';
+import { along, bilateral, body, down, midpoint, pulse, reach, smooth, up } from './rig.ts';
 import type { Half, Pose, Side, Vec } from './rig.ts';
 
-export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string): Pose {
+export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
   const onBack = id === 1 || id === 13;
-  const amount = pulse(p) * (variant === 'partial' ? .45 : 1);
+  const amount = pulse(p);
   const { sign, amount: unilateral } = bilateral(p);
-  const smaller = variant === 'partial' ? .45 : 1;
-  const mistake = variant === 'mistake';
   const hipCenter: Vec = [0, 8, -28];
   const chest: Vec = [0, 8, 23];
   const contacts: Vec[] = [[0, 0, 23], [0, 0, -28], [0, 0, 42]];
@@ -14,15 +12,14 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
 
   const pose = body((side: Side): Half => {
     const shoulder: Vec = [13 * side, 8, 23];
-    const lift = id === 14 && side === sign ? unilateral * smaller : 0;
-    const pelvicRoll = id === 13 && mistake ? (side === sign ? -3.5 : 4.5) * unilateral : 0;
-    const hip: Vec = [10 * side, 8 + pelvicRoll, -28];
+    const lift = id === 14 && side === sign ? unilateral : 0;
+    const hip: Vec = [10 * side, 8, -28];
     let arm = linkedArm(shoulder, side);
     if (onBack) contacts.push([arm[2][0], 0, arm[2][2]]);
     if (id === 9 || id === 21) {
       const segment = id === 9 ? Math.min(3, Math.floor(p * 4)) : 3;
       const local = id === 9 ? p * 4 - segment : p;
-      const liftAmount = pulse(local) * smaller;
+      const liftAmount = pulse(local);
       const headings = [0, .63, Math.PI / 2, 1.9];
       const from = headings[segment];
       const to = headings[(segment + 1) % 4];
@@ -30,9 +27,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
       const transition = id === 21 ? 0 : smooth(Math.max(0, (local - .68) / .32));
       const angle = from + (to - from) * transition;
       const bend = segment === 3 ? 1 - transition : segment === 2 ? transition : 0;
-      // Shrugging in prone pulls shoulders toward ears (+Z) and upward (+Y), isolated to Ex 09.
-      const shrugOffset: Vec = id === 9 && mistake ? [0, 8 * liftAmount, 5 * liftAmount] : [0, 0, 0];
-      const raisedShoulder = add(shoulder, shrugOffset);
+      const raisedShoulder = shoulder;
       arm = [
         raisedShoulder,
         along(raisedShoulder, [side * Math.sin(angle), liftAmount * .36 - .16, Math.cos(angle)], 25),
@@ -54,16 +49,16 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
 
     if (onBack) {
       const foot: Vec = [side * 14, 3, -83];
-      const workingOpen = id === 13 && side === sign ? unilateral * smaller * (mistake ? 1.45 : .62) : 0;
-      const compensatoryDrift = id === 13 && mistake && side !== sign ? -sign * unilateral * .18 : 0;
-      const opening = workingOpen + compensatoryDrift;
+      const workingOpen = id === 13 && side === sign ? unilateral * .62 : 0;
+      const opening = workingOpen;
       leg = reach(hip, foot, [side * Math.sin(opening), Math.cos(opening), 0], 43, 41);
       contacts.push([foot[0], 0, foot[2]]);
     }
     if (id === 14 && side === sign) {
-      const bend = lift * (mistake ? 1.15 : .72);
+      const bend = lift * .72;
       const thighDir: Vec = [0, -.08, -1];
-      const shinDir: Vec = [0, Math.sin(bend - .04), -Math.cos(bend - .04)];
+      const angle = bend - Math.atan(.04);
+      const shinDir: Vec = [0, Math.sin(angle), -Math.cos(angle)];
       const knee = along(hip, thighDir, 43);
       leg = [hip, knee, along(knee, shinDir, 41)];
     }
@@ -75,13 +70,10 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
   }, [hipCenter, chest], onBack ? [0, -1.47, 20.95] : [0, 1.75, 20.93], onBack ? up : down, contacts, chest);
 
   if (id === 1) {
-    pose.face = [0, 1, (mistake ? -.65 : -.24) * amount];
-    if (mistake) pose.crown = add(pose.crown, [0, 10 * amount, -3 * amount]);
+    const nod = .07 + .14 * amount;
+    pose.crown = along(chest, [0, -Math.sin(nod), Math.cos(nod)], 21);
+    pose.face = [0, Math.cos(nod), Math.sin(nod)];
     effortPoint = along(chest, [0, 0, 1], 10);
-  }
-  if (id === 21 && mistake) {
-    pose.crown = add(pose.crown, [0, 12 * amount, 0]);
-    pose.face = along([0, 0, 0], [0, -1, .55 * amount], 1);
   }
   pose.effort = effortPoint;
   pose.floor = true;

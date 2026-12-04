@@ -15,3 +15,5 @@ release-artifact/
 mobility-production.tgz
 mobility-production.tgz.sha256
 deploy-output/
+
+/public/previews/

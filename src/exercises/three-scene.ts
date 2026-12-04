@@ -71,7 +71,7 @@ function frameBounds(id: MovementId, stand: Pose) {
   const min = new Vector3(Infinity, 0, Infinity);
   const max = new Vector3(-Infinity, 0, -Infinity);
   for (let i = 0; i <= 32; i++) {
-    const p = exercisePose(id, i / 32, 'standard');
+    const p = exercisePose(id, i / 32);
     for (const point of [p.crown, ...p.spine, ...p.halves.flatMap(({ arm, leg, foot }) => [...arm, ...leg, foot])]) {
       min.min(toWorld(point));
       max.max(toWorld(point));
@@ -81,7 +81,7 @@ function frameBounds(id: MovementId, stand: Pose) {
   min.z -= .125;
   max.x += .125;
   max.z += .125;
-  max.y += .075;
+  max.y += .12;
   if (stand.prop === 'rail') min.x = Math.min(min.x, -.72);
   if (stand.prop === 'wall') max.z = Math.max(max.z, wall);
   if (stand.prop === 'chair') min.z = Math.min(min.z, -.41);
@@ -91,7 +91,7 @@ function frameBounds(id: MovementId, stand: Pose) {
 }
 
 export function createCatalogueScene(id: MovementId) {
-  const setup = exercisePose(id, 0, 'standard');
+  const setup = exercisePose(id, 0);
   const { min, max, center, corners } = frameBounds(id, setup);
   const scene = new Scene();
   const floor = setup.floor ? addMat(scene, { minX: min.x - .04, maxX: max.x + .04, thickness: .014,
@@ -123,7 +123,7 @@ export function createCatalogueScene(id: MovementId) {
       const poseChanged = frame.progress !== previous?.progress;
       const guidesChanged = !previous || previous.guide !== frame.guide || Boolean(frame.guide && poseChanged);
       if (poseChanged) {
-        pose = exercisePose(id, frame.progress, 'standard');
+        pose = exercisePose(id, frame.progress);
         instructor.applyCatalogue(pose, id, pose.prop === 'wall' ? wall : undefined);
         equipment?.(pose);
       }

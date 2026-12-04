@@ -28,23 +28,26 @@ runs:
         pnpm lint
         pnpm test | tee test-results/unit.txt
         MOBILITY_COMMIT="$(git rev-parse HEAD)" pnpm build
-        pnpm preview:file
         pnpm checkpoints | tee test-results/geometry.txt
     - name: Install the browser used by the existing harness
       shell: bash
       run: |
         npm install --prefix "$RUNNER_TEMP/mobility-playwright" --no-save --ignore-scripts playwright@1.58.2
         "$RUNNER_TEMP/mobility-playwright/node_modules/.bin/playwright" install --with-deps chromium
+    - name: Build the deployed SVG release for upgrade testing
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/mobility-svg-release"
+        git archive v20261204.2 | tar -x -C "$RUNNER_TEMP/mobility-svg-release"
+        cd "$RUNNER_TEMP/mobility-svg-release"
+        pnpm install --frozen-lockfile
+        MOBILITY_COMMIT=7a8b8c0b8501fbdb4fb619865b34a58e3e260a78 pnpm build
     - name: Run responsive and offline browser checks
       shell: bash
       env:
+        MOBILITY_UPGRADE_DIST: ${{ runner.temp }}/mobility-svg-release/dist
         MOBILITY_PLAYWRIGHT_MODULE: ${{ runner.temp }}/mobility-playwright/node_modules/playwright
-      run: |
-        if [[ "$GITHUB_REF_NAME" == "experiment/threejs-glute-bridge" || "$GITHUB_HEAD_REF" == "experiment/threejs-glute-bridge" ]]; then
-          pnpm test:browser:3d
-        else
-          pnpm test:browser
-        fi
+      run: pnpm test:browser
     - name: Upload test reports
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

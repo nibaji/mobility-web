@@ -12,7 +12,8 @@ const commit = process.env.MOBILITY_COMMIT ?? (() => {
 })();
 if (commit !== null && !/^[a-f0-9]{40}$/.test(commit)) throw new Error('Invalid build commit SHA');
 const files = ['index.html','manifest.webmanifest','icon-192.png','icon-512.png',
-  ...readdirSync(new URL('assets/',dist)).sort().map(name => 'assets/' + name)];
+  ...readdirSync(new URL('assets/',dist)).sort().map(name => 'assets/' + name),
+  ...readdirSync(new URL('previews/',dist)).sort().map(name => 'previews/' + name)];
 const hash = createHash('sha256');
 for (const name of files) hash.update(name).update(readFileSync(new URL(name,dist)));
 // Precache the app shell and the renderer required by the Glute Bridge route.
@@ -28,6 +29,7 @@ function addStaticAssets(key) {
 }
 Object.keys(manifest).filter(key => manifest[key].isEntry).forEach(addStaticAssets);
 addStaticAssets('src/bridge/three-scene.ts');
+addStaticAssets('src/exercises/three-scene.ts');
 const inputs = { cacheName: `mobility-shell-${id}-${hash.digest('hex').slice(0,12)}`, files: files.filter(name => !name.startsWith('assets/') || shellAssets.has(name)).map(name => '/' + name),
   lazyFiles: files.filter(name => name.startsWith('assets/') && !shellAssets.has(name)).map(name => '/' + name), };
 const template = await readFile(new URL('./sw.template.js',import.meta.url),'utf8');

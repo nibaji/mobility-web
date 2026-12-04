@@ -5,20 +5,19 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
-    "dev": "vite",
+    "dev": "pnpm previews && vite",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test src/**/*.test.ts scripts/*.test.mjs",
-    "build": "tsc --noEmit && vite build --manifest && node scripts/build-offline.mjs",
-    "preview:file": "node qa/create-preview.mjs",
-    "checkpoints": "vite build --ssr qa/render-checkpoints.tsx --outDir dist/checkpoint-renderer && node dist/checkpoint-renderer/render-checkpoints.js",
+    "build": "tsc --noEmit && pnpm previews && vite build --manifest && node scripts/build-offline.mjs",
+    "checkpoints": "node qa/generate-previews.mjs --review",
     "deploy:check": "pnpm build && pnpm dlx wrangler@4.170.0 deploy --env production --dry-run",
     "deploy:preview": "pnpm build && pnpm dlx wrangler@4.170.0 preview --name mobility-v1-review",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm preview:file && pnpm checkpoints",
-    "test:browser": "node qa/run-browser.mjs",
-    "test:browser:3d": "node qa/run-browser.mjs --three",
-    "milestone": "node scripts/milestone.mjs"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm checkpoints",
+    "test:browser": "node qa/run-browser.mjs --three",
+    "milestone": "node scripts/milestone.mjs",
+    "previews": "node qa/generate-previews.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

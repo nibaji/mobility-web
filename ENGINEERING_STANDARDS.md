@@ -3,9 +3,9 @@
 ## Ownership
 
 - Use pnpm, Vite, React, strict TypeScript and CSS Modules. Centralize semantic color, type, spacing and touch target tokens in `src/theme.css`.
-- Keep timings, exercise content and constrained geometry independent of React. A renderer receives normalized progress, a view, a technique variant and an optional overlay. Concrete renderer capabilities belong with the exercise definition.
-- Keep frame subscriptions local to the illustration and progress indicator. Controls subscribe to the values they render. Schedule one frame per playhead and clean up frames, visibility listeners and audio on interruption.
-- Preserve native controls, valid tab references, visible focus, deliberate keyboard focus transfer, meaningful range values and text cues. Motion starts on user input. Voice starts on explicit opt-in.
+- Keep timings, exercise content and constrained geometry independent of React. A renderer receives normalized progress, a view and an optional overlay. Configure exercise camera angles and support equipment separately from the movement equations.
+- Keep frame subscriptions local to the illustration and progress indicator. Controls subscribe to the values they render. Schedule one frame per playhead and clean up frames, visibility listeners and WebGL resources on interruption.
+- Preserve native controls, visible focus, deliberate keyboard focus transfer, meaningful range values and text cues. Motion starts on user input.
 
 ## Instructional content
 
@@ -15,7 +15,7 @@
 
 ## Verification
 
-- Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` and `pnpm checkpoints`. After `pnpm preview:file`, exercise the browser harness and report the actual browser and viewport results.
-- Verify emitted limb lengths, planted contacts, intermediate poses, hold and return. Compare technique variants at the same progress and view.
-- Test manual steps, continuous playback, looping, speed, visibility, interruptions, cleanup, focus and off-by-default speech. Use the injected clock and browser fixtures to reproduce edge cases.
+- Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` and `pnpm checkpoints`. Run `pnpm test:browser` against the production build and report the actual browser and viewport results.
+- Verify emitted limb lengths, planted contacts, intermediate poses, hold and return. Review screenshot contact sheets from multiple camera angles and check the actual mesh surfaces at support points.
+- Test manual steps, continuous playback, looping, speed, visibility, interruptions, cleanup, focus, viewport inputs, context loss and offline release upgrades. Use the injected clock and browser fixtures to reproduce edge cases.
 - Keep production credentials in the GitHub production environment. The stable release workflow promotes the tested archive for the exact annotated milestone commit. Ordinary pushes and milestone tags run verification.

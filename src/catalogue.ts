@@ -41,10 +41,9 @@ const catalogue = titles.map((title, index) => {
   const module = id === 22 ? { kind: 'bridge', instruction: bridgeDefinition } as const
     : { kind: 'catalogue', movement: id as MovementId, instruction: definitionFor(id as MovementId) } as const;
   const alternative = module.kind === 'catalogue' ? content[module.movement].alternative : undefined;
-  const staticReason = module.kind === 'catalogue' && module.instruction.rendererCapabilities.staticReason;
   return {
     id, title, ...module, alternative,
-    availability: staticReason ? 'static' : 'animated',
+    availability: 'animated',
     interpretation: alternative ? 'needs confirmation' : 'interpreted',
     number: String(id).padStart(2, '0'),
   };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Mesh, OrthographicCamera, Vector3 } from 'three';
 import { body } from '../three/proportions.ts';
 import { buildInstructor } from '../three/instructor.ts';
-import { bridgePose, duration } from './movement.ts';
+import { duration } from './movement.ts';
 import { bridgeSpacePose } from './space-pose.ts';
 import { bridgeMat, fitBridgeCamera } from './three-camera.ts';
 import { cameraPresets } from './three-view.ts';
@@ -45,7 +45,6 @@ test('1,001 samples preserve lengths, symmetric contacts, and continuous geometr
   for (let i = 0; i <= 1000; i++) {
     const progress = i / 1000;
     const pose = bridgeSpacePose(progress);
-    near(pose.lift, bridgePose(progress).liftAmount);
     const checkLink = (from: Vector3, to: Vector3, length: number) => {
       const actual = from.distanceTo(to);
       maxLengthError = Math.max(maxLengthError, Math.abs(actual - length));

@@ -209,21 +209,28 @@ async function desktopChecks(page, base, reports, results) {
   await play(page).click();
   await advance(page, 200);
   assert.equal(await progress(page).inputValue(), '5200');
+  const bridgeCanvas = await canvas(page).elementHandle();
+  const bridgeContexts = await page.evaluate(() => window.threeCheck.contexts.length);
   await page.getByRole('link', { name: 'Previous', exact: true }).click();
-  await page.waitForURL('**/#exercise/21/learn');
-  await canvas(page).waitFor({ state: 'detached' });
-  await page.waitForFunction(() => {
+  await page.waitForURL('**/#exercise/21');
+  await ready(page);
+  assert.equal(await bridgeCanvas.evaluate((element) => element.isConnected), false);
+  await bridgeCanvas.dispose();
+  await page.waitForFunction((retired) => {
     const check = window.threeCheck;
-    return check.pending() === 0 && check.contexts.every((gl) => gl.isContextLost()) && check.buffers > 0 && check.programs > 0;
-  }, undefined, timers);
+    return check.pending() === 0 && check.contexts.slice(0, retired).every((gl) => gl.isContextLost())
+      && check.buffers > 0 && check.programs > 0;
+  }, bridgeContexts, timers);
+  assert.equal(await progress(page).inputValue(), '0');
   await page.goBack();
   await ready(page);
   assert.equal(await progress(page).inputValue(), '0');
   assert.equal(await camera(page).inputValue(), 'side');
   assert.ok(await page.getByRole('radio', { name: 'Off', exact: true }).isChecked());
   await page.goForward();
-  await page.waitForURL('**/#exercise/21/learn');
-  await canvas(page).waitFor({ state: 'detached' });
+  await page.waitForURL('**/#exercise/21');
+  await ready(page);
+  assert.equal(await progress(page).inputValue(), '0');
 
   for (const hash of ['#learn', '#inspect', '#exercise/22/learn', '#exercise/22/inspect']) {
     await page.goto(base + '/' + hash);

@@ -1,12 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Studio } from './instruction/Studio';
-import type { Mode } from './instruction/Studio';
-import type { RenderInstruction } from './instruction/definition';
-import { Instructor } from './bridge/Instructor';
 import { BridgeStudio } from './bridge/BridgeStudio';
-import { ExerciseFigure } from './exercises/Figure';
-import type { Example, View } from './exercises/Figure';
+import { ExerciseLesson } from './exercises/ExerciseLesson';
 import { exerciseGroups, exercises } from './catalogue';
 import type { Exercise } from './catalogue';
 import { exerciseHref, routeFromHash } from './navigation';
@@ -24,19 +19,9 @@ function subscribeRoute(listener: () => void) {
   return () => window.removeEventListener('hashchange', listener);
 }
 
-function previewProgress(exercise: Exercise) {
-  if (exercise.kind === 'bridge') return 2300 / exercise.instruction.duration;
-  const pose = exercise.instruction.steps[1]?.pose ?? 0;
-  return pose / exercise.instruction.duration;
-}
-
 function ExercisePreview({ exercise }: { exercise: Exercise }) {
-  const progress = previewProgress(exercise);
   return <div className={styles.preview} aria-hidden="true">
-    {exercise.kind === 'bridge'
-      ? <Instructor progress={progress} angle="side" />
-      : <ExerciseFigure id={exercise.movement} label={exercise.instruction.conventionalName} progress={progress}
-          angle={exercise.instruction.defaultAngle} variant={exercise.instruction.defaultVariant} />}
+    <img src={`/previews/${exercise.number}.png`} width={320} height={180} alt="" loading="lazy" decoding="async" />
   </div>;
 }
 
@@ -68,16 +53,7 @@ function ExerciseLink({ direction, exercise }: { direction: 'Previous' | 'Next';
     : <button type="button" disabled>{label}</button>;
 }
 
-function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
-  function setMode(next: Mode) {
-    window.location.hash = exerciseHref(exercise.id,next);
-  }
-  const [Renderer] = useState(() => {
-    if (exercise.kind !== 'catalogue') return undefined;
-    return function MovementFigure(props: RenderInstruction<View,Example>) {
-      return <ExerciseFigure {...props} id={exercise.movement} label={exercise.instruction.conventionalName} />;
-    };
-  });
+function ExerciseView({ exercise }: { exercise: Exercise }) {
   const { instruction } = exercise;
   const position = exercises.indexOf(exercise);
   const video = videoReferences[exercise.id];
@@ -96,7 +72,7 @@ function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
       {exercise.alternative && <details className={styles.interpretation}><summary>About this chart interpretation</summary><p>{exercise.alternative}</p></details>}
     </div>
     {exercise.kind === 'bridge' ? <BridgeStudio />
-      : Renderer && <Studio instruction={exercise.instruction} renderer={Renderer} mode={mode} setMode={setMode} />}
+      : <ExerciseLesson id={exercise.movement} instruction={exercise.instruction} />}
     {video && <details className={styles.videoReference}>
       <summary>Video reference</summary>
       <p><strong>{video.title}</strong> · {video.publisher}</p>
@@ -188,7 +164,7 @@ function App() {
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise ? undefined : 'Exercise library'}>
-      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} mode={route.mode} /> : <Library onLeave={saveLibraryScroll} />}
+      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} /> : <Library onLeave={saveLibraryScroll} />}
     </main>
     <UpdateNotice />
     <footer className={styles.footer}><span>Mobility</span><span>v{appVersion} · Instructional preview</span></footer>

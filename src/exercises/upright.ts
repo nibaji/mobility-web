@@ -27,55 +27,39 @@ function heelToeFoot(rock: number): { ankle: Vec; toes: Vec; contact: Vec } {
   };
 }
 
-export function upright(id: number, p: number, variant: string): Pose {
-  const range = variant === 'partial' ? .43 : 1;
-  const mistake = variant === 'mistake';
+export function upright(id: number, p: number): Pose {
   const cycle = 2 * Math.PI * p;
-  const pulseAmount = pulse(p) * range;
+  const pulseAmount = pulse(p);
   const local = p < .5 ? p * 2 : (p - .5) * 2;
   // Ex 16 & 17 start with the right leg (+1) free of the left support rail (-1), matching Sport Singapore guidance.
   const sideMoving: Side = id === 16 || id === 17 ? (p < .5 ? 1 : -1) : (p < .5 ? -1 : 1);
   const swingSign = id === 16 ? -1 : 1;
   const swing = (id === 15 || id === 16)
-    ? swingSign * Math.sin(local * 2 * Math.PI) * Math.sin(local * Math.PI) * range
+    ? swingSign * Math.sin(local * 2 * Math.PI) * Math.sin(local * Math.PI)
     : 0;
   const standingSupport = (id >= 15 && id <= 17) || id === 19;
   const seated = id === 2 || id === 3 || id === 18;
-  const rock = id === 19 ? -Math.sin(cycle) * .35 * range : 0;
+  const rock = id === 19 ? -Math.sin(cycle) * .35 : 0;
   const { ankle: rotatingAnkle, toes: rotatingToes, contact: rockContact } = heelToeFoot(rock);
   const hipCenter: Vec = seated ? [0, 51, -13] : [0, 89.6 + (rotatingAnkle[1] - 6), rotatingAnkle[2]];
 
-  // Directional sagittal (Z) and coronal (X) trunk compensations matched to each exercise's active phase.
-  let leanX = 0;
-  let leanZ = 0;
-  if (mistake) {
-    if (id === 2) leanZ = 9 * Math.sin(cycle) * range;
-    else if (id === 6) leanZ = -12 * pulseAmount;
-    else if (id === 8) leanZ = 12 * pulseAmount;
-    else if (id === 7) leanX = -sideMoving * 11 * pulse(local) * range;
-    else if (id === 15) leanZ = -14 * swing;
-    else if (id === 16) leanX = -14 * swing;
-    else if (id === 17) leanX = -sideMoving * 12 * pulse(local) * range;
-    else if (id === 19) leanZ = -35 * rock;
-  }
-  const chest = along(hipCenter, [leanX, 51, leanZ], 51);
-  const crownDirection: Vec = id === 2 ? [0, 1, .32 * Math.sin(cycle) * range] : up;
+  const chest = add(hipCenter, [0, 51, 0]);
+  const crownDirection: Vec = id === 2 ? [0, 1, .32 * Math.sin(cycle)] : up;
   const face: Vec = id === 3
-    ? [Math.sin(.86 * Math.sin(cycle) * range), 0, Math.cos(.86 * Math.sin(cycle) * range)]
+    ? [Math.sin(.86 * Math.sin(cycle)), 0, Math.cos(.86 * Math.sin(cycle))]
     : id === 2
-      ? [0, -.7 * Math.sin(cycle) * range, 1]
+      ? [0, -.7 * Math.sin(cycle), 1]
       : forward;
-  const turnedChest = mistake && id === 3 ? .45 * Math.sin(cycle) : 0;
   const contact: Vec[] = [];
 
   const pose = body((side): Half => {
     const hip = add(hipCenter, [side * 10, 0, 0]);
-    const roll = (id === 4 || id === 5) ? smooth(Math.min(1, p * 8, (1 - p) * 8)) * range : 0;
-    const rollY = mistake ? roll * (6 + 5 * Math.sin(cycle)) : roll * 6 * Math.sin(cycle);
+    const roll = (id === 4 || id === 5) ? smooth(Math.min(1, p * 8, (1 - p) * 8)) : 0;
+    const rollY = roll * 6 * Math.sin(cycle);
     const shoulder = add(chest, [
-      13 * side * Math.cos(turnedChest),
+      13 * side,
       rollY,
-      side * 13 * Math.sin(turnedChest) + roll * 4 * (1 - Math.cos(cycle)) * (id === 4 ? 1 : -1),
+      roll * 4 * (1 - Math.cos(cycle)) * (id === 4 ? 1 : -1),
     ]);
     let arm = linked(shoulder, [side * .06, -1, 0], [0, -1, 0], lengths.upper, lengths.fore);
 
@@ -89,7 +73,7 @@ export function upright(id: number, p: number, variant: string): Pose {
       const opening = smooth(Math.max(0, Math.min(1, (p - .40) / .20))) * (1 - smooth(Math.max(0, (p - .85) / .15)));
       const onWall = side === -1 ? 1 - opening : opening;
       const slideFactor = pulse(Math.max(0, Math.min(1, (local - .08) / .84)));
-      const target = mix([14 * side, 94, 5], [13 * side, 119 + slideFactor * 43 * range, wallHandDepth], onWall);
+      const target = mix([14 * side, 94, 5], [13 * side, 119 + slideFactor * 43, wallHandDepth], onWall);
       arm = reach(shoulder, target, [side * .6, -1, -1], 25, 24);
       if (onWall === 1) contact.push([arm[2][0], arm[2][1], wallDepth]);
     }
@@ -135,7 +119,7 @@ export function upright(id: number, p: number, variant: string): Pose {
       const shinSoft = -Math.acos((41 * 41 + d * d - 43 * 43) / (2 * 41 * d));
       const standThigh: Vec = [0, -Math.cos(thighSoft), Math.sin(thighSoft)];
       const standShin: Vec = [0, -Math.cos(shinSoft), Math.sin(shinSoft)];
-      const angle = swing * (mistake ? (id === 16 ? .72 : .9) : .52);
+      const angle = swing * .52;
       if (id === 15) {
         const tDir = mix([0, -Math.cos(angle), Math.sin(angle)], standThigh, restBlend);
         const sDir = mix(
@@ -147,7 +131,7 @@ export function upright(id: number, p: number, variant: string): Pose {
       } else if (id === 16) {
         const active = smooth(Math.min(1, local / .08, (1 - local) / .08));
         const activeBlend = 1 - active;
-        const across = Math.max(0, -swing / range);
+        const across = Math.max(0, -swing);
         const crossFront = smooth(Math.min(1, Math.max(0, (.65 - local) / .25)));
         const fwdHip = (.38 * crossFront + .35 * across + .36) * active;
         const shinZ = (.14 * crossFront - .16) * active;
@@ -155,9 +139,9 @@ export function upright(id: number, p: number, variant: string): Pose {
         const sDir = mix([Math.sin(angle) * side, -Math.cos(angle), shinZ], standShin, activeBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
       } else {
-        const a = pulse(local) * range;
+        const a = pulse(local);
         const yaw = side * (.9 * (1 - Math.cos(local * 2 * Math.PI)) * .5);
-        const flex = a * (mistake ? 1.42 : 1.1);
+        const flex = a * 1.1;
         const tDir = mix([Math.sin(yaw) * Math.sin(flex), -Math.cos(flex), Math.cos(yaw) * Math.sin(flex)], standThigh, restBlend);
         const sDir = mix([0, -1, -.32 * a], standShin, restBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
@@ -175,9 +159,8 @@ export function upright(id: number, p: number, variant: string): Pose {
       const circle = u <= .5
         ? 2 * Math.PI * smooth(u * 2)
         : 2 * Math.PI * (1 - smooth((u - .5) * 2));
-      const radius = lift * 10 * range;
-      const wobbleX = mistake ? Math.sin(circle) * lift * 10 : 0;
-      const elevatedAnkle = mix([10 * side, 6, 41], [10 * side + wobbleX, 15, 49], lift);
+      const radius = lift * 10;
+        const elevatedAnkle = mix([10 * side, 6, 41], [10 * side, 15, 49], lift);
       leg = reach(hip, elevatedAnkle, [0, 1, 1], 43, 41);
       ankle = leg[2];
       const footDir = mix([0, -.2, 1], [Math.sin(circle) * radius / 15, (.2 - Math.cos(circle) * .65) * radius / 15, 1], lift);

@@ -95,7 +95,9 @@ function ExerciseDetails({ instruction }: { instruction: GuidedInstruction }) {
     <details><summary>Equipment, suggested repetitions and sources</summary>
       <p>{instruction.equipment}</p><p>{instruction.dosage}</p><p>{instruction.safety}</p>
       <p>Instructional demo · {instruction.reviewStatus}</p>
-      <ul>{instruction.references.map(({ title, url }) => <li key={url}><a href={url}>{title}</a></li>)}</ul>
+      {instruction.references.length > 0
+        ? <ul>{instruction.references.map(({ title, url }) => <li key={url}><a href={url}>{title}</a></li>)}</ul>
+        : <p>No external written reference is currently linked while this preparation awaits specialist review.</p>}
     </details>
   </div>;
 }

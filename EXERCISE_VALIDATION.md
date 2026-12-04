@@ -5,7 +5,7 @@ All modules remain **provisional**. The source references live with each exercis
 | Chart | Instructional module | Availability | Specific validation still needed |
 | --- | --- | --- | --- |
 | 01 | Supported chin nod | Animated alternative | Confirm meaning of cervical decompressions and review small head rotation and head support. |
-| 02 | Seated neck flexion and extension | Animated | Review comfortable ranges and trunk compensation example. |
+| 02 | Seated neck flexion and extension | Animated | Review comfortable ranges with a stationary trunk. |
 | 03 | Seated neck turns | Animated | Review rotation axis and separation from shoulder rotation. |
 | 04 | Forward shoulder rolls | Animated | Confirm the chart intends shoulder-girdle rolls and review excursion. |
 | 05 | Backward shoulder rolls | Animated | Assess reverse path, shoulder excursion and neck position. |
@@ -13,11 +13,11 @@ All modules remain **provisional**. The source references live with each exercis
 | 07 | One-arm wall slide | Animated alternative | Confirm free-hand placement and intended wall-slide pattern. |
 | 08 | Forearm wall slide | Animated alternative | Confirm intended wall drill and forearm positioning. |
 | 09 | Prone I, Y, T and W raises | Animated | Verify arm angles, thumb-up/palms-inward hand cues, supported forehead and small lift. |
-| 10 | Modified scapular push-up | Labelled static guide | Validate scapulothoracic movement with a rear view before animating. |
+| 10 | Modified scapular push-up | Animated | Review the illustrated blade excursion and fixed elbow posture in the rear view. |
 | 11 | Hands-and-knees upper-back rotation | Animated | Review hand-to-temple path, axial upper-back/head turn and fixed support. |
 | 12 | Cat and Camel | Animated | Review spinal and pelvic articulation, neck following and range. |
 | 13 | Bent-knee fall-out | Animated alternative | Confirm the chart's floor hip sequence and review working-foot pivot. |
-| 14 | Prone scorpion preparation | Labelled static guide | Validate pelvis and trunk rotation before illustrating a full cross-body reach; static guide shows sagittal knee flexion only. |
+| 14 | Prone scorpion preparation | Animated preparation | Review the conservative sagittal knee bend and supported pelvis. |
 | 15 | Supported forward and backward leg swing | Animated | Review standing knee, hip swing and foot clearance. |
 | 16 | Supported side-to-side leg swing | Animated | Review cross-body clearance and balance support. |
 | 17 | Supported open-the-gate march | Animated alternative | Confirm intended lateral action and review hip rotation. |
@@ -31,8 +31,10 @@ All modules remain **provisional**. The source references live with each exercis
 
 Cat and Camel uses a chain of equal-length spine segments along a smooth bending curve. The hands and knees remain fixed, upper and lower limb lengths are constant, and the side view shows the rounding and arching directions. This is a simplified spine. A clinician or biomechanical reviewer should assess sequencing within the pelvis and spine.
 
-For the modified scapular push-up, the rear view marks the inward and outward blade positions on a modified support pose, based on the UCSF push-up plus guidance. It is a positioning diagram. The final step illustrates easing back. The diagram does not describe continuous scapular tilt, rotation and rib-cage contact. For the scorpion, a preparation step teaches setup and gentle knee bend. Full cross-body end range requires review.
+The modified scapular push-up illustrates the shoulder-blade excursion with a stable hand and elbow setup. The scorpion preparation illustrates gentle sagittal knee flexion with the pelvis supported. The full cross-body movement requires separate review.
 
 ## Engineering evidence
 
-The catalogue sheet renders 88 SVG snapshots from the running renderer and the bridge sheet shows six side-view poses and matched technique comparisons. Automated geometry samples every limb and rigid foot in all variants across 1,001 normalized positions, verifies zero ground/wall penetration, verifies 3D and rendered 2D limb-to-limb and equipment clearances (including bilateral rail clearance in 17 and standing-leg/rail clearance in 16), verifies rendered floor/mat/wall/hand/forehead surface contacts, verifies supporting-arm and working-shin stability and smooth reversal velocity (10, 11, 18), verifies loop-boundary and mid-cycle continuity on all animated modules, checks Cat and Camel spine chords and contacts, and verifies viewBox framing and trunk/limb separation in the displayed comparison view across all matched Standard-vs-Mistake comparisons. Geometry tests verify drawing constraints. Physical-device usability, actual voice audio, real-world clinical suitability, and confirmation of the eight ambiguous chart interpretations still require specialist human review.
+The geometry suite samples fixed limb lengths, rigid feet, movement continuity and selected stable contacts across 1,001 time samples. Mesh-level tests sample the actual Three.js instructor vertices at 101 positions per migrated exercise for floor clearance, supported heads and wall contacts. Glute Bridge retains its separate mesh and bilateral contact regression tests.
+
+The Chromium suite saves WebGL captures for all 22 routes and alternate views. It verifies navigation, guide and camera controls, reduced-motion behaviour, WebGL failure and retry, and offline access after installation. The browser performance report identifies its rendering backend. These engineering checks do not establish clinical suitability. Physical-device operation and the eight unresolved chart interpretations require separate review.
