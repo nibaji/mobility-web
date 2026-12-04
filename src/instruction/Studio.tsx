@@ -251,7 +251,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
   const example = instruction.examples.find((item) => item.id === variant) ?? instruction.examples[0];
   const comparison = example.comparison;
   const staticReason = instruction.rendererCapabilities.staticReason;
-  const view = comparison?.angle ?? angle;
+  const view = comparison?.angle ?? instruction.angles.find((item) => item.id === angle)?.id ?? instruction.defaultAngle;
   const angleLabel = instruction.angles.find((item) => item.id === view)?.label ?? view;
 
   function changeExample(id: V) {
@@ -286,7 +286,10 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
       <div className={styles.inspectOptions}>
         <label>View <select value={view} disabled={Boolean(comparison)} onChange={(event) => {
           const next = instruction.angles.find((item) => item.id === event.target.value);
-          if (next) { engine.pause(); setAngle(next.id); }
+          if (next) {
+            engine.pause();
+            setAngle(next.id);
+          }
         }}>
           {instruction.angles.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select></label>
@@ -307,7 +310,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
   </div>;
 }
 
-function MotionPanel<A extends string, V extends string>({ instruction, renderer, mode, openInspect }: StudioProps<A, V> & { mode: Mode; openInspect: () => void }) {
+function MotionPanel<A extends string, V extends string>({ instruction, mode, openInspect, ...visual }: StudioProps<A, V> & { mode: Mode; openInspect: () => void }) {
   const [engine] = useState(() => new PlaybackEngine(instruction.duration));
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -328,8 +331,8 @@ function MotionPanel<A extends string, V extends string>({ instruction, renderer
     };
   }, [engine]);
   return mode === 'Learn'
-    ? <Learn instruction={instruction} renderer={renderer} engine={engine} reduced={reduced} openInspect={openInspect} />
-    : <Inspect instruction={instruction} renderer={renderer} engine={engine} reduced={reduced} />;
+    ? <Learn instruction={instruction} {...visual} engine={engine} reduced={reduced} openInspect={openInspect} />
+    : <Inspect instruction={instruction} {...visual} engine={engine} reduced={reduced} />;
 }
 
 const modes = ['Learn', 'Inspect'] as const;

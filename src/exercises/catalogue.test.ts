@@ -64,27 +64,35 @@ test('all 22 chart entries have a consistent definition, safety cue and evidence
   assert.equal(exerciseGroups.length, 5);
   assert.deepEqual(exercises.filter(e => e.interpretation === 'needs confirmation').map(e => e.id), [1, 6, 7, 8, 13, 17, 20, 21]);
   assert.deepEqual(exercises.filter(e => e.availability === 'static').map(e => e.id), [10, 14]);
-  for (const { instruction: item, id } of exercises) {
+  for (const exercise of exercises) {
+    const { instruction: item, id } = exercise;
     assert.ok(item.steps.length >= 3 && item.safety && (id === 14 || item.references.length > 0), `Module ${id}`);
     assert.ok(item.steps.every(step => step.cues.length <= 3 && step.cues.length > 0));
-    assert.ok(item.steps.every(step => step.from >= 0 && step.to <= item.duration && step.pose <= item.duration));
+    if (exercise.kind === 'catalogue') {
+      const legacy = exercise.instruction;
+      assert.ok(legacy.steps.every(step => step.from >= 0 && step.to <= legacy.duration && step.pose <= legacy.duration));
+      assert.ok(legacy.angles.some(angle => angle.id === legacy.defaultAngle));
+    } else {
+      assert.ok(exercise.instruction.steps.every((step, index, steps) => step.start >= 0 &&
+        step.pose >= step.start && step.pose <= item.duration && (!index || step.pose > steps[index - 1].pose)));
+    }
     assert.ok(item.checkpoints.every((point, index) => point.time >= 0 && point.time <= item.duration
       && (index === 0 || point.time > item.checkpoints[index - 1].time)), `Checkpoint order ${id}`);
-    assert.ok(item.angles.some(angle => angle.id === item.defaultAngle));
     assert.equal(item.reviewStatus, 'provisional');
   }
   // Ex 07 lateral trunk compensation must open in front view.
-  const wallSlideMistake = exercises[6].instruction.examples.find(e => e.id === 'mistake');
+  const wallSlide = exercises[6];
+  assert.equal(wallSlide.kind, 'catalogue');
+  const wallSlideMistake = wallSlide.instruction.examples.find(e => e.id === 'mistake');
   assert.equal(wallSlideMistake?.comparison?.angle, 'front');
-  // Ex 22 separates detailed static narration (spoken) from short time-sensitive movement cues (playSpoken).
-  const bridgeTimedSteps = exercises[21].instruction.steps.filter(s => s.to > s.from);
-  assert.ok(bridgeTimedSteps.every(s => s.playSpoken && s.playSpoken.length < s.spoken.length));
 });
 
 test('route serialization preserves chart identities and legacy bridge links', () => {
   for (const { id } of exercises) for (const mode of ['Learn', 'Inspect'] as const) {
-    assert.deepEqual(routeFromHash(exerciseHref(id, mode)), { id, mode });
+    assert.deepEqual(routeFromHash(exerciseHref(id, mode)), { id, mode: id === 22 ? 'Learn' : mode });
   }
+  assert.equal(exerciseHref(22), '#exercise/22');
+  assert.deepEqual(routeFromHash('#exercise/22/inspect'), { id: 22, mode: 'Inspect' });
   assert.deepEqual(routeFromHash('#learn'), { id: 22, mode: 'Learn' });
   assert.deepEqual(routeFromHash('#inspect'), { id: 22, mode: 'Inspect' });
   for (const invalid of ['#exercise/0/learn', '#exercise/23/inspect', '#exercise/10/other', '#library']) {

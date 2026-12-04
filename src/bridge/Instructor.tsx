@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { Overlay, RenderInstruction } from '../instruction/definition';
+import type { Overlay } from '../instruction/definition';
 import { bridgePose, dimensions } from './movement';
-import type { Angle, Point, Variant } from './movement';
+import type { Angle, Point } from './movement';
 import styles from './figure.module.css';
 
 type Pose = ReturnType<typeof bridgePose>;
@@ -50,10 +50,10 @@ function SideHead() {
 }
 
 function SidePose({ pose, overlay }: { pose: Pose; overlay?: Overlay }) {
-  const { shoulder, hip, knee, ankle, arch } = pose;
+  const { shoulder, hip, knee, ankle } = pose;
   const spine = {
     x: shoulder.x + (hip.x - shoulder.x) * .63,
-    y: shoulder.y + (hip.y - shoulder.y) * .63 - arch,
+    y: shoulder.y + (hip.y - shoulder.y) * .63,
   };
   return <>
     <g transform="translate(13 0)" data-projection="far-leg">
@@ -78,7 +78,7 @@ function SidePose({ pose, overlay }: { pose: Pose; overlay?: Overlay }) {
     <path d="M239 203Q252 200 259 205L258 209L241 212Z" fill={skin} />
     <path d="M136 181q15-4 27 7l-4 15q-15 1-24-8Z" fill="#24436d" />
     {overlay === 'alignment' && <g className={styles.overlay}>
-      <path d={`M${shoulder.x} ${shoulder.y} Q${spine.x} ${spine.y - arch * .38} ${hip.x} ${hip.y}
+      <path d={`M${shoulder.x} ${shoulder.y} Q${spine.x} ${spine.y} ${hip.x} ${hip.y}
         L${knee.x} ${knee.y} ${ankle.x} ${ankle.y}`} />
       {[['shoulder', shoulder], ['hip', hip], ['knee', knee], ['ankle', ankle]].map(([joint, point]) =>
         <circle key={joint as string} cx={(point as Point).x} cy={(point as Point).y} r="4" />)}
@@ -108,7 +108,7 @@ function FeetPose({ pose, overlay }: { pose: Pose; overlay?: Overlay }) {
     <ellipse cx="240" cy={center.y} rx="37" ry="18" fill={leggings} />
     {[-1, 1].map((side) => {
       const hip = feetProjection(pose.hip, dimensions.halfStance * side);
-      const knee = feetProjection(pose.knee, (dimensions.halfStance - pose.drift) * side);
+      const knee = feetProjection(pose.knee, dimensions.halfStance * side);
       const ankle = feetProjection(pose.ankle, dimensions.halfStance * side);
       return <g key={side}>
         <Limb from={hip} to={knee} width={16} end={11} fill={leggings} />
@@ -125,10 +125,10 @@ function FeetPose({ pose, overlay }: { pose: Pose; overlay?: Overlay }) {
   </>;
 }
 
-export function Instructor({ progress, angle, variant, overlay }: RenderInstruction<Angle, Variant>) {
-  const pose = bridgePose(progress, variant);
+export function Instructor({ progress, angle, overlay }: { progress: number; angle: Angle; overlay?: Overlay }) {
+  const pose = bridgePose(progress);
   return <svg className={styles.illustration} viewBox="0 0 480 270" role="img"
-    aria-label={angle === 'side' ? 'Maya demonstrating a glute bridge from the side' : 'Foot-end alignment diagram of Maya demonstrating a glute bridge'}>
+    aria-label={angle === 'side' ? 'Glute bridge from the side' : 'Foot-end alignment diagram of a glute bridge'}>
     <rect width="480" height="270" fill="var(--studio)" />
     <circle cx="395" cy="55" r="62" fill="var(--studio-light)" />
     <path d="M0 223H480V270H0Z" fill="var(--studio-floor)" />

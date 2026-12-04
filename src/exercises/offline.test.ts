@@ -5,21 +5,30 @@ import { runInNewContext } from 'node:vm';
 
 test('service worker precaches the full shell and serves it offline on a deep navigation', async () => {
   const script = readFileSync('scripts/sw.template.js','utf8').replace('/* BUILD_INPUTS */ null',
-    JSON.stringify({cacheName:'mobility-shell-test',files:['/index.html','/assets/app.js']}));
+    JSON.stringify({cacheName:'mobility-shell-test',files:['/index.html','/assets/app.js'],lazyFiles:['/assets/three.js']}));
   type Listener = (event: Record<string,unknown>) => void;
   const handlers = new Map<string, Listener>();
   const cached = new Set<string>();
   const deleted: string[] = [];
   let claimed = false;
   let activated = false;
+  let online = true;
+  let fetchCount = 0;
+  const optional = { ok: true, clone: () => 'cached 3D' };
+  const responses = new Map<string, string>();
   const cache = {
     async addAll(requests: {path:string}[]) { requests.forEach(request => cached.add(request.path)); },
-    async match(path: string) { return cached.has(path) ? `cached ${path}` : undefined; },
+    async match(path: string) { return cached.has(path) ? `cached ${path}` : responses.get(path); },
+    async put(path: string, response: string) { responses.set(path, response); },
   };
   runInNewContext(script,{
     URL,
     Request: class { path: string; constructor(path: string) { this.path = path; } },
-    fetch: () => Promise.reject(Error('offline')),
+    fetch: async () => {
+      fetchCount++;
+      if (!online) throw Error('offline');
+      return optional;
+    },
     caches: {
       open: async () => cache, keys: async () => ['mobility-shell-test','mobility-shell-old','unrelated'],
       delete: async (key: string) => { deleted.push(key); },
@@ -49,6 +58,12 @@ test('service worker precaches the full shell and serves it offline on a deep na
   assert.equal(await request('/anything','navigate'),'cached /');
   assert.equal(await request('/assets/app.js','cors'),'cached /assets/app.js');
   assert.equal(await request('/unknown','cors'),undefined);
+  assert.equal(fetchCount, 0);
+  assert.equal(await request('/assets/three.js','cors'), optional);
+  assert.equal(fetchCount, 1);
+  online = false;
+  assert.equal(await request('/assets/three.js','cors'), 'cached 3D');
+  assert.equal(fetchCount, 1);
   assert.equal(activated,false);
   await wait('message',{data:'activate-update'});
   assert.equal(activated,true);

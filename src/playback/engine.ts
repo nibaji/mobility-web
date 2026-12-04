@@ -8,6 +8,7 @@ export interface PlaybackSnapshot {
   status: 'idle' | 'playing' | 'paused' | 'complete';
   progress: number;
   speed: number;
+  target?: number;
 }
 
 interface PlaybackRange {
@@ -33,6 +34,7 @@ export class PlaybackEngine {
   private frame: number | undefined;
   private generation = 0;
   private previousTime = 0;
+  private transition?: { from: number; to: number; elapsed: number; duration: number };
   private disposed = false;
   private range = { from: 0, to: 1, loop: false };
   private readonly listeners = new Set<(snapshot: PlaybackSnapshot) => void>();
@@ -53,7 +55,9 @@ export class PlaybackEngine {
   };
 
   private publish(next: Partial<PlaybackSnapshot>) {
-    this.snapshot = { ...this.snapshot, ...next };
+    const snapshot = { ...this.snapshot, ...next };
+    if (snapshot.target === undefined) delete snapshot.target;
+    this.snapshot = snapshot;
     for (const listener of this.listeners) listener(this.snapshot);
   }
 
@@ -73,6 +77,20 @@ export class PlaybackEngine {
     }
     this.previousTime = now;
     const { progress, speed } = this.snapshot;
+    const transition = this.transition;
+    if (transition) {
+      transition.elapsed += gap * speed;
+      const ratio = seekProgress(transition.elapsed / transition.duration);
+      if (ratio === 1) {
+        this.stopFrame();
+        this.transition = undefined;
+        this.publish({ status: 'paused', progress: transition.to, target: undefined });
+      } else {
+        const eased = ratio * ratio * (3 - 2 * ratio);
+        this.publish({ progress: transition.from + (transition.to - transition.from) * eased });
+      }
+      return;
+    }
     const { from, to, loop } = this.range;
     const next = progress + gap * speed / this.duration;
     if (next < to - Number.EPSILON * 8) {
@@ -112,17 +130,46 @@ export class PlaybackEngine {
     this.schedule();
   };
 
+  playLoop = () => {
+    if (this.disposed) return;
+    this.stopFrame();
+    this.transition = undefined;
+    this.range = { from: 0, to: 1, loop: true };
+    const progress = this.snapshot.progress === 1 ? 0 : this.snapshot.progress;
+    this.previousTime = this.clock.now();
+    this.publish({ status: 'playing', progress, target: undefined });
+    this.schedule();
+  };
+
+  transitionTo = (position: number) => {
+    if (this.disposed) return;
+    const from = this.snapshot.progress;
+    const to = seekProgress(position);
+    if (from === to) {
+      this.seek(to);
+      return;
+    }
+    this.stopFrame();
+    const duration = Math.max(320, Math.min(1100, Math.abs(to - from) * this.duration * .55));
+    this.transition = { from, to, duration, elapsed: 0 };
+    this.previousTime = this.clock.now();
+    this.publish({ status: 'playing', target: to });
+    this.schedule();
+  };
+
   pause = () => {
     if (this.snapshot.status !== 'playing') return;
     this.stopFrame();
-    this.publish({ status: 'paused' });
+    this.transition = undefined;
+    this.publish({ status: 'paused', target: undefined });
   };
 
   seek = (progress: number) => {
     if (this.disposed) return;
     this.stopFrame();
     this.range = { from: 0, to: 1, loop: false };
-    this.publish({ status: 'idle', progress: seekProgress(progress) });
+    this.transition = undefined;
+    this.publish({ status: 'idle', progress: seekProgress(progress), target: undefined });
   };
 
   setSpeed = (speed: number) => {

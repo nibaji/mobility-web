@@ -13,7 +13,7 @@ const files = [
 ];
 
 function graphics(exercise: Exercise, progress: number) {
-  if (exercise.kind === 'bridge') return renderToStaticMarkup(<Instructor progress={progress} angle="side" variant="standard" overlay="alignment" />);
+  if (exercise.kind === 'bridge') return renderToStaticMarkup(<Instructor progress={progress} angle="side" overlay="alignment" />);
   return renderToStaticMarkup(<ExerciseFigure id={exercise.movement} label={exercise.instruction.conventionalName} progress={progress}
     angle={exercise.instruction.defaultAngle} variant="standard" overlay={progress === 0 ? 'contacts' : 'alignment'} />);
 }

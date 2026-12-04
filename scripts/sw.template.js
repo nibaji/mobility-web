@@ -1,7 +1,8 @@
 const inputs = /* BUILD_INPUTS */ null;
 
-function makeWorker({ cacheName, files }) {
+function makeWorker({ cacheName, files, lazyFiles = [] }) {
   const owned = new Set(files);
+  const optional = new Set(lazyFiles);
   // Cloudflare answers /index.html with a redirect to /. Safari rejects a service-worker response that followed a redirect.
   const precache = files.map((path) => (path === '/index.html' ? '/' : path));
 
@@ -41,6 +42,15 @@ function makeWorker({ cacheName, files }) {
     }
     if (owned.has(url.pathname)) {
       event.respondWith(caches.open(cacheName).then(cache => cache.match(url.pathname)).then(response => direct(response) ?? fetch(request).then(direct)));
+    } else if (optional.has(url.pathname)) {
+      event.respondWith((async () => {
+        const cache = await caches.open(cacheName);
+        const cached = await cache.match(url.pathname);
+        if (cached) return direct(cached);
+        const response = await fetch(request);
+        if (response.ok) await cache.put(url.pathname, response.clone()).catch(() => {});
+        return direct(response);
+      })());
     }
   });
 }
