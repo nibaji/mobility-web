@@ -173,8 +173,8 @@ export async function testThreeBrowser(browser, base, reports, results) {
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
     await page.getByRole('link', { name: 'Previous', exact: true }).click();
     await page.waitForURL('**/#exercise/21/learn');
-    assert.equal(await canvas(page).count(), 0);
-    assert.equal(await selector(page).count(), 0);
+    await canvas(page).waitFor({ state: 'detached' });
+    await selector(page).waitFor({ state: 'detached' });
     await page.waitForFunction(() => window.threeCheck.pending() === 0 && window.threeCheck.contexts.every((gl) => gl.isContextLost()));
     await page.goBack();
     await selector(page).waitFor();

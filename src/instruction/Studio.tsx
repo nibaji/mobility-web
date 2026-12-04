@@ -359,17 +359,15 @@ export function Studio<A extends string, V extends string>({ mode, setMode, mode
   function openInspect() {
     activate('Inspect');
   }
+  const modeTabs = <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
+    {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
+      aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
+      onKeyDown={(event) => moveTab(event, item)} onClick={() => activate(item)}>
+      <Icon name={item === 'Learn' ? 'book' : 'inspect'} />{item}
+    </button>)}
+  </div>;
   return <>
-    <div className={modeAction ? styles.modeBar : undefined}>
-      <div role="tablist" aria-label="Exercise mode" className={styles.tabs}>
-        {modes.map((item) => <button key={item} role="tab" type="button" id={`mode-${item}`}
-          aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
-          onKeyDown={(event) => moveTab(event, item)} onClick={() => activate(item)}>
-          <Icon name={item === 'Learn' ? 'book' : 'inspect'} />{item}
-        </button>)}
-      </div>
-      {modeAction}
-    </div>
+    {modeAction ? <div className={styles.modeBar}>{modeTabs}{modeAction}</div> : modeTabs}
     {modeStatus}
     {modes.map((item) => <section key={item} role="tabpanel" hidden={mode !== item} tabIndex={0}
       aria-labelledby={`mode-${item}`} id={`panel-${item}`} className={styles.panel}>
