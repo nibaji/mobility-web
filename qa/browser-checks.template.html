@@ -149,8 +149,12 @@ async function interaction() {
   assert(doc.querySelectorAll('main li a').length === 22, 'all exercises link to instruction');
   assert(doc.querySelectorAll('main li svg').length === 22, 'all 22 cards render static SVG previews');
   assert(pending() === 0, 'catalogue thumbnails do not start animation frames');
+  win.scrollTo(0, 420);
+  win.dispatchEvent(new win.Event('scroll'));
   doc.querySelector('main li a[href$="/22/learn"]').click();
   const learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'exercise from catalogue');
+  assert(Math.round(win.scrollY) === 0, 'opening an exercise resets scroll to top');
+  assert(doc.activeElement === doc.querySelector('h1'), 'opening an exercise focuses its heading');
   assert(doc.querySelectorAll('[role="tab"]').length === 2, 'two modes');
   for (const tab of doc.querySelectorAll('[role="tab"]')) {
     assert(doc.getElementById(tab.getAttribute('aria-controls')), 'tabpanel reference');
@@ -164,11 +168,13 @@ async function interaction() {
   button(learn, 'Next step').click();
   await waitFor(() => pose() !== startingPose, 'step changes static pose');
   assert(speech.cancellations === 1 && speech.utterances.at(-1).voice, 'cancel and loaded voice');
+  assert(speech.utterances.at(-1).text.includes('Gently squeeze your buttocks'), 'static step uses detailed narration');
   const normal = pose();
   learn.querySelector('input[type="checkbox"]').click();
   await waitFor(() => pose() !== normal, 'smaller lift changes pose');
   button(learn, 'Play step').click();
   await waitFor(() => button(learn, 'Pause'), 'play step');
+  assert(speech.utterances.at(-1).text === 'Lift gently.', 'timed step playback uses short movement cue');
   advance(300);
   await pause(20);
   const beforePause = pose();
@@ -225,23 +231,41 @@ async function interaction() {
   assert(videoDetails && !videoDetails.open && !doc.querySelector('iframe[src*="youtube"]'), 'collapsed video reference without embeds');
   assert(button(doc, 'Next')?.disabled, 'Next disabled on exercise 22');
   button(doc, 'Voice').click();
+  button(doc, 'Full demo').click();
+  await waitFor(() => button(doc, 'Play demo'), 'full demo before Previous navigation');
+  button(doc, 'Play demo').click();
+  await waitFor(() => button(doc, 'Pause') && pending() > 0, 'active playback before Previous navigation');
+  const cancellationsBeforePrev = speech.cancellations;
   doc.querySelector('nav[aria-label="Exercise navigation"] a[href$="/21/learn"]').click();
   await waitFor(() => doc.querySelector('h1')?.textContent.includes('Prone W raise'), 'Previous exercise navigation');
-  assert(speech.cancellations >= 5 && pending() === 0, 'exercise navigation cancels speech and animation');
+  assert(speech.cancellations > cancellationsBeforePrev && pending() === 0, 'exercise navigation cancels active speech and animation');
+  assert(doc.activeElement === doc.querySelector('h1'), 'Previous navigation focuses new exercise heading');
+  await go(frame, 'Library');
+  await waitFor(() => Math.abs(win.scrollY - 420) <= 2, 'returning to Library restores catalogue scroll position');
   const tour = await mount(430,932,{fakeClock: true});
   const tourDoc = tour.contentDocument;
   for (let id = 1; id <= 22; id++) {
     await go(tour,'Library');
     const path = '/'+String(id).padStart(2,'0')+'/learn';
     tourDoc.querySelector(`main li a[href$="${path}"]`).click();
-    const lesson = await waitFor(() => tourDoc.querySelector('#panel-Learn:not([hidden])'), 'Exercise '+id);
+    let lesson = await waitFor(() => tourDoc.querySelector('#panel-Learn:not([hidden])'), 'Exercise '+id);
     if (id === 1) assert(button(tourDoc, 'Previous')?.disabled, 'Previous disabled on exercise 01');
+    if (id === 14) {
+      assert(!Array.from(tourDoc.querySelectorAll('details')).some(d => d.textContent.includes('Video reference')), 'Ex 14 omits misleading video reference');
+      assert(tourDoc.body.textContent.includes('No external written reference'), 'Ex 14 omits misleading written reference');
+    }
     if (id === 3) {
+      button(lesson, 'Full demo').click();
+      await waitFor(() => button(lesson, 'Play demo'), 'Ex 03 full demo');
+      button(lesson, 'Play demo').click();
+      await waitFor(() => tour.contentWindow.testClock.pending() > 0, 'Ex 03 active playback');
       tourDoc.querySelector('nav[aria-label="Exercise navigation"] a[href$="/04/learn"]').click();
       await waitFor(() => tourDoc.querySelector('h1')?.textContent.includes('Forward shoulder rolls'), 'cross-category Next');
+      assert(tour.contentWindow.testClock.pending() === 0, 'Next navigation cleans up active frames');
+      assert(tourDoc.activeElement === tourDoc.querySelector('h1'), 'Next navigation focuses new heading');
       await go(tour,'Library');
       tourDoc.querySelector(`main li a[href$="${path}"]`).click();
-      await waitFor(() => tourDoc.querySelector('#panel-Learn:not([hidden])'), 'Exercise 3 return');
+      lesson = await waitFor(() => tourDoc.querySelector('#panel-Learn:not([hidden])'), 'Exercise 3 return');
     }
     button(lesson,'Next step').click();
     const inspectPanel = await go(tour,'Inspect');

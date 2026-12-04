@@ -35,6 +35,43 @@ function extractRenderedPoints(markup: string) {
   return points;
 }
 
+function extractSegments(markup: string) {
+  const segs: Array<[[number, number], [number, number]]> = [];
+  for (const m of markup.matchAll(/translate\(([\d.-]+)\s+([\d.-]+)\)\s*rotate\(([\d.-]+)\)">\s*<path d="M0\s+[\d.-]+\s+Q[\d.-]+\s+[\d.-]+\s+([\d.-]+)/g)) {
+    const x = Number(m[1]);
+    const y = Number(m[2]);
+    const deg = Number(m[3]) * Math.PI / 180;
+    const len = Number(m[4]);
+    segs.push([[x, y], [x + len * Math.cos(deg), y + len * Math.sin(deg)]]);
+  }
+  return segs;
+}
+
+function extractEllipses(markup: string) {
+  return Array.from(
+    markup.matchAll(/<ellipse[^>]*cx="([\d.-]+)"[^>]*cy="([\d.-]+)"[^>]*rx="([\d.-]+)"[^>]*ry="([\d.-]+)"/g),
+    (m) => ({ cx: Number(m[1]), cy: Number(m[2]), rx: Number(m[3]), ry: Number(m[4]) }),
+  );
+}
+
+function segDist2D(a: [number, number], b: [number, number], c: [number, number], d: [number, number]) {
+  let min = Infinity;
+  for (let i = 0; i <= 16; i++) {
+    const px = a[0] + (b[0] - a[0]) * i / 16;
+    const py = a[1] + (b[1] - a[1]) * i / 16;
+    for (let j = 0; j <= 16; j++) {
+      const qx = c[0] + (d[0] - c[0]) * j / 16;
+      const qy = c[1] + (d[1] - c[1]) * j / 16;
+      min = Math.min(min, Math.hypot(px - qx, py - qy));
+    }
+  }
+  return min;
+}
+
+function parsePathPoints(d: string): Array<[number, number]> {
+  return Array.from(d.matchAll(/[ML]([\d.-]+)\s+([\d.-]+)/g), (m) => [Number(m[1]), Number(m[2])]);
+}
+
 function maxPointShift(markupA: string, markupB: string) {
   const ptsA = extractRenderedPoints(markupA);
   const ptsB = extractRenderedPoints(markupB);
@@ -99,7 +136,81 @@ export function verifyRenderedGeometry() {
     assert.notEqual(stdMarkup, misMarkup, `Identical mistake SVG on ${ex.number}`);
     const shift = maxPointShift(stdMarkup, misMarkup);
     assert.ok(shift >= 4, `Mistake comparison visually indistinguishable (${shift.toFixed(1)}px) on ${ex.number} in ${angle} view`);
+
+    // Verify trunk-lean comparisons actually separate the trunk/chest in the displayed view (not just limbs).
+    if ([2, 6, 7, 8, 15, 16, 17, 19].includes(ex.id)) {
+      const torsoA = parsePathPoints(stdMarkup.match(/class="[^"]*overlay[^"]*"><path d="([^"]+)"/)?.[1] ?? '');
+      const torsoB = parsePathPoints(misMarkup.match(/class="[^"]*overlay[^"]*"><path d="([^"]+)"/)?.[1] ?? '');
+      const chestA = torsoA.at(-1)!;
+      const chestB = torsoB.at(-1)!;
+      const chestShift = Math.hypot(chestA[0] - chestB[0], chestA[1] - chestB[1]);
+      assert.ok(chestShift >= 8, `Trunk compensation invisible (${chestShift.toFixed(1)}px) on ${ex.number} in ${angle} view`);
+    }
   }
 
-  console.log('SVG regression passed: bridge invariants plus all 21 catalogue modules verified for framing and comparison separation.');
+  // Verify rendered floor/mat/wall/rail surface contacts and clearances across affected exercises.
+  for (let id = 1; id <= 21; id++) {
+    const restSide = renderToStaticMarkup(
+      <ExerciseFigure id={id as Parameters<typeof ExerciseFigure>[0]['id']} label={`Ex ${id}`} progress={0} angle="side" variant="standard" />,
+    );
+    assert.ok(restSide.includes('M0 226H480V270H0Z'), `Missing floor at y=226 on Ex ${id}`);
+    const segs = extractSegments(restSide);
+    const lowestFootY = Math.max(...[segs[2][1][1], segs[8][1][1]].map(y => y + 4));
+    assert.ok(lowestFootY >= 224.5 && lowestFootY <= 228.5, `Rendered foot gap/penetration on Ex ${id}: bottom=${lowestFootY.toFixed(1)}`);
+
+    if ([1, 9, 13, 14, 21].includes(id)) {
+      const ellipses = extractEllipses(restSide);
+      const lowestHeadBottom = Math.max(...ellipses.map(e => e.cy + e.ry));
+      assert.ok(lowestHeadBottom >= 222.5 && lowestHeadBottom <= 230.5, `Head/forehead gap on Ex ${id}: bottom=${lowestHeadBottom.toFixed(1)}`);
+      const handBottom = Math.max(segs[4][1][1], segs[10][1][1]) + 3.3;
+      assert.ok(handBottom >= 224.5 && handBottom <= 228.5, `Resting hand gap on Ex ${id}: bottom=${handBottom.toFixed(1)}`);
+      if ([9, 14, 21].includes(id)) {
+        const minX = Math.min(...segs.flatMap(([a, b]) => [a[0], b[0]]));
+        const maxX = Math.max(...segs.flatMap(([a, b]) => [a[0], b[0]]));
+        assert.ok(minX >= 10 && maxX <= 462, `Prone limbs exceed rendered side mat on Ex ${id}: x=[${minX.toFixed(1)}, ${maxX.toFixed(1)}]`);
+      }
+    }
+    if ([10, 11, 12, 20].includes(id)) {
+      const handBottom = Math.max(segs[4][1][1], segs[10][1][1]) + 3.3;
+      assert.ok(handBottom >= 224.5 && handBottom <= 228.5, `Quadruped hand gap on Ex ${id}: bottom=${handBottom.toFixed(1)}`);
+    }
+  }
+
+  for (const [id, times] of [[7, [0, 0.25, 0.75]], [8, [0, 0.25, 0.5]]] as const) {
+    for (const t of times) {
+      const sideWall = renderToStaticMarkup(
+        <ExerciseFigure id={id} label={`Ex ${id}`} progress={t} angle="side" variant="standard" />,
+      );
+      const wallX = Number(sideWall.match(/<path d="M([\d.]+) 226\.00L/)?.[1]);
+      assert.ok(Math.abs(wallX - 265.96) < 0.1, `Unexpected wall X on Ex ${id}: ${wallX}`);
+      const segs = extractSegments(sideWall);
+      const handXs = [segs[4][1][0], segs[10][1][0]];
+      assert.ok(handXs.some(x => Math.abs(x - wallX) < 0.1), `Hand missing wall contact on Ex ${id} @ ${t}`);
+    }
+    const frontWall = renderToStaticMarkup(
+      <ExerciseFigure id={id} label={`Ex ${id}`} progress={0} angle="front" variant="standard" />,
+    );
+    assert.ok(frontWall.includes('229.74'), `Front-view wall does not reach floor perspective line on Ex ${id}`);
+  }
+
+  for (const id of [16, 17] as const) {
+    for (const variant of ['standard', 'mistake', 'partial'] as const) {
+      for (let i = 0; i <= 20; i++) {
+        const frontMarkup = renderToStaticMarkup(
+          <ExerciseFigure id={id} label={`Ex ${id}`} progress={i / 20} angle="front" variant={variant} />,
+        );
+        const railD = frontMarkup.match(/stroke="#658078"[^>]*><path d="([^"]+)"/)?.[1] ?? '';
+        const railPts = parsePathPoints(railD);
+        assert.equal(railPts.length, 3, `Missing rendered rail on Ex ${id}`);
+        const railSegs: Array<[[number, number], [number, number]]> = [[railPts[0], railPts[1]], [railPts[1], railPts[2]]];
+        const segs = extractSegments(frontMarkup);
+        const legSegs = [segs[0], segs[1], segs[2], segs[6], segs[7], segs[8]];
+        for (const [a, b] of legSegs) for (const [c, d] of railSegs) {
+          assert.ok(segDist2D(a, b, c, d) >= 10, `Rendered 2D rail collision on Ex ${id} (${variant} @ ${i / 20})`);
+        }
+      }
+    }
+  }
+
+  console.log('SVG regression passed: bridge invariants plus all 21 catalogue modules verified for framing, contacts, collisions, and comparison separation.');
 }

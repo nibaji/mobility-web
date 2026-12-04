@@ -30,8 +30,8 @@ test('the six checkpoints are distinct in time, with continuous lift and lowerin
 
 test('contacts and link lengths are preserved in every sampled pose and variant', () => {
   const variants: Variant[] = ['standard', 'arch', 'knee-drift', 'partial'];
-  for (const variant of variants) for (let sample = 0; sample <= 120; sample++) {
-    const pose = bridgePose(sample / 120, variant);
+  for (const variant of variants) for (let sample = 0; sample <= 1000; sample++) {
+    const pose = bridgePose(sample / 1000, variant);
     assert.deepEqual(pose.shoulder, shoulder);
     assert.deepEqual(pose.ankle, ankle);
     approximately(distance(shoulder, pose.hip), dimensions.trunk);
