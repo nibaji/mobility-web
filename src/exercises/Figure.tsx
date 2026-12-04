@@ -2,6 +2,7 @@ import type { RenderInstruction } from '../instruction/definition';
 import { along, midpoint, sub, unit } from './rig';
 import type { Pose, Vec } from './rig';
 import styles from '../bridge/figure.module.css';
+import { elbowRadius, handRadius, sideDepthScale, wallDepth } from './upright';
 import { exercisePose } from './movement';
 import type { Example, MovementId, View } from './movement';
 export type { Example, MovementId, View } from './movement';
@@ -21,7 +22,7 @@ function camera(view: View, floor: boolean, id: MovementId): Project {
   if (id === 19 && view === 'side') return ([,y,z]) => [240+z*1.25,226-y*1.18];
   if (id === 10 && view === 'rear') return ([x,y,z]) => [240-x*2.05,134-z*1.12-y*.85];
   if (view === 'overhead') return ([x,,z]) => [240+x*1.07,117-z*1.07];
-  if (view === 'side') return ([,y,z]) => [240+z*(floor ? 1.78 : 1.18),226-y*(floor ? 1.78 : 1.12)];
+  if (view === 'side') return ([,y,z]) => [240+z*(floor ? 1.78 : sideDepthScale),226-y*(floor ? 1.78 : 1.12)];
   if (view === 'rear') return ([x,y,z]) => [240-x*1.6,145-z*.9-y*.85];
   return ([x,y,z]) => [240+x*(floor ? 1.5 : 1.18),226-y*1.12 + z*.17];
 }
@@ -47,13 +48,15 @@ function Surface({ pose, project, angle }: { pose: Pose; project: Project; angle
   const mat = angle === 'side'
     ? `M10 226H462L474 235H4Z`
     : path([point(-55,0,-130),point(55,0,-130),point(55,0,86),point(-55,0,86)]) + 'Z';
+  const wallStroke = 4;
+  const sideWallDepth = wallDepth + wallStroke / (2 * sideDepthScale);
   const wall = angle === 'side'
-    ? path([point(0,0,22),point(0,179,22)])
-    : path([point(-75,0,22),point(-75,179,22),point(75,179,22),point(75,0,22)]);
+    ? path([point(0,0,sideWallDepth),point(0,179,sideWallDepth)])
+    : path([point(-75,0,wallDepth),point(-75,179,wallDepth),point(75,179,wallDepth),point(75,0,wallDepth)]);
   return <>
     {angle !== 'overhead' && angle !== 'rear' && <path d="M0 226H480V270H0Z" fill="var(--studio-floor)" />}
     {pose.floor && <path d={mat} fill="#698679" opacity=".77" />}
-    {pose.prop === 'wall' && <path d={wall} stroke="#718b80" strokeWidth="4" fill="none" opacity=".55" />}
+    {pose.prop === 'wall' && <path d={wall} stroke="#718b80" strokeWidth={wallStroke} fill="none" opacity=".55" />}
     {pose.prop === 'chair' && <g stroke="#6a7d74" strokeWidth="5" fill="none" strokeLinejoin="round">
       <path d={angle === 'side'
         ? path([point(0,94,-39),point(0,46,-39),point(0,46,23),point(0,0,23)]) + path([point(0,46,-39),point(0,0,-39)])
@@ -65,7 +68,7 @@ function Surface({ pose, project, angle }: { pose: Pose; project: Project; angle
   </>;
 }
 
-function Maya({ pose, project, angle, overlay }: { pose: Pose; project: Project; angle: View; overlay?: RenderInstruction<View,Example>['overlay'] }) {
+function Maya({ id, pose, project, angle, overlay }: { id: MovementId; pose: Pose; project: Project; angle: View; overlay?: RenderInstruction<View,Example>['overlay'] }) {
   const chest = pose.spine.at(-1)!;
   const headAxis = unit(sub(pose.crown,chest));
   const head = along(chest,headAxis,18);
@@ -74,25 +77,27 @@ function Maya({ pose, project, angle, overlay }: { pose: Pose; project: Project;
   const back = along(head,faceDirection,-6);
   const [headX,headY] = project(head);
   const [noseX,noseY] = project(nose);
-  const [bunX,bunY] = project(along(back,headAxis,-3));
+  const supineFloor = Boolean(pose.floor) && faceDirection[1] > .5;
+  const [bunX,bunY] = project(supineFloor ? along(head,headAxis,10) : along(back,headAxis,-3));
   const torso = pose.spine.map(project);
   const hipPoints = pose.halves.map((half) => project(half.leg[0]));
   const shoulders = pose.halves.map((half) => project(half.arm[0]));
   const side = angle === 'side';
   const perspective = side || pose.floor ? 1 : 0;
+  const frontDepthSwap = id === 16 && angle === 'front' && pose.halves[0].leg[2][2] > pose.halves[1].leg[2][2];
 
   function limbs(index: number) {
-    const half = pose.halves[index];
-    const [s,e,w] = half.arm;
-    const [h,k,a] = half.leg;
-    const color = index === 0 && side ? graphiteFar : graphite;
+    const legIndex = frontDepthSwap ? 1 - index : index;
+    const [s,e,w] = pose.halves[index].arm;
+    const { leg: [h,k,a], foot } = pose.halves[legIndex];
+    const color = legIndex === 0 && side ? graphiteFar : graphite;
     const arm = index === 0 && side ? skinFar : skin;
     return <g key={index}>
       <Bone from={h} to={k} width={12+perspective} tip={8} color={color} project={project} />
       <Bone from={k} to={a} width={8} tip={5} color={color} project={project} />
-      <Bone from={a} to={half.foot} width={5} tip={4} color="#e2e8d8" project={project} />
-      <Bone from={s} to={e} width={7} tip={5} color={arm} project={project} />
-      <Bone from={e} to={w} width={5} tip={3.3} color={arm} project={project} />
+      <Bone from={a} to={foot} width={5} tip={4} color="#e2e8d8" project={project} />
+      <Bone from={s} to={e} width={7} tip={elbowRadius} color={arm} project={project} />
+      <Bone from={e} to={w} width={elbowRadius} tip={handRadius} color={arm} project={project} />
       <Bone from={s} to={along(s,sub(e,s),9)} width={8.7} tip={7} color={navy} project={project} />
     </g>;
   }
@@ -139,6 +144,6 @@ export function ExerciseFigure({ id, label, progress, angle, variant, overlay }:
     <rect width="480" height="270" fill="var(--studio)" />
     <circle cx="395" cy="55" r="62" fill="var(--studio-light)" />
     <Surface pose={pose} project={project} angle={angle} />
-    <Maya pose={pose} project={project} angle={angle} overlay={overlay} />
+    <Maya id={id} pose={pose} project={project} angle={angle} overlay={overlay} />
   </svg>;
 }

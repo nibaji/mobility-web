@@ -72,7 +72,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
 
     const foot = along(leg[2], [0, -.06, -1], 14);
     return { arm, leg, foot };
-  }, [hipCenter, chest], [0, 0, 1], onBack ? up : down, contacts, chest);
+  }, [hipCenter, chest], onBack ? [0, -1.47, 20.95] : [0, 1.75, 20.93], onBack ? up : down, contacts, chest);
 
   if (id === 1) {
     pose.face = [0, 1, (mistake ? -.65 : -.24) * amount];

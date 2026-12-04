@@ -160,8 +160,19 @@ export function verifyRenderedGeometry() {
 
     if ([1, 9, 13, 14, 21].includes(id)) {
       const ellipses = extractEllipses(restSide);
-      const lowestHeadBottom = Math.max(...ellipses.map(e => e.cy + e.ry));
-      assert.ok(lowestHeadBottom >= 222.5 && lowestHeadBottom <= 230.5, `Head/forehead gap on Ex ${id}: bottom=${lowestHeadBottom.toFixed(1)}`);
+      const isSupine = id === 1 || id === 13;
+      const contactSurfaceBottom = isSupine
+        ? ellipses[0].cy + ellipses[0].ry
+        : ellipses[1].cy + ellipses[1].ry;
+      assert.ok(
+        contactSurfaceBottom >= 225.5 && contactSurfaceBottom <= 227.0,
+        `Head/forehead mat contact discrepancy on Ex ${id}: bottom=${contactSurfaceBottom.toFixed(2)}`,
+      );
+      for (const m of restSide.matchAll(/<circle[^>]*cx="([\d.-]+)"[^>]*cy="([\d.-]+)"[^>]*r="([\d.-]+)"/g)) {
+        const cx = Number(m[1]), cy = Number(m[2]), r = Number(m[3]);
+        if (cx === 395 && cy === 55) continue;
+        assert.ok(cy + r <= 226.5, `Head/bun penetrates mat on Ex ${id}: bottom=${(cy + r).toFixed(2)}`);
+      }
       const handBottom = Math.max(segs[4][1][1], segs[10][1][1]) + 3.3;
       assert.ok(handBottom >= 224.5 && handBottom <= 228.5, `Resting hand gap on Ex ${id}: bottom=${handBottom.toFixed(1)}`);
       if ([9, 14, 21].includes(id)) {
@@ -176,21 +187,54 @@ export function verifyRenderedGeometry() {
     }
   }
 
-  for (const [id, times] of [[7, [0, 0.25, 0.75]], [8, [0, 0.25, 0.5]]] as const) {
-    for (const t of times) {
-      const sideWall = renderToStaticMarkup(
-        <ExerciseFigure id={id} label={`Ex ${id}`} progress={t} angle="side" variant="standard" />,
-      );
-      const wallX = Number(sideWall.match(/<path d="M([\d.]+) 226\.00L/)?.[1]);
-      assert.ok(Math.abs(wallX - 265.96) < 0.1, `Unexpected wall X on Ex ${id}: ${wallX}`);
-      const segs = extractSegments(sideWall);
-      const handXs = [segs[4][1][0], segs[10][1][0]];
-      assert.ok(handXs.some(x => Math.abs(x - wallX) < 0.1), `Hand missing wall contact on Ex ${id} @ ${t}`);
+  for (const id of [7, 8] as const) {
+    for (const variant of ['standard', 'mistake', 'partial'] as const) {
+      for (let frame = 0; frame <= 100; frame++) {
+        const t = frame / 100;
+        const sideWall = renderToStaticMarkup(
+          <ExerciseFigure id={id} label={`Ex ${id}`} progress={t} angle="side" variant={variant} />,
+        );
+        const wall = sideWall.match(/<path d="M([\d.]+) 226\.00L[^"]+" stroke="#718b80" stroke-width="([\d.]+)"/);
+        assert.ok(wall, `Missing side-view wall on Ex ${id}`);
+        const wallFace = Number(wall[1]) - Number(wall[2]) / 2;
+        const segs = extractSegments(sideWall);
+        const forearms = [segs[4], segs[10]];
+        const elbows = forearms.map(([elbow]) => elbow[0] + 5);
+        const hands = forearms.map(([, hand]) => hand[0] + 3.3);
+        const context = `Ex ${id} (${variant} @ ${t})`;
+        for (const edge of [...elbows, ...hands]) {
+          assert.ok(edge <= wallFace + .12, `Rendered forearm or hand penetrates wall on ${context}: ${edge.toFixed(2)} > ${wallFace.toFixed(2)}`);
+        }
+        if (id === 8) {
+          for (const edge of [...elbows, ...hands]) {
+            assert.ok(Math.abs(edge - wallFace) <= .12, `Forearm or hand misses wall on ${context}`);
+          }
+        } else {
+          const workingHand = t <= .4 || t === 1 ? hands[0] : t >= .6 && t <= .85 ? hands[1] : undefined;
+          if (workingHand !== undefined) {
+            assert.ok(Math.abs(workingHand - wallFace) <= .12, `Working hand misses wall on ${context}`);
+          }
+        }
+      }
     }
     const frontWall = renderToStaticMarkup(
       <ExerciseFigure id={id} label={`Ex ${id}`} progress={0} angle="front" variant="standard" />,
     );
-    assert.ok(frontWall.includes('229.74'), `Front-view wall does not reach floor perspective line on Ex ${id}`);
+    assert.match(frontWall, /<path d="M151\.50 230\.08L[^"]+L328\.50 230\.08" stroke="#718b80"/);
+  }
+
+  // Ex 16 front-view draw order must paint the forward-crossing working shoe/leg in front of the standing shin on both sides.
+  for (const [t, expectedStandingX] of [[0.15, 228.2], [0.65, 251.8]] as const) {
+    const front16 = renderToStaticMarkup(
+      <ExerciseFigure id={16} label="Ex 16" progress={t} angle="front" variant="standard" />,
+    );
+    const segs = extractSegments(front16);
+    const firstLegAnkleX = segs[2][0][0];
+    const secondLegAnkleX = segs[8][0][0];
+    assert.ok(
+      Math.abs(firstLegAnkleX - expectedStandingX) < 1 && Math.abs(secondLegAnkleX - expectedStandingX) > 3,
+      `Ex 16 standing shin overlaps working shoe draw order at t=${t}`,
+    );
   }
 
   for (const id of [16, 17] as const) {

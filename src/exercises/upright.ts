@@ -1,6 +1,14 @@
 import { add, along, body, forward, lengths, linked, mix, pulse, reach, smooth, up } from './rig.ts';
 import type { Half, Pose, Side, Vec } from './rig.ts';
 
+// The side view uses these dimensions to show surface contact at the padded forearm and hand.
+export const wallDepth = 24;
+export const sideDepthScale = 1.18;
+export const elbowRadius = 5;
+export const handRadius = 3.3;
+const wallElbowDepth = wallDepth - elbowRadius / sideDepthScale;
+const wallHandDepth = wallDepth - handRadius / sideDepthScale;
+
 function heelToeFoot(rock: number): { ankle: Vec; toes: Vec; contact: Vec } {
   // Constant foot vector from ankle [0,6,0] to toes [0,3,15] (length sqrt(234)).
   if (rock < 0) {
@@ -42,7 +50,8 @@ export function upright(id: number, p: number, variant: string): Pose {
   let leanZ = 0;
   if (mistake) {
     if (id === 2) leanZ = 9 * Math.sin(cycle) * range;
-    else if (id === 6 || id === 8) leanZ = -12 * pulseAmount;
+    else if (id === 6) leanZ = -12 * pulseAmount;
+    else if (id === 8) leanZ = 12 * pulseAmount;
     else if (id === 7) leanX = -sideMoving * 11 * pulse(local) * range;
     else if (id === 15) leanZ = -14 * swing;
     else if (id === 16) leanX = -14 * swing;
@@ -80,17 +89,18 @@ export function upright(id: number, p: number, variant: string): Pose {
       const opening = smooth(Math.max(0, Math.min(1, (p - .40) / .20))) * (1 - smooth(Math.max(0, (p - .85) / .15)));
       const onWall = side === -1 ? 1 - opening : opening;
       const slideFactor = pulse(Math.max(0, Math.min(1, (local - .08) / .84)));
-      const target = mix([14 * side, 94, 5], [13 * side, 119 + slideFactor * 43 * range, 22], onWall);
-      arm = reach(shoulder, target, [side * .6, -1, 0], 25, 24);
-      if (onWall === 1) contact.push(arm[2]);
+      const target = mix([14 * side, 94, 5], [13 * side, 119 + slideFactor * 43 * range, wallHandDepth], onWall);
+      arm = reach(shoulder, target, [side * .6, -1, -1], 25, 24);
+      if (onWall === 1) contact.push([arm[2][0], arm[2][1], wallDepth]);
     }
     if (id === 8) {
       const angle = 1.5 - pulseAmount * 1.3;
-      const dz = Math.min(24.5, 22 - shoulder[2]);
+      const dz = wallElbowDepth - shoulder[2];
       const radial = Math.sqrt(Math.max(0, 25 ** 2 - dz ** 2));
-      const elbow: Vec = [shoulder[0] + side * Math.cos(angle) * radial, shoulder[1] - Math.sin(angle) * radial, shoulder[2] + dz];
-      arm = [shoulder, elbow, add(elbow, [0, 24, 0])];
-      if (elbow[2] >= 21.999) contact.push(elbow, arm[2]);
+      const elbow: Vec = [shoulder[0] + side * Math.cos(angle) * radial, shoulder[1] - Math.sin(angle) * radial, wallElbowDepth];
+      const forearmDepth = wallHandDepth - wallElbowDepth;
+      arm = [shoulder, elbow, [elbow[0], elbow[1] + Math.sqrt(24 ** 2 - forearmDepth ** 2), wallHandDepth]];
+      contact.push([elbow[0], elbow[1], wallDepth], [arm[2][0], arm[2][1], wallDepth]);
     }
     if (standingSupport && side === -1) {
       arm = reach(shoulder, [-28, 106, 18], [0, -1, 0], 25, 24);
@@ -135,13 +145,14 @@ export function upright(id: number, p: number, variant: string): Pose {
         );
         leg = linked(hip, tDir, sDir, 43, 41);
       } else if (id === 16) {
-        const active = smooth(Math.min(1, local / .14, (1 - local) / .14));
+        const active = smooth(Math.min(1, local / .08, (1 - local) / .08));
         const activeBlend = 1 - active;
         const across = Math.max(0, -swing / range);
-        const fwdHip = (.65 * across + .32) * active;
-        const kneeBend = -.15 * active;
+        const crossFront = smooth(Math.min(1, Math.max(0, (.65 - local) / .25)));
+        const fwdHip = (.38 * crossFront + .35 * across + .36) * active;
+        const shinZ = (.14 * crossFront - .16) * active;
         const tDir = mix([Math.sin(angle) * side, -Math.cos(angle), fwdHip], standThigh, activeBlend);
-        const sDir = mix([Math.sin(angle) * side, -Math.cos(angle), kneeBend], standShin, activeBlend);
+        const sDir = mix([Math.sin(angle) * side, -Math.cos(angle), shinZ], standShin, activeBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
       } else {
         const a = pulse(local) * range;

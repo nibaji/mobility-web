@@ -152,9 +152,21 @@ async function interaction() {
   win.scrollTo(0, 420);
   win.dispatchEvent(new win.Event('scroll'));
   doc.querySelector('main li a[href$="/22/learn"]').click();
-  const learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'exercise from catalogue');
+  let learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'exercise from catalogue');
   assert(Math.round(win.scrollY) === 0, 'opening an exercise resets scroll to top');
   assert(doc.activeElement === doc.querySelector('h1'), 'opening an exercise focuses its heading');
+  win.history.back();
+  await waitFor(() => doc.querySelectorAll('main li a').length === 22, 'browser Back to catalogue');
+  await waitFor(() => Math.abs(win.scrollY - 420) <= 2, 'browser Back restores catalogue scroll position');
+  win.history.forward();
+  learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 'browser Forward to exercise');
+  assert(Math.round(win.scrollY) === 0, 'browser Forward resets exercise scroll to top');
+  assert(doc.activeElement === doc.querySelector('h1'), 'browser Forward focuses exercise heading');
+  win.history.back();
+  await waitFor(() => doc.querySelectorAll('main li a').length === 22, 'browser Back before re-entering exercise');
+  await waitFor(() => Math.abs(win.scrollY - 420) <= 2, 'second browser Back preserves catalogue scroll');
+  doc.querySelector('main li a[href$="/22/learn"]').click();
+  learn = await waitFor(() => doc.querySelector('#panel-Learn:not([hidden])'), 're-open exercise after Back/Forward');
   assert(doc.querySelectorAll('[role="tab"]').length === 2, 'two modes');
   for (const tab of doc.querySelectorAll('[role="tab"]')) {
     assert(doc.getElementById(tab.getAttribute('aria-controls')), 'tabpanel reference');
@@ -250,10 +262,10 @@ async function interaction() {
     tourDoc.querySelector(`main li a[href$="${path}"]`).click();
     let lesson = await waitFor(() => tourDoc.querySelector('#panel-Learn:not([hidden])'), 'Exercise '+id);
     if (id === 1) assert(button(tourDoc, 'Previous')?.disabled, 'Previous disabled on exercise 01');
-    if (id === 14) {
-      assert(!Array.from(tourDoc.querySelectorAll('details')).some(d => d.textContent.includes('Video reference')), 'Ex 14 omits misleading video reference');
-      assert(tourDoc.body.textContent.includes('No external written reference'), 'Ex 14 omits misleading written reference');
+    if (id === 6 || id === 14) {
+      assert(!Array.from(tourDoc.querySelectorAll('details')).some(d => d.textContent.includes('Video reference')), 'Ex ' + id + ' omits misleading video reference');
     }
+    if (id === 14) assert(tourDoc.body.textContent.includes('No external written reference'), 'Ex 14 omits misleading written reference');
     if (id === 3) {
       button(lesson, 'Full demo').click();
       await waitFor(() => button(lesson, 'Play demo'), 'Ex 03 full demo');

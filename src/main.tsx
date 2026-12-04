@@ -133,6 +133,12 @@ function App() {
   }
 
   useEffect(() => {
+    try {
+      if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+    } catch { /* Restricted history API. */ }
+  }, []);
+
+  useEffect(() => {
     if (exerciseId !== undefined) return;
     window.addEventListener('scroll', saveLibraryScroll, { passive: true });
     return () => window.removeEventListener('scroll', saveLibraryScroll);

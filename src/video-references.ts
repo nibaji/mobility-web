@@ -33,12 +33,6 @@ export const videoReferences: Partial<Record<number, VideoReference>> = {
     publisher: 'Rehab My Patient',
     url: 'https://www.youtube.com/watch?v=X7NtgY9kCCM',
   },
-  6: {
-    title: 'Shoulder Flexion- Active Assisted (Stick)',
-    publisher: 'Aubin Grove, Kwinana & Harrisdale Physiotherapy',
-    url: 'https://www.youtube.com/watch?v=tepSINDwXiM',
-    note: 'Shows single-arm stick-assisted shoulder flexion; our module illustrates a symmetric two-hand lift as a conventional alternative.',
-  },
   7: {
     title: 'Wall Slide (single arm)',
     publisher: 'Chicago Chiropractic & Sports Medicine',

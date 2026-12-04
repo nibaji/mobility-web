@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -9,43 +9,72 @@ const url = 'https://mobility.nibaji.xyz';
 const repository = 'nibaji/mobility-web';
 const worker = 'mobility';
 const format = /^Mobility v(\d{8}\.[1-9]\d*) ([0-9a-f]{40})$/;
+const tagFormat = /^v(\d{8}\.[1-9]\d*)$/;
+const uuidPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const uuidFormat = new RegExp(`^${uuidPattern}$`, 'i');
+const versionUuidFormat = new RegExp(`^ *(?:Current )?Version ID: *(${uuidPattern}) *\\r?$`, 'gim');
 
-export function deploymentMessage(deployment, versionMessages = new Map()) {
-  const direct = deployment?.annotations?.['workers/message'];
-  if (direct) return direct;
-  if (deployment?.versions?.length === 1) return versionMessages.get(deployment.versions[0].version_id) ?? '';
-  return '';
-}
-
-function orderDeployments(deployments) {
-  return deployments
-    .map((deployment, index) => ({
-      deployment,
-      index,
-      created: deployment?.created_on ? Date.parse(deployment.created_on) : Number.NaN,
-    }))
-    .sort((a, b) => {
-      const aValid = Number.isFinite(a.created);
-      const bValid = Number.isFinite(b.created);
-      if (aValid && bValid && a.created !== b.created) return b.created - a.created;
-      return a.index - b.index;
-    })
-    .map(({ deployment }) => deployment);
-}
-
-export function latestManagedDeployment(deployments, id, commit, versionMessages = new Map()) {
-  const ordered = orderDeployments(deployments);
-  for (const deployment of ordered) {
-    const match = format.exec(deploymentMessage(deployment, versionMessages));
-    if (!match) continue;
-    const [,previousId,previousCommit] = match;
-    const order = compareReleaseIds(previousId,id);
-    if (order > 0) throw new Error(`Stale release: Cloudflare already deployed v${previousId}.`);
-    if (order === 0 && previousCommit !== commit) throw new Error('A deployment used this release ID for a different commit.');
+function validateReleaseReference(releaseId, releaseCommit, id, commit, label) {
+  const order = compareReleaseIds(releaseId, id);
+  if (order > 0) throw new Error(`Stale release: Cloudflare already deployed v${releaseId}.`);
+  if (order === 0 && releaseCommit !== undefined && releaseCommit !== commit) {
+    throw new Error(`A ${label} used this release ID for a different commit.`);
   }
-  const active = ordered[0];
-  return deploymentMessage(active, versionMessages) === `Mobility v${id} ${commit}` &&
-    active?.versions?.length === 1 && active.versions[0].percentage === 100 ? active : undefined;
+}
+
+function deploymentAnnotation(deployment) {
+  return deployment?.annotations?.['workers/message'] ?? '';
+}
+
+export function latestManagedDeployment(deployments, id, commit, versions, expectedVersionId) {
+  // Cloudflare returns active first. History remains relevant to stale-release checks.
+  const [active] = deployments;
+  for (const deployment of deployments) {
+    const direct = format.exec(deploymentAnnotation(deployment));
+    if (direct) validateReleaseReference(direct[1], direct[2], id, commit, 'deployment');
+
+    for (const { version_id: versionId } of deployment.versions ?? []) {
+      const meta = versions.get(versionId);
+      const message = format.exec(meta?.message ?? '');
+      const tag = tagFormat.exec(meta?.tag ?? '');
+      if (deployment.versions.length === 1 && direct && message && direct[0] !== message[0]) {
+        throw new Error('Conflicting deployment and version metadata.');
+      }
+      if (message) validateReleaseReference(message[1], message[2], id, commit, 'version');
+      if (tag) validateReleaseReference(tag[1], undefined, id, commit, 'version tag');
+      if ((message && meta?.tag && meta.tag !== `v${message[1]}`) || (tag?.[1] === id && !message)) {
+        throw new Error('Conflicting version message and tag.');
+      }
+    }
+  }
+
+  if (active?.versions?.length !== 1 || active.versions[0].percentage !== 100) return undefined;
+  const activeVersionId = active.versions[0].version_id;
+  if (!uuidFormat.test(activeVersionId ?? '') || (expectedVersionId && activeVersionId !== expectedVersionId)) return undefined;
+  const meta = versions.get(activeVersionId);
+  const intendedMessage = `Mobility v${id} ${commit}`;
+  if (deploymentAnnotation(active) !== intendedMessage && meta?.message !== intendedMessage) return undefined;
+  if (meta?.message !== intendedMessage || meta.tag !== `v${id}`) {
+    throw new Error('Active Worker version lacks matching independent release metadata.');
+  }
+  return active;
+}
+
+export function parseUploadedVersionId(output) {
+  const ids = new Set(Array.from(output.matchAll(versionUuidFormat), ([, id]) => id.toLowerCase()));
+  if (ids.size !== 1) throw new Error('Wrangler deploy did not report one unambiguous uploaded Version ID.');
+  return ids.values().next().value;
+}
+
+export function readVersionMetadata(body, expectedVersionId) {
+  if (!body?.success || !uuidFormat.test(expectedVersionId) || body.result?.id !== expectedVersionId) {
+    throw new Error(`Cloudflare version lookup did not verify UUID ${expectedVersionId}.`);
+  }
+  const annotations = body.result.annotations;
+  return {
+    message: typeof annotations?.['workers/message'] === 'string' ? annotations['workers/message'] : '',
+    tag: typeof annotations?.['workers/tag'] === 'string' ? annotations['workers/tag'] : '',
+  };
 }
 
 async function deploy() {
@@ -98,29 +127,27 @@ async function deploy() {
   }
 
   async function resolveVersionMessages(list) {
-    const missing = list
-      .filter(d => !d?.annotations?.['workers/message'] && d?.versions?.length === 1 && d.versions[0].version_id)
-      .map(d => d.versions[0].version_id)
-      .filter((versionId, index, all) => all.indexOf(versionId) === index && !versionMessages.has(versionId))
-      .slice(0, 10);
+    const versionIds = new Set(list.flatMap(d => (d.versions ?? []).map(v => v.version_id)));
+    const missing = [...versionIds].filter(versionId => !versionMessages.has(versionId));
     await Promise.all(missing.map(async (versionId) => {
+      if (!uuidFormat.test(versionId ?? '')) throw new Error('Cloudflare deployment contains an invalid Worker version UUID.');
       const response = await fetch(`${versionsApi}/${versionId}`, {
         signal: AbortSignal.timeout(10000),
         redirect: 'error',
         headers: { Authorization: `Bearer ${cfToken}` },
       });
-      if (!response.ok) return;
-      const body = await response.json();
-      const message = body?.result?.annotations?.['workers/message'];
-      versionMessages.set(versionId, typeof message === 'string' ? message : '');
+      if (!response.ok) throw new Error(`Cloudflare version lookup failed for ${versionId} (HTTP ${response.status}).`);
+      versionMessages.set(versionId, readVersionMetadata(await response.json(), versionId));
     }));
   }
 
   let currentDeployments = await deployments(true);
   await resolveVersionMessages(currentDeployments);
   let active = latestManagedDeployment(currentDeployments,id,commit,versionMessages);
-  const newestExisting = orderDeployments(currentDeployments)[0];
-  if (!active && currentDeployments.length && !format.test(deploymentMessage(newestExisting, versionMessages))) {
+  const [existing] = currentDeployments;
+  const existingVersionId = existing?.versions?.length === 1 ? existing.versions[0].version_id : undefined;
+  if (!active && existing && !format.test(deploymentAnnotation(existing)) &&
+      !format.test(versionMessages.get(existingVersionId)?.message ?? '')) {
     // An adopted Worker or deliberate rollback may lack the pipeline annotation.
     const response = await fetch(`${url}/release.json?check=${Date.now()}`,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
     if (!response.ok) throw new Error('Existing production has no readable release baseline. Inspect the Worker before migrating.');
@@ -128,10 +155,16 @@ async function deploy() {
     const order = compareReleaseIds(live.id,id);
     if (order > 0 || (order === 0 && live.commit !== commit)) throw new Error('Existing production is newer or has conflicting version metadata.');
   }
+  let expectedVersionId = active?.versions[0].version_id;
   if (!active) {
-    execFileSync(wrangler,['deploy','--env','production','--strict','--tag',`v${id}`,'--message',`Mobility v${id} ${commit}`],{
-      stdio:'inherit',env:{...process.env,GH_TOKEN:undefined},
+    const run = spawnSync(wrangler,['deploy','--env','production','--strict','--tag',`v${id}`,'--message',`Mobility v${id} ${commit}`],{
+      encoding:'utf8',env:{...process.env,GH_TOKEN:undefined},
     });
+    if (run.stdout) process.stdout.write(run.stdout);
+    if (run.stderr) process.stderr.write(run.stderr);
+    if (run.error) throw run.error;
+    if (run.status !== 0) throw new Error(`Wrangler deploy failed with exit code ${run.status ?? 'unknown'}.`);
+    expectedVersionId = parseUploadedVersionId(`${run.stdout ?? ''}\n${run.stderr ?? ''}`);
   }
 
   let lastError;
@@ -140,7 +173,7 @@ async function deploy() {
     try {
       currentDeployments = await deployments();
       await resolveVersionMessages(currentDeployments);
-      active = latestManagedDeployment(currentDeployments,id,commit,versionMessages);
+      active = latestManagedDeployment(currentDeployments,id,commit,versionMessages,expectedVersionId);
       if (!active) throw new Error('Validated version is not yet the active Cloudflare deployment.');
       const nonce = Date.now();
       const [home,version,manifest,workerScript] = await Promise.all(

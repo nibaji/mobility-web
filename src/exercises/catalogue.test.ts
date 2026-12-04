@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { exerciseGroups, exercises } from '../catalogue.ts';
 import { content } from './content.ts';
 import { catSpine, quadruped } from './quadruped.ts';
+import { wallDepth } from './upright.ts';
 import { distance, lengths } from './rig.ts';
 import { exercisePose } from './movement.ts';
 import { exerciseHref, routeFromHash } from '../navigation.ts';
@@ -53,7 +54,7 @@ function checkNoPenetration(pose: Pose, id: number) {
   for (const point of points) {
     assert.ok(point[1] >= -1e-7, `Ground penetration on module ${id}: y=${point[1]}`);
     if (id === 7 || id === 8) {
-      assert.ok(point[2] <= 22.001, `Wall penetration on module ${id}: z=${point[2]}`);
+      assert.ok(point[2] <= wallDepth + .001, `Wall penetration on module ${id}: z=${point[2]}`);
     }
   }
 }
@@ -202,9 +203,8 @@ test('biomechanical constraints, effort regions and cue-to-motion consistency ho
           assert.ok(segmentDistance3D(a, b, c, d) >= 10, `Ex 16 rail collision (${variant} @ ${p})`);
         }
         if (local > 0.02 && local < 0.98) {
-          const minLegDist = variant === 'mistake' ? 6.5 : 8.5;
           for (const [c, d] of sSegs) {
-            assert.ok(segmentDistance3D(a, b, c, d) >= minLegDist, `Ex 16 standing-leg collision (${variant} @ ${p})`);
+            assert.ok(segmentDistance3D(a, b, c, d) >= 15, `Ex 16 standing-leg/shoe collision (${variant} @ ${p})`);
           }
         }
       }
@@ -238,10 +238,12 @@ test('rounding and arching preserve the Cat and Camel spine length and support l
 test('supported and stationary contact geometry stays consistent through 1,001 sampled frames', () => {
   for (let frame = 0; frame <= 1000; frame++) {
     const t = frame / 1000;
-    const single = exercisePose(7, t, 'standard');
-    for (const contact of single.contacts) if (contact[1] > 6) near(contact[2], 22);
-    const wall = exercisePose(8, t, 'standard');
-    for (const half of wall.halves) { near(half.arm[1][2], 22); near(half.arm[2][2], 22); }
+    for (const variant of ['standard', 'mistake', 'partial'] as const) {
+      const single = exercisePose(7, t, variant);
+      for (const contact of single.contacts) if (contact[1] > 6) near(contact[2], wallDepth);
+      const wall = exercisePose(8, t, variant);
+      assert.equal(wall.contacts.filter(contact => contact[2] === wallDepth).length, 4);
+    }
     for (const id of [15, 16, 17, 19] as const) {
       for (const variant of ['standard', 'mistake', 'partial'] as const) {
         const pose = exercisePose(id, t, variant);
@@ -282,7 +284,7 @@ test('supported and stationary contact geometry stays consistent through 1,001 s
 });
 
 test('optional video and written references omit mismatched entries and keep strict CSP compliance', () => {
-  for (const id of [10, 11, 14, 17]) {
+  for (const id of [6, 10, 11, 14, 17]) {
     assert.equal(videoReferences[id], undefined, `Mismatched video reference should be omitted for module ${id}`);
   }
   assert.equal(content[14].sources.length, 0, 'Ex 14 omits misleading full-scorpion written reference');
