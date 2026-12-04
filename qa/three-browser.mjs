@@ -36,6 +36,7 @@ function installTracking({ noWebGL = false } = {}) {
 
 const selector = (page) => page.getByRole('combobox', { name: 'Experimental renderer' });
 const progress = (page) => page.getByRole('slider', { name: 'Movement progress' });
+const pollWithTimers = { polling: 50 }; // Playback fixtures own requestAnimationFrame.
 const canvas = (page) => page.locator('canvas[role="img"]');
 
 async function moveTo(page, time) {
@@ -49,7 +50,7 @@ async function render3d(page) {
   await selector(page).selectOption('3d');
   await canvas(page).first().waitFor();
   if (!alreadyMounted) {
-    await page.waitForFunction((initial) => window.threeCheck.clears > initial, initialClears);
+    await page.waitForFunction((initial) => window.threeCheck.clears > initial, initialClears, pollWithTimers);
   }
 }
 
@@ -97,7 +98,7 @@ export async function testThreeBrowser(browser, base, reports, results) {
     await selector(page).selectOption('svg');
     assert.equal(await progress(page).inputValue(), '1000');
     assert.equal(await page.locator('[data-segment="near-thigh"]').getAttribute('transform'), svgPose);
-    await page.waitForFunction(() => window.threeCheck.contexts[0].isContextLost());
+    await page.waitForFunction(() => window.threeCheck.contexts[0].isContextLost(), undefined, pollWithTimers);
     assert.ok(await page.evaluate(() => window.threeCheck.buffers > 0 && window.threeCheck.programs > 0));
 
     await render3d(page);
@@ -175,12 +176,14 @@ export async function testThreeBrowser(browser, base, reports, results) {
     await page.waitForURL('**/#exercise/21/learn');
     await canvas(page).waitFor({ state: 'detached' });
     await selector(page).waitFor({ state: 'detached' });
-    await page.waitForFunction(() => window.threeCheck.pending() === 0 && window.threeCheck.contexts.every((gl) => gl.isContextLost()));
+    await page.waitForFunction(() => window.threeCheck.pending() === 0 && window.threeCheck.contexts.every((gl) => gl.isContextLost()),
+      undefined, pollWithTimers);
     await page.goBack();
     await selector(page).waitFor();
     assert.equal(await selector(page).inputValue(), 'svg');
     assert.equal(await progress(page).inputValue(), '0');
     assert.deepEqual(faults, []);
+    results.push('PASS desktop renderer switching, camera controls, playback synchronization, context loss and route cleanup.');
 
     const mobile = await browser.newContext({
       viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, serviceWorkers: 'block',
@@ -202,7 +205,7 @@ export async function testThreeBrowser(browser, base, reports, results) {
     await checkTouchScroll(mobile, phone);
     const before = await canvas(phone).evaluate((element) => element.width);
     await phone.setViewportSize({ width: 844, height: 390 });
-    await phone.waitForFunction((old) => document.querySelector('canvas').width !== old, before);
+    await phone.waitForFunction((old) => document.querySelector('canvas').width !== old, before, pollWithTimers);
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await phone.screenshot({ path: resolve(reports, 'bridge-three-mobile-landscape.png'), fullPage: true });
     results.push('PASS 390×844 and 844×390 touch emulation. DPR cap, resize and page scrolling from the canvas.');
@@ -242,7 +245,7 @@ async function checkTouchScroll(context, page) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - distance }] });
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForFunction(() => scrollY > 0);
+  await page.waitForFunction(() => scrollY > 0, undefined, pollWithTimers);
   await cdp.detach();
 }
 
@@ -253,7 +256,7 @@ async function checkOffline(browser, base, contexts) {
   const page = await context.newPage();
   const url = `${base}/#exercise/22/inspect`;
   await page.goto(url);
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, pollWithTimers);
   const cached3d = () => page.evaluate(async () => {
     const keys = await caches.keys();
     return (await Promise.all(keys.map(async (key) => (await caches.open(key)).keys())))
