@@ -16,7 +16,7 @@ const files = ['index.html','manifest.webmanifest','icon-192.png','icon-512.png'
   ...readdirSync(new URL('previews/',dist)).sort().map(name => 'previews/' + name)];
 const hash = createHash('sha256');
 for (const name of files) hash.update(name).update(readFileSync(new URL(name,dist)));
-// Precache the app shell and the renderer required by the Glute Bridge route.
+// Precache the app shell and both 3D scene entry points for all lesson routes.
 const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8'));
 const shellAssets = new Set();
 const visited = new Set();

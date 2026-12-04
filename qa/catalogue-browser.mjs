@@ -90,9 +90,10 @@ export async function allOffline(browser, base, setNetwork) {
     await page.reload();
     await page.locator('a[href="#exercise/01"]').click();
     for (const exercise of exercises) {
+      await page.waitForURL(`**/#exercise/${exercise.number}`);
+      await page.getByRole('heading', { name: exercise.instruction.conventionalName, exact: true, level: 1 }).waitFor();
       await ready(page);
       assert.ok(await play(page).isEnabled());
-      assert.ok(await page.getByRole('heading', { name: exercise.instruction.conventionalName }).isVisible());
       if (exercise.id !== 22) await page.getByRole('link', { name: 'Next', exact: true }).click();
     }
   } finally {
