@@ -1,5 +1,9 @@
 # Changelog
 
+## Glute Bridge 3D experiment
+
+- Added an opt-in Three.js instructor for Exercise 22 with matched technique examples and Inspect camera controls. SVG remains the default and is shown automatically if 3D fails.
+
 - [20261203.4](changelog/20261203.4.md)
 
 - [20261203.3](changelog/20261203.3.md)

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve, sep } from 'node:path';
+import { testThreeBrowser } from './three-browser.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.MOBILITY_PLAYWRIGHT_MODULE || 'playwright');
@@ -41,7 +42,12 @@ const base = `http://127.0.0.1:${server.address().port}`;
 let browser, page;
 const messages = [];
 try {
-  browser = await chromium.launch({executablePath:process.env.MOBILITY_CHROME || undefined});
+  const three = process.argv.includes('--three');
+  browser = await chromium.launch({
+    executablePath: process.env.MOBILITY_CHROME || undefined,
+    args: three && process.env.MOBILITY_HARDWARE_WEBGL !== '1'
+      ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
+  });
   const context = await browser.newContext();
   page = await context.newPage();
   await page.goto(`${base}/browser-checks.html`);
@@ -65,6 +71,10 @@ try {
   await page.locator('#pwa-test-version').waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
   messages.push('PASS service worker update activates on request and preserves appearance.');
+  if (three) {
+    updated = false;
+    await testThreeBrowser(browser, base, reports, messages);
+  }
 } catch (error) {
   messages.push(`FAIL ${error.message}`);
   if (page) await page.screenshot({path:resolve(reports,'browser-failure.png')}).catch(() => {});

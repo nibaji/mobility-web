@@ -1,7 +1,8 @@
 const inputs = /* BUILD_INPUTS */ null;
 
-function makeWorker({ cacheName, files }) {
+function makeWorker({ cacheName, files, lazyFiles = [] }) {
   const owned = new Set(files);
+  const optional = new Set(lazyFiles);
 
   self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(files.map(path => new Request(path, { cache: 'reload' })))));
@@ -30,6 +31,15 @@ function makeWorker({ cacheName, files }) {
     }
     if (owned.has(url.pathname)) {
       event.respondWith(caches.open(cacheName).then(cache => cache.match(url.pathname)).then(response => response ?? fetch(request)));
+    } else if (optional.has(url.pathname)) {
+      event.respondWith((async () => {
+        const cache = await caches.open(cacheName);
+        const stored = await cache.match(url.pathname);
+        if (stored) return stored;
+        const response = await fetch(request);
+        if (response.ok) await cache.put(url.pathname, response.clone()).catch(() => {});
+        return response;
+      })());
     }
   });
 }

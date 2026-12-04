@@ -4,6 +4,7 @@ import { Studio } from './instruction/Studio';
 import type { Mode } from './instruction/Studio';
 import type { RenderInstruction } from './instruction/definition';
 import { Instructor } from './bridge/Instructor';
+import { BridgeStudio } from './bridge/BridgeStudio';
 import { ExerciseFigure } from './exercises/Figure';
 import type { Example, View } from './exercises/Figure';
 import { exerciseGroups, exercises } from './catalogue';
@@ -94,7 +95,7 @@ function ExerciseView({ exercise, mode }: { exercise: Exercise; mode: Mode }) {
       <p className={styles.description}>{exercise.title}</p>
       {exercise.alternative && <details className={styles.interpretation}><summary>About this chart interpretation</summary><p>{exercise.alternative}</p></details>}
     </div>
-    {exercise.kind === 'bridge' ? <Studio instruction={exercise.instruction} renderer={Instructor} mode={mode} setMode={setMode} />
+    {exercise.kind === 'bridge' ? <BridgeStudio mode={mode} setMode={setMode} />
       : Renderer && <Studio instruction={exercise.instruction} renderer={Renderer} mode={mode} setMode={setMode} />}
     {video && <details className={styles.videoReference}>
       <summary>Video reference</summary>

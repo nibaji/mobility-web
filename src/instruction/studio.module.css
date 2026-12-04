@@ -7,7 +7,7 @@
 .stage { position: relative; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--studio); }
 .stageHeader { position: absolute; z-index: 1; inset: var(--space-2) var(--space-2) auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; pointer-events: none; }
 .stageHeader span { color: var(--ink); border-radius: 99px; background: var(--panel); padding: .22rem .58rem; font-size: .72rem; font-weight: 690; }
-.scene { aspect-ratio: 480 / 270; }
+.scene { position: relative; aspect-ratio: 480 / 270; }
 .stageActions, .inspectOptions, .checkpoints, .format { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .stageActions label, .inspectOptions label { display: inline-flex; align-items: center; gap: .35rem; font-size: .83rem; color: var(--muted); }
 .primary, .voice, .checkpoints button, .variants button, .format button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: var(--touch); padding: .38rem .65rem; border: 1px solid var(--line); background: var(--panel); border-radius: .65rem; font-size: .9rem; font-weight: 650; }

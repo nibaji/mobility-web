@@ -11,6 +11,8 @@ export type Mode = 'Learn' | 'Inspect';
 type StudioProps<A extends string, V extends string> = {
   instruction: Instruction<A, V>;
   renderer: ComponentType<RenderInstruction<A, V>>;
+  inspectOptions?: ReactNode;
+  onInspectViewChange?: () => void;
 };
 type PanelProps<A extends string, V extends string> = StudioProps<A, V> & {
   engine: PlaybackEngine;
@@ -244,14 +246,14 @@ function Scrubber<A extends string, V extends string>({ engine, instruction }: {
   </>;
 }
 
-function Inspect<A extends string, V extends string>({ instruction, engine, renderer }: PanelProps<A, V>) {
+function Inspect<A extends string, V extends string>({ instruction, engine, renderer, inspectOptions, onInspectViewChange }: PanelProps<A, V>) {
   const [angle, setAngle] = useState(instruction.defaultAngle);
   const [variant, setVariant] = useState(instruction.defaultVariant);
   const [guides, setGuides] = useState<Overlay>();
   const example = instruction.examples.find((item) => item.id === variant) ?? instruction.examples[0];
   const comparison = example.comparison;
   const staticReason = instruction.rendererCapabilities.staticReason;
-  const view = comparison?.angle ?? angle;
+  const view = comparison?.angle ?? instruction.angles.find((item) => item.id === angle)?.id ?? instruction.defaultAngle;
   const angleLabel = instruction.angles.find((item) => item.id === view)?.label ?? view;
 
   function changeExample(id: V) {
@@ -264,6 +266,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
       engine.pause();
     }
     setVariant(id);
+    onInspectViewChange?.();
   }
 
   function startPlayback() {
@@ -286,7 +289,11 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
       <div className={styles.inspectOptions}>
         <label>View <select value={view} disabled={Boolean(comparison)} onChange={(event) => {
           const next = instruction.angles.find((item) => item.id === event.target.value);
-          if (next) { engine.pause(); setAngle(next.id); }
+          if (next) {
+            engine.pause();
+            setAngle(next.id);
+            onInspectViewChange?.();
+          }
         }}>
           {instruction.angles.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select></label>
@@ -298,6 +305,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
             <option key={item} value={item}>{item === 'contacts' ? 'Contact points' : 'Alignment'}</option>)}
         </select></label>
       </div>
+      {inspectOptions}
       <fieldset className={styles.variants}><legend>Technique example</legend>
         <div>{instruction.examples.map((item) => <button type="button" key={item.id} aria-pressed={variant === item.id}
           onClick={() => changeExample(item.id)}>{item.label}</button>)}</div>
@@ -307,7 +315,7 @@ function Inspect<A extends string, V extends string>({ instruction, engine, rend
   </div>;
 }
 
-function MotionPanel<A extends string, V extends string>({ instruction, renderer, mode, openInspect }: StudioProps<A, V> & { mode: Mode; openInspect: () => void }) {
+function MotionPanel<A extends string, V extends string>({ instruction, mode, openInspect, ...visual }: StudioProps<A, V> & { mode: Mode; openInspect: () => void }) {
   const [engine] = useState(() => new PlaybackEngine(instruction.duration));
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -328,8 +336,8 @@ function MotionPanel<A extends string, V extends string>({ instruction, renderer
     };
   }, [engine]);
   return mode === 'Learn'
-    ? <Learn instruction={instruction} renderer={renderer} engine={engine} reduced={reduced} openInspect={openInspect} />
-    : <Inspect instruction={instruction} renderer={renderer} engine={engine} reduced={reduced} />;
+    ? <Learn instruction={instruction} {...visual} engine={engine} reduced={reduced} openInspect={openInspect} />
+    : <Inspect instruction={instruction} {...visual} engine={engine} reduced={reduced} />;
 }
 
 const modes = ['Learn', 'Inspect'] as const;
