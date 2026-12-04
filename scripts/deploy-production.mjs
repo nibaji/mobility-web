@@ -10,18 +10,42 @@ const repository = 'nibaji/mobility-web';
 const worker = 'mobility';
 const format = /^Mobility v(\d{8}\.[1-9]\d*) ([0-9a-f]{40})$/;
 
-export function latestManagedDeployment(deployments, id, commit) {
-  for (const deployment of deployments) {
-    const match = format.exec(deployment.annotations?.['workers/message'] ?? '');
+export function deploymentMessage(deployment, versionMessages = new Map()) {
+  const direct = deployment?.annotations?.['workers/message'];
+  if (direct) return direct;
+  if (deployment?.versions?.length === 1) return versionMessages.get(deployment.versions[0].version_id) ?? '';
+  return '';
+}
+
+function orderDeployments(deployments) {
+  return deployments
+    .map((deployment, index) => ({
+      deployment,
+      index,
+      created: deployment?.created_on ? Date.parse(deployment.created_on) : Number.NaN,
+    }))
+    .sort((a, b) => {
+      const aValid = Number.isFinite(a.created);
+      const bValid = Number.isFinite(b.created);
+      if (aValid && bValid && a.created !== b.created) return b.created - a.created;
+      return a.index - b.index;
+    })
+    .map(({ deployment }) => deployment);
+}
+
+export function latestManagedDeployment(deployments, id, commit, versionMessages = new Map()) {
+  const ordered = orderDeployments(deployments);
+  for (const deployment of ordered) {
+    const match = format.exec(deploymentMessage(deployment, versionMessages));
     if (!match) continue;
     const [,previousId,previousCommit] = match;
     const order = compareReleaseIds(previousId,id);
     if (order > 0) throw new Error(`Stale release: Cloudflare already deployed v${previousId}.`);
     if (order === 0 && previousCommit !== commit) throw new Error('A deployment used this release ID for a different commit.');
   }
-  const active = deployments[0];
-  return active?.annotations?.['workers/message'] === `Mobility v${id} ${commit}` &&
-    active.versions?.length === 1 && active.versions[0].percentage === 100 ? active : undefined;
+  const active = ordered[0];
+  return deploymentMessage(active, versionMessages) === `Mobility v${id} ${commit}` &&
+    active?.versions?.length === 1 && active.versions[0].percentage === 100 ? active : undefined;
 }
 
 async function deploy() {
@@ -63,6 +87,8 @@ async function deploy() {
   }
 
   const api = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${worker}/deployments`;
+  const versionsApi = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${worker}/versions`;
+  const versionMessages = new Map();
   async function deployments(bootstrap = false) {
     const response = await fetch(api,{signal:AbortSignal.timeout(15000),redirect:'error',headers:{Authorization:`Bearer ${cfToken}`}});
     const body = await response.json();
@@ -71,9 +97,30 @@ async function deploy() {
     return body.result.deployments;
   }
 
+  async function resolveVersionMessages(list) {
+    const missing = list
+      .filter(d => !d?.annotations?.['workers/message'] && d?.versions?.length === 1 && d.versions[0].version_id)
+      .map(d => d.versions[0].version_id)
+      .filter((versionId, index, all) => all.indexOf(versionId) === index && !versionMessages.has(versionId))
+      .slice(0, 10);
+    await Promise.all(missing.map(async (versionId) => {
+      const response = await fetch(`${versionsApi}/${versionId}`, {
+        signal: AbortSignal.timeout(10000),
+        redirect: 'error',
+        headers: { Authorization: `Bearer ${cfToken}` },
+      });
+      if (!response.ok) return;
+      const body = await response.json();
+      const message = body?.result?.annotations?.['workers/message'];
+      versionMessages.set(versionId, typeof message === 'string' ? message : '');
+    }));
+  }
+
   let currentDeployments = await deployments(true);
-  let active = latestManagedDeployment(currentDeployments,id,commit);
-  if (!active && currentDeployments.length && !format.test(currentDeployments[0].annotations?.['workers/message'] ?? '')) {
+  await resolveVersionMessages(currentDeployments);
+  let active = latestManagedDeployment(currentDeployments,id,commit,versionMessages);
+  const newestExisting = orderDeployments(currentDeployments)[0];
+  if (!active && currentDeployments.length && !format.test(deploymentMessage(newestExisting, versionMessages))) {
     // An adopted Worker or deliberate rollback may lack the pipeline annotation.
     const response = await fetch(`${url}/release.json?check=${Date.now()}`,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
     if (!response.ok) throw new Error('Existing production has no readable release baseline. Inspect the Worker before migrating.');
@@ -88,15 +135,17 @@ async function deploy() {
   }
 
   let lastError;
-  for (let attempt=0;attempt<12;attempt++) {
+  const maxAttempts = 24;
+  for (let attempt=0;attempt<maxAttempts;attempt++) {
     try {
       currentDeployments = await deployments();
-      active = latestManagedDeployment(currentDeployments,id,commit);
+      await resolveVersionMessages(currentDeployments);
+      active = latestManagedDeployment(currentDeployments,id,commit,versionMessages);
       if (!active) throw new Error('Validated version is not yet the active Cloudflare deployment.');
-      const options = {cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)};
       const nonce = Date.now();
       const [home,version,manifest,workerScript] = await Promise.all(
-        ['/', '/release.json','/manifest.webmanifest','/sw.js'].map(path => fetch(`${url}${path}?verify=${nonce}`,options)),
+        ['/', '/release.json','/manifest.webmanifest','/sw.js'].map(path =>
+          fetch(`${url}${path}?verify=${nonce}`,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})),
       );
       const live = version.ok ? await version.json() : {};
       if (live.id !== id || live.commit !== commit || !home.ok || !manifest.ok || !workerScript.ok ||
@@ -106,7 +155,11 @@ async function deploy() {
       console.log(summary);
       if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,summary);
       return;
-    } catch (error) { lastError = error; if (attempt < 11) await delay(5000); }
+    } catch (error) {
+      lastError = error;
+      console.log(`Verification attempt ${attempt + 1}/${maxAttempts} pending: ${error.message}`);
+      if (attempt < maxAttempts - 1) await delay(5000);
+    }
   }
   throw lastError;
 }

@@ -23,3 +23,20 @@ test('deploy history rejects older and conflicting retries, and identifies delib
   assert.equal(latestManagedDeployment([active],'20261203.12',commit),active);
   assert.equal(latestManagedDeployment([active],'20261203.13',commit),undefined);
 });
+
+test('deploy history sorts created_on newest-first and resolves version annotation fallbacks', () => {
+  const commit = 'a'.repeat(40);
+  const older = {
+    created_on: '2026-12-03T10:00:00Z',
+    annotations: { 'workers/message': `Mobility v20261203.10 ${'c'.repeat(40)}` },
+    versions: [{ version_id: 'v-old', percentage: 100 }],
+  };
+  const newest = {
+    created_on: '2026-12-03T12:00:00Z',
+    versions: [{ version_id: 'v-new', percentage: 100 }],
+  };
+  const versionMessages = new Map([['v-new', `Mobility v20261203.11 ${commit}`]]);
+  assert.equal(latestManagedDeployment([older, newest], '20261203.11', commit, versionMessages), newest);
+  assert.throws(() => latestManagedDeployment([older, newest], '20261203.10', commit, versionMessages), /Stale release/);
+  assert.throws(() => latestManagedDeployment([older, newest], '20261203.11', 'b'.repeat(40), versionMessages), /different commit/);
+});
