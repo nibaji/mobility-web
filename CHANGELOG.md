@@ -1,5 +1,7 @@
 # Changelog
 
+- [20261204.2](changelog/20261204.2.md)
+
 - [20261204.1](changelog/20261204.1.md)
 
 - [20261203.4](changelog/20261203.4.md)
