@@ -58,7 +58,7 @@ async function screenshot(stage, reports, name) {
   return stage.screenshot({ path: resolve(reports, `bridge-${name}.png`) });
 }
 
-export async function testThreeBrowser(browser, base, reports, results) {
+export async function testThreeBrowser(browser, base, reports, results, setChunkAvailable) {
   const contexts = [];
   const stage = (page) => page.locator('[role="tabpanel"]:not([hidden])').getByRole('img');
   const timings = [[0, 'setup'], [1000, 'intermediate'], [2000, 'peak'], [2300, 'hold'], [4000, 'lower'], [5400, 'return']];
@@ -209,7 +209,7 @@ export async function testThreeBrowser(browser, base, reports, results) {
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await phone.screenshot({ path: resolve(reports, 'bridge-three-mobile-landscape.png'), fullPage: true });
     results.push('PASS 390×844 and 844×390 touch emulation. DPR cap, resize and page scrolling from the canvas.');
-    await checkOffline(browser, base, contexts);
+    await checkOffline(browser, base, contexts, setChunkAvailable);
     results.push('PASS offline: uncached 3D falls back at the current pose, cached 3D renders after a reload.');
 
     const blocked = await browser.newContext({ serviceWorkers: 'block' });
@@ -249,7 +249,7 @@ async function checkTouchScroll(context, page) {
   await cdp.detach();
 }
 
-async function checkOffline(browser, base, contexts) {
+async function checkOffline(browser, base, contexts, setChunkAvailable) {
   const context = await browser.newContext();
   contexts.push(context);
   await context.addInitScript(installTracking, {});
@@ -264,19 +264,30 @@ async function checkOffline(browser, base, contexts) {
   });
   assert.equal(await cached3d(), false, 'the production shell must not precache Three.js');
 
-  await context.setOffline(true);
-  await page.reload();
-  await moveTo(page, 1000);
-  await selector(page).selectOption('3d');
-  await page.getByRole('status').filter({ hasText: '3D is unavailable' }).waitFor();
-  assert.equal(await progress(page).inputValue(), '1000');
+  // Chromium can apply Playwright's offline state to the page target while a
+  // separate service worker still has network access. Cut off the optional
+  // asset at the test origin too, and prove the warmed worker serves it anyway.
+  try {
+    setChunkAvailable(false);
+    await context.setOffline(true);
+    await page.reload();
+    await moveTo(page, 1000);
+    await selector(page).selectOption('3d');
+    await page.getByRole('status').filter({ hasText: '3D is unavailable' }).waitFor();
+    assert.equal(await progress(page).inputValue(), '1000');
 
-  await context.setOffline(false);
-  await page.reload();
-  await render3d(page);
-  assert.equal(await cached3d(), true);
-  await context.setOffline(true);
-  await page.reload();
-  await render3d(page);
-  await moveTo(page, 2300);
+    setChunkAvailable(true);
+    await context.setOffline(false);
+    await page.reload();
+    await render3d(page);
+    assert.equal(await cached3d(), true);
+
+    setChunkAvailable(false);
+    await context.setOffline(true);
+    await page.reload();
+    await render3d(page);
+    await moveTo(page, 2300);
+  } finally {
+    setChunkAvailable(true);
+  }
 }

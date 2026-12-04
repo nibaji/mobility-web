@@ -15,10 +15,15 @@ const shell = await readFile(resolve(dist,'index.html'),'utf8');
 const serviceWorker = await readFile(resolve(dist,'sw.js'),'utf8');
 const metadata = JSON.parse(await readFile(resolve(dist,'release.json'),'utf8'));
 let updated = false;
+let bridgeChunkAvailable = true;
 const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',png:'image/png',webmanifest:'application/manifest+json'};
 const server = createServer(async (request,response) => {
   try {
     const path = new URL(request.url,'http://localhost').pathname;
+    if (!bridgeChunkAvailable && /^\/assets\/ThreeStage-.*\.js$/.test(path)) {
+      response.destroy();
+      return;
+    }
     const file = resolve(dist,'.'+path);
     if (file !== dist && !file.startsWith(dist+sep)) { response.writeHead(404).end(); return; }
     const navigation = path === '/' || path === '/index.html' || path === '/exercise';
@@ -81,7 +86,7 @@ try {
   if (three) {
     updated = false;
     try {
-      await testThreeBrowser(browser, base, reports, messages);
+      await testThreeBrowser(browser, base, reports, messages, (available) => { bridgeChunkAvailable = available; });
     } catch (error) {
       messages.push(`FAIL 3D browser checks: ${error.stack}`);
       process.exitCode = 1;
