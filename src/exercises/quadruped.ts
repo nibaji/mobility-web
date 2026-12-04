@@ -1,4 +1,4 @@
-import { add, along, bilateral, body, down, forward, lengths, mix, reach, scale, sides, smooth, unit } from './rig.ts';
+import { add, along, bilateral, body, down, forward, lengths, mix, reach, scale, sides, pulse, smooth, unit } from './rig.ts';
 import type { Half, Pose, Side, Vec } from './rig.ts';
 
 export function catSpine(bend: number): Vec[] {
@@ -23,7 +23,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
     : id === 20 && mistake
       ? -.38 * extension
       : 0;
-  const bladePhase = id === 10 && !mistake ? (progress < .25 || progress >= .75 ? 0 : 1) : 0;
+  const bladePhase = id === 10 ? pulse(progress) : 0;
   const curve = catSpine(bend);
   const zStart = curve[0][2];
   const baseChestY = curve.at(-1)![1];
@@ -35,7 +35,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
   const spine = curve.map(([x, y, z], index): Vec => {
     const thoracicWeight = id === 11 && index > 2 ? smooth((index - 2) / 6) : 0;
     const hipSway = id === 11 && mistake ? -sign * 5 * amount * (1 - index / 8) : 0;
-    const scapShift = id === 10 ? (bladePhase * .72 - (mistake ? 1.2 : 0)) * (index / 8) * magnitude : 0;
+    const scapShift = id === 10 ? (bladePhase * 2.5 - (mistake ? 1.2 : 0)) * (index / 8) * magnitude : 0;
     const height = y - baseChestY + scapShift;
     const depth = z - zStart;
     return [
@@ -68,7 +68,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number, variant: stri
       ? working
         ? [supShoulderX + 26 * sign * Math.cos(turn), baseChestHeight + 26 * Math.sin(turn), chest[2]]
         : [supShoulderX, baseChestHeight, chest[2]]
-      : [13 * side, chest[1], chest[2]];
+      : [13 * side, id === 10 ? baseChestHeight : chest[1], chest[2]];
     const wrist: Vec = [13 * side, 2, 26];
     const ankle = along(knee, [0, -.05, -1], lengths.shin);
     const plantedArm = reach(shoulder, wrist, [0, 0, -1], lengths.upper, lengths.fore);

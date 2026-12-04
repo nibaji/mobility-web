@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 export const sectionResolution = 24;
 const resolution = sectionResolution;
 
-interface Section {
+export interface Section {
   center: Vector3;
   side: Vector3;
   top: Vector3;
@@ -29,7 +29,7 @@ export function loftGeometry(rings: number) {
   return geometry;
 }
 
-export function writeSections(geometry: BufferGeometry, sections: Section[]) {
+export function writeSections(geometry: BufferGeometry, sections: Section[], ground?: number, wall?: number) {
   const position = geometry.getAttribute('position');
   const point = new Vector3();
   sections.forEach(({ center, side, top, width, depth, backSupport }, ring) => {
@@ -38,7 +38,8 @@ export function writeSections(geometry: BufferGeometry, sections: Section[]) {
       const sine = Math.sin(angle);
       const sectionHeight = backSupport && sine < 0 ? Math.max(-1, sine / backSupport) : sine;
       point.copy(center).addScaledVector(side, Math.cos(angle) * width).addScaledVector(top, sectionHeight * depth);
-      position.setXYZ(ring * resolution + i, point.x, point.y, point.z);
+      position.setXYZ(ring * resolution + i, point.x, ground === undefined ? point.y : Math.max(ground, point.y),
+        wall === undefined ? point.z : Math.min(wall, point.z));
     }
   });
   position.needsUpdate = true;
@@ -59,7 +60,9 @@ export function sagittalSections(profile: Profile, origin: Vector3, angle: numbe
 
 export function limbSections(profile: Profile, from: Vector3, to: Vector3) {
   const delta = to.clone().sub(from);
-  const top = new Vector3().crossVectors(new Vector3(0, 0, 1), delta).normalize();
+  const direction = delta.clone().normalize();
+  const reference = Math.abs(direction.z) > .96 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+  const top = new Vector3().crossVectors(reference, delta).normalize();
   const side = new Vector3().crossVectors(delta, top).normalize();
   return profile.map(([fraction, width, depth]) => ({
     center: from.clone().addScaledVector(delta, fraction), width, depth, side, top,

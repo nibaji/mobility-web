@@ -1,0 +1,158 @@
+import {
+  AmbientLight, BoxGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial,
+  PlaneGeometry, Scene, Vector3,
+} from 'three';
+import { createCameraFit } from '../three/camera.ts';
+import { addFloor, addMat } from '../three/equipment.ts';
+import { addGuides } from '../three/guides.ts';
+import { buildInstructor } from '../three/instructor.ts';
+import { openViewport } from '../three/viewport.ts';
+import type { SceneFrame } from '../three/viewport.ts';
+import { exercisePose } from './movement.ts';
+import type { MovementId } from './movement.ts';
+import type { Pose, Vec } from './rig.ts';
+import { wallDepth } from './upright.ts';
+
+const toWorld = (point: Vec) => new Vector3(...point).multiplyScalar(.01);
+const up = new Vector3(0, 1, 0);
+const wall = wallDepth / 100;
+
+function placeEquipment(scene: Scene, pose: Pose) {
+  const support = new MeshStandardMaterial({ color: 0x638679, roughness: .8 });
+  const wood = new MeshStandardMaterial({ color: 0xa06f51, roughness: .74 });
+
+  function box(dimensions: Vec, center: Vec) {
+    const mesh = new Mesh(new BoxGeometry(...dimensions), support);
+    mesh.position.set(...center);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  if (pose.prop === 'wall') {
+    // Draw the surface from inside the space so orbit never hides the instructor.
+    const surface = new Mesh(new PlaneGeometry(1.64, 1.89), support);
+    surface.rotation.y = Math.PI;
+    surface.position.set(0, .945, wall);
+    surface.receiveShadow = true;
+    scene.add(surface);
+  }
+  if (pose.prop === 'chair') {
+    box([.45, .035, .53], [0, .408, -.097]);
+    box([.45, .33, .035], [0, .65, -.37]);
+    for (const x of [-.19, .19]) {
+      box([.034, .42, .034], [x, .21, .14]);
+      box([.034, .53, .034], [x, .265, -.335]);
+    }
+  }
+  if (pose.prop === 'rail') {
+    box([.048, 1.05, .048], [-.68, .525, .18]);
+    box([.046, .046, .42], [-.68, 1.028, .18]);
+    box([.44, .036, .05], [-.48, 1.042, .18]);
+  }
+  if (pose.wand) {
+    const dowel = new Mesh(new CylinderGeometry(.010, .010, .47, 18), wood);
+    dowel.castShadow = true;
+    dowel.name = 'dowel';
+    scene.add(dowel);
+    return (next: Pose) => {
+      const [left, right] = next.halves.map((side) => {
+        const [hand, elbow] = [toWorld(side.arm[2]), toWorld(side.arm[1])];
+        return hand.clone().addScaledVector(hand.clone().sub(elbow).normalize(), .028);
+      });
+      dowel.position.copy(left).lerp(right, .5);
+      dowel.quaternion.setFromUnitVectors(up, right.clone().sub(left).normalize());
+    };
+  }
+}
+
+function frameBounds(id: MovementId, stand: Pose) {
+  const min = new Vector3(Infinity, 0, Infinity);
+  const max = new Vector3(-Infinity, 0, -Infinity);
+  for (let i = 0; i <= 32; i++) {
+    const p = exercisePose(id, i / 32, 'standard');
+    for (const point of [p.crown, ...p.spine, ...p.halves.flatMap(({ arm, leg, foot }) => [...arm, ...leg, foot])]) {
+      min.min(toWorld(point));
+      max.max(toWorld(point));
+    }
+  }
+  min.x -= .125;
+  min.z -= .125;
+  max.x += .125;
+  max.z += .125;
+  max.y += .075;
+  if (stand.prop === 'rail') min.x = Math.min(min.x, -.72);
+  if (stand.prop === 'wall') max.z = Math.max(max.z, wall);
+  if (stand.prop === 'chair') min.z = Math.min(min.z, -.41);
+  const center = min.clone().lerp(max, .5);
+  const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))));
+  return { min, max, center, corners };
+}
+
+export function createCatalogueScene(id: MovementId) {
+  const setup = exercisePose(id, 0, 'standard');
+  const { min, max, center, corners } = frameBounds(id, setup);
+  const scene = new Scene();
+  const floor = setup.floor ? addMat(scene, { minX: min.x - .04, maxX: max.x + .04, thickness: .014,
+    halfWidth: Math.max(Math.abs(min.z), Math.abs(max.z)) + .045 }) : addFloor(scene);
+  const equipment = placeEquipment(scene, setup);
+  const instructor = buildInstructor();
+  instructor.root.traverse((object) => {
+    if (object instanceof Mesh) object.castShadow = true;
+  });
+  scene.add(instructor.root, new AmbientLight(0xf5eee6, .36), new HemisphereLight(0xf0f5ff, 0xcde3dc, 1.35));
+  const light = new DirectionalLight(0xfff4df, 2.05);
+  light.position.copy(center).add(new Vector3(-.85, 2.9, 1.65));
+  light.target.position.copy(center);
+  light.castShadow = true;
+  light.shadow.mapSize.set(512, 512);
+  Object.assign(light.shadow.camera, { left: -1.55, right: 1.55, top: 1.55, bottom: -1.55, near: .1, far: 6 });
+  light.shadow.normalBias = .012;
+  light.shadow.bias = -.00025;
+  scene.add(light, light.target);
+
+  const guides = addGuides(scene, 12, 7, 9);
+  guides.effort.scale.set(.068, .068, .068);
+  let previous: SceneFrame | undefined;
+  let pose = setup;
+  return {
+    scene, light, floor, instructor,
+    fit: createCameraFit(center, corners),
+    update(frame: SceneFrame) {
+      const poseChanged = frame.progress !== previous?.progress;
+      const guidesChanged = !previous || previous.guide !== frame.guide || Boolean(frame.guide && poseChanged);
+      if (poseChanged) {
+        pose = exercisePose(id, frame.progress, 'standard');
+        instructor.applyCatalogue(pose, id, pose.prop === 'wall' ? wall : undefined);
+        equipment?.(pose);
+      }
+      if (guidesChanged) {
+        const contacts = frame.guide === 'contacts' ? pose.contacts.map(toWorld) : [];
+        const jointLines = frame.guide === 'alignment' ? [pose.spine, ...pose.halves.flatMap(({ arm, leg }) => [arm, leg])] : [];
+        const blades = frame.guide === 'alignment' && pose.blades ? pose.blades.map(toWorld) : [];
+        const dots = contacts.length ? contacts : [
+          ...(jointLines.length ? pose.halves.flatMap(({ arm, leg }) => [toWorld(arm[1]), toWorld(leg[1])]) : []), ...blades,
+        ];
+        guides.dots.forEach((mesh, index) => {
+          const point = dots[index];
+          mesh.visible = Boolean(point);
+          if (point) mesh.position.copy(point);
+        });
+        guides.lines.forEach((line, index) => {
+          const points = jointLines[index];
+          line.visible = Boolean(points);
+          if (points) line.geometry.setFromPoints(Array.from({ length: 9 }, (_, i) => toWorld(points[Math.min(i, points.length - 1)])));
+        });
+        guides.effort.visible = frame.guide === 'effort';
+        if (guides.effort.visible) guides.effort.position.copy(toWorld(pose.effort));
+      }
+      previous = frame;
+      return { poseChanged, guidesChanged };
+    },
+  };
+}
+
+export function openExerciseScene(id: MovementId, canvas: HTMLCanvasElement, onFailure: () => void) {
+  return openViewport(canvas, () => createCatalogueScene(id), onFailure);
+}

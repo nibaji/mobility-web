@@ -1,7 +1,8 @@
-import { Group, Mesh, SphereGeometry, Vector3 } from 'three';
+import { Group, Matrix4, Mesh, SphereGeometry, Vector3 } from 'three';
 import type { Material } from 'three';
 import { limbSections, loftGeometry, sagittalSections, sectionResolution, writeSections } from './geometry.ts';
-import type { Profile } from './geometry.ts';
+import type { Profile, Section } from './geometry.ts';
+import type { Pose, Vec } from '../exercises/rig.ts';
 import { instructorMaterials } from './materials.ts';
 import { body } from './proportions.ts';
 
@@ -133,5 +134,133 @@ export function buildInstructor() {
     });
   }
 
-  return { root, apply };
+  function applyCatalogue(pose: Pose, exercise: number, wall?: number) {
+    const spine = pose.spine.map(world);
+    const hip = spine[0];
+    const chestCenter = spine.at(-1)!;
+    const lateral = world(pose.halves[1].arm[0]).sub(world(pose.halves[0].arm[0])).normalize();
+    const axis = chestCenter.clone().sub(hip).normalize();
+    const backVsFront = exercise === 1 || exercise === 13 ? -1 : 1;
+    const torsoProfile: Profile = [
+      [-.10, 0, 0], [-.065, .096, .063], [-.025, .134, .085], [.045, .142, .085],
+      [.105, .138, .080], [.17, .127, .077], [.24, .116, .074], [.30, .123, .080],
+      [.37, .140, .087], [.43, .154, .093], [.48, .151, .087], [.52, .138, .073],
+      [.55, .103, .058], [.58, 0, 0],
+    ];
+    const spinePoint = (fraction: number) => {
+      if (fraction < 0) return hip.clone().addScaledVector(axis, fraction * .51);
+      if (fraction > 1) return chestCenter.clone().addScaledVector(axis, (fraction - 1) * .51);
+      const index = fraction * (spine.length - 1);
+      const left = Math.min(spine.length - 2, Math.floor(index));
+      return spine[left].clone().lerp(spine[left + 1], index - left);
+    };
+    const trunk = torsoProfile.map(([offset, width, depth]): Section => {
+      const fraction = offset / .51;
+      const tangent = spinePoint(fraction + .02).sub(spinePoint(fraction - .02)).normalize();
+      const transverse = new Vector3(1, 0, 0).lerp(lateral, Math.max(0, Math.min(1, fraction)));
+      const top = transverse.cross(tangent).normalize().multiplyScalar(backVsFront);
+      const side = tangent.clone().cross(top).normalize();
+      return { center: spinePoint(fraction), top, side, width, depth };
+    });
+    torso.geometry.clearGroups();
+    const pants = 4 * sectionResolution * 6;
+    torso.geometry.addGroup(0, pants, 1);
+    torso.geometry.addGroup(pants, torso.geometry.index!.count - pants, 0);
+    writeSections(torso.geometry, trunk, 0);
+
+    const headAxis = world(pose.crown).sub(chestCenter).normalize();
+    const face = world(pose.face).normalize();
+    orient(head, headAxis.clone().negate(), face);
+    const headCenter = chestCenter.clone().addScaledVector(headAxis, .16);
+    const headOrigin = headCenter.clone().sub(new Vector3(0, .088, 0).applyQuaternion(head.quaternion));
+    head.position.copy(headOrigin);
+    if ([1, 9, 13, 14, 21].includes(exercise)) {
+      // Model the soft forehead or occiput against the actual plane. The cervical
+      // rotation stays in the pose while the neck connects to its supported head.
+      head.position.y -= bounds(head, 'y')[0];
+    }
+    const neckEnd = head.position.clone().add(new Vector3(.025, .088, 0).applyQuaternion(head.quaternion));
+    writeSections(neckMesh.geometry, limbSections([[0, .044, .041], [.20, .044, .041], [.78, .047, .044], [1, 0, 0]],
+      chestCenter, neckEnd), 0);
+
+    pose.halves.forEach(({ arm: articulatedArm, leg: articulatedLeg, foot }, i) => {
+      const [shoulder, elbow, wrist] = articulatedArm.map(world);
+      const [hip, knee, ankle] = articulatedLeg.map(world);
+      const { arm, leg, sleeve, hand, shoe } = sides[i];
+      const fore = wrist.clone().sub(elbow).normalize();
+      const lower = ankle.clone().sub(knee).normalize();
+      const upper = knee.clone().sub(hip).normalize();
+      writeSections(leg.geometry, [
+        ...limbSections(upperLeg, hip, knee),
+        ...limbSections([[.995, .052, .053]], hip, knee.clone().addScaledVector(lower, .009)),
+        ...limbSections(lowerLeg, knee, ankle),
+      ], 0);
+      writeSections(arm.geometry, [
+        ...limbSections(upperArm, shoulder, elbow),
+        ...limbSections([[1, .028, .034]], shoulder, elbow),
+        ...limbSections(forearm, elbow, wrist),
+      ], 0, wall);
+      writeSections(sleeve.geometry, limbSections([[-.12, 0, 0], [-.04, .050, .052],
+        [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]], shoulder, elbow), 0, wall);
+
+      const floorHand = pose.floor && wrist.y < .055;
+      const wallHand = wall !== undefined && wrist.z >= wall - .045;
+      const palmDirection = wallHand ? new Vector3(fore.x, fore.y, 0) :
+        floorHand ? new Vector3(fore.x, 0, fore.z) : fore.clone();
+      if (palmDirection.lengthSq() < .01) palmDirection.set(0, wallHand ? 1 : 0, wallHand ? 0 : 1);
+      const palmTop = wallHand ? new Vector3(0, 0, -1) : floorHand ? up : new Vector3(0, 0, 1);
+      orient(hand, palmDirection, palmTop);
+      hand.position.copy(wrist).sub(new Vector3(0, .018, 0).applyQuaternion(hand.quaternion));
+      if (wallHand) hand.position.z += wall - bounds(hand, 'z')[1];
+      else if (floorHand || hand.position.y < .07) hand.position.y += Math.max(0, -bounds(hand, 'y')[0]);
+      if (floorHand && wrist.y <= .021) hand.position.y -= bounds(hand, 'y')[0];
+
+      const footVector = world(foot).sub(ankle).normalize();
+      const adjustedToe = footVector.clone().addScaledVector(up, .19);
+      const toes = adjustedToe.normalize();
+      const shoeUp = exercise === 9 || exercise === 14 || exercise === 21
+        ? lower.clone().addScaledVector(upper, -.3).negate() : up;
+      orient(shoe, toes, shoeUp);
+      shoe.position.copy(ankle).sub(new Vector3(0, .069, 0).applyQuaternion(shoe.quaternion));
+      if (shoe.position.y < .15) {
+        const bottom = bounds(shoe, 'y')[0];
+        if (bottom < 0 || exercise === 19 || (ankle.y <= .061 && exercise !== 18)) shoe.position.y -= bottom;
+      }
+    });
+  }
+
+  return { root, apply, applyCatalogue };
+
+}
+
+const up = new Vector3(0, 1, 0);
+
+function world(vector: Vec) {
+  return new Vector3(...vector).multiplyScalar(.01);
+}
+
+function orient(part: Group, lengthwise: Vector3, above: Vector3) {
+  const x = lengthwise.clone().normalize();
+  const z = x.clone().cross(above);
+  if (z.lengthSq() < .0025) z.crossVectors(x, Math.abs(x.z) > .8 ? up : new Vector3(0, 0, 1));
+  z.normalize();
+  const y = z.clone().cross(x);
+  part.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+}
+
+function bounds(part: Group, axis: 'y' | 'z') {
+  let low = Infinity;
+  let high = -Infinity;
+  const point = new Vector3();
+  part.updateWorldMatrix(true, true);
+  part.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const positions = object.geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      const value = point.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld)[axis];
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+  });
+  return [low, high];
 }

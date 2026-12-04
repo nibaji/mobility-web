@@ -1,4 +1,4 @@
-import { add, along, bilateral, body, down, midpoint, mix, pulse, reach, smooth, up } from './rig.ts';
+import { add, along, bilateral, body, down, midpoint, pulse, reach, smooth, up } from './rig.ts';
 import type { Half, Pose, Side, Vec } from './rig.ts';
 
 export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string): Pose {
@@ -16,7 +16,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
     const shoulder: Vec = [13 * side, 8, 23];
     const lift = id === 14 && side === sign ? unilateral * smaller : 0;
     const pelvicRoll = id === 13 && mistake ? (side === sign ? -3.5 : 4.5) * unilateral : 0;
-    const hip: Vec = [10 * side, 8 + lift * 12 + pelvicRoll, -28];
+    const hip: Vec = [10 * side, 8 + pelvicRoll, -28];
     let arm = linkedArm(shoulder, side);
     if (onBack) contacts.push([arm[2][0], 0, arm[2][2]]);
     if (id === 9 || id === 21) {
@@ -61,9 +61,9 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number, variant: string):
       contacts.push([foot[0], 0, foot[2]]);
     }
     if (id === 14 && side === sign) {
-      const bend = lift * (mistake ? 1.3 : .9);
-      const thighDir = mix([0, -.08, -1], [0, Math.sin(bend) * .24, -1], Math.min(1, lift * 2));
-      const shinDir = mix([0, -.04, -1], [0, .94, .34], Math.min(1, bend));
+      const bend = lift * (mistake ? 1.15 : .72);
+      const thighDir: Vec = [0, -.08, -1];
+      const shinDir: Vec = [0, Math.sin(bend - .04), -Math.cos(bend - .04)];
       const knee = along(hip, thighDir, 43);
       leg = [hip, knee, along(knee, shinDir, 41)];
     }
