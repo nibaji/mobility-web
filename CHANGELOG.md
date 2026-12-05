@@ -1,5 +1,7 @@
 # Changelog
 
+- [20261205.1](changelog/20261205.1.md)
+
 - [Upcoming movement and contact corrections](changelog/upcoming.md)
 
 - [20261204.3](changelog/20261204.3.md)
