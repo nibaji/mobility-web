@@ -237,6 +237,12 @@ async function desktopChecks(page, base, reports, results) {
     await ready(page);
     assert.equal(await page.getByRole('tablist').count(), 0);
   }
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await skip.focus();
+  assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), 'none');
+  await skip.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content');
+  assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), 'inset(50%)');
   assert.deepEqual(faults, []);
   results.push('PASS real WebGL captures, bidirectional and rapid steps, looping, resume, step cues, guides, camera controls, keyboard, context loss, reduced motion, navigation and legacy URLs.');
 }

@@ -31,8 +31,8 @@
 .exercise h1 { font-size: clamp(3rem, 6.4vw, 5.15rem); letter-spacing: -.055em; margin: .24rem 0 .55rem; }
 .description { color: var(--muted); font-size: clamp(.9rem, 2vw, 1.08rem); }
 .footer { padding: var(--space-5) max(var(--space-6), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-6), env(safe-area-inset-left)); border-top: 1px solid var(--line); color: var(--quiet); display: flex; justify-content: space-between; gap: var(--space-4); font-size: .825rem; max-width: var(--max); margin: auto; }
-.skip { position: fixed; top: 1rem; left: 1rem; transform: translateY(-200%); z-index: 10; background: var(--panel); padding: .6rem; }
-.skip:focus { transform: none; }
+.skip { position: fixed; top: 1rem; left: 1rem; clip-path: inset(50%); z-index: 10; background: var(--panel); padding: .6rem; }
+.skip:focus { clip-path: none; }
 .library { display: grid; gap: var(--space-8); padding-top: var(--space-6); }
 .category h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 .category ul {
