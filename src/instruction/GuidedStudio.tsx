@@ -97,7 +97,7 @@ function ExerciseDetails({ instruction }: { instruction: GuidedInstruction }) {
       <p>Instructional demo · {instruction.reviewStatus}</p>
       {instruction.references.length > 0
         ? <ul>{instruction.references.map(({ title, url }) => <li key={url}><a href={url}>{title}</a></li>)}</ul>
-        : <p>No external written reference is currently linked while this preparation awaits specialist review.</p>}
+        : <p>No external written reference is currently linked. This demonstration remains provisional pending specialist review.</p>}
     </details>
   </div>;
 }

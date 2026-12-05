@@ -6,7 +6,6 @@ const source = (title: string, url: string): Source => ({ title, url });
 const neck = source('Calderdale and Huddersfield NHS · Mobilising the neck', 'https://plr.cht.nhs.uk/download/902/Neck%20Exercises%20-%20Mobilising%20Exercises');
 const chin = source('South Tees NHS · Deep neck flexion in supine', 'https://www.southtees.nhs.uk/resources/deep-neck-flexion-in-supine/');
 const rolls = source('Memorial Sloan Kettering · Shoulder rolls', 'https://www.mskcc.org/pdf/cancer-care/patient-education/stretching-exercises-gvhd#page=8');
-const wand = source('Bridgewater NHS · Active assisted shoulder flexion', 'https://bridgewater.nhs.uk/wp-content/uploads/2020/12/Shoulder-range-of-motion-exercises-Patient-advice-sheet.pdf#page=4');
 const wall = source('NHS Bexley · Wall slides', 'https://msk-bexley.nhs.uk/conditions/shoulder-pain/sub-acromial-shoulder-pain');
 const wallPhysio = source('BMJ Open Sport & Exercise Medicine · Forearm wall slide', 'https://bmjopensem.bmj.com/content/bmjosem/8/1/e001270/DC1/embed/inline-supplementary-material-1.pdf#page=13');
 const prone = source('ACE · Prone shoulder stabilization series', 'https://www.acefitness.org/resources/everyone/exercise-library/249/prone-scapular-shoulder-stabilization-series-i-y-t-w-o-formation/');
@@ -88,7 +87,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Guide the stick upward','Raise the stick forward and up only as high as you can comfortably reach.',.5],['Lower together','Lower slowly with both hands moving together.',.87]],
     alignment: 'Keep a soft bend in your elbows if needed. Your hands move together, feet stay flat and your chest stays over your hips.',
     sensation: 'Expect light shoulder effort or a mild stretch. Let the comfortable arm share the work and avoid tensing your neck.',
-    views: ['side','front'], sources: [wand],
+    views: ['side','front'], sources: [],
   },
   7: {
     name: 'One-arm wall slide', alternative: 'A conventional single-arm slide with the free hand resting near the hip. The original hold and slide pattern needs confirmation.',

@@ -65,7 +65,7 @@ test('all 22 chart entries have a consistent definition, safety cue and evidence
   assert.deepEqual(exercises.filter(e => e.interpretation === 'needs confirmation').map(e => e.id), [1, 6, 7, 8, 13, 17, 20, 21]);
   assert.ok(exercises.every((exercise) => exercise.availability === 'animated'));
   for (const { instruction: item, id } of exercises) {
-    assert.ok(item.steps.length >= 3 && item.safety && (id === 14 || item.references.length > 0), `Module ${id}`);
+    assert.ok(item.steps.length >= 3 && item.safety && (id === 6 || id === 14 || item.references.length > 0), `Module ${id}`);
     assert.ok(item.steps.every(step => step.cues.length <= 3 && step.cues.length > 0));
     assert.ok(item.steps.every((step, index, steps) => step.start >= 0 &&
       step.pose >= step.start && step.pose <= item.duration && (!index || step.pose > steps[index - 1].pose)));
@@ -264,7 +264,7 @@ test('optional video and written references omit mismatched entries and keep str
     assert.equal(videoReferences[id], undefined, `Mismatched video reference should be omitted for module ${id}`);
   }
   assert.match(content[14].sources[0].title, /Prone knee flexion.*component only/);
-  assert.equal(content[6].sources.length, 1, 'Ex 06 omits unrelated wall-slide reference');
+  assert.equal(content[6].sources.length, 0, 'Ex 06 has no written source while its stick-raise citation is unresolved');
   for (const [id, ref] of Object.entries(videoReferences)) {
     assert.ok(ref && ref.title.length > 3 && ref.publisher.length > 2, `Invalid video ref ${id}`);
     assert.match(ref.url, /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/);

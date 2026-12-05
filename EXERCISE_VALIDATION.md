@@ -9,7 +9,7 @@ All modules remain **provisional**. The source references live with each exercis
 | 03 | Seated neck turns | Animated | Review rotation axis and separation from shoulder rotation. |
 | 04 | Forward shoulder rolls | Animated | Confirm the chart intends shoulder-girdle rolls and review excursion. |
 | 05 | Backward shoulder rolls | Animated | Assess reverse path, shoulder excursion and neck position. |
-| 06 | Stick-assisted shoulder raise | Animated alternative | Confirm the chosen bilateral standing variant. The Bridgewater NHS guide illustrates assisted shoulder flexion with a stick. |
+| 06 | Stick-assisted shoulder raise | Animated alternative | Confirm the chosen bilateral standing variant. The Bridgewater NHS PDF no longer resolves, and no replacement showing this standing stick raise was verified, so that citation is removed. |
 | 07 | One-arm wall slide | Animated alternative | Confirm free-hand placement and intended wall-slide pattern. |
 | 08 | Forearm wall slide | Animated alternative | Confirm intended wall drill and forearm positioning. |
 | 09 | Prone I, Y, T and W raises | Animated | Verify arm angles, thumb-up/palms-inward hand cues, supported forehead and small lift. |
