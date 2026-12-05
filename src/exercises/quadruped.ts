@@ -60,18 +60,18 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number): Pose {
       ? working
         ? [supShoulderX + 26 * sign * Math.cos(turn), baseChestHeight + 26 * Math.sin(turn), chest[2]]
         : [supShoulderX, baseChestHeight, chest[2]]
-      : [13 * side, id === 10 ? baseChestHeight : chest[1], id === 10 ? baseChestDepth : chest[2]];
+      : [13 * side, id === 10 ? 50.98 : chest[1], id === 10 ? baseChestDepth : chest[2]];
     const wrist: Vec = [13 * side, 2, 26];
     const ankle = along(knee, [0, -.05, -1], lengths.shin);
     const plantedArm = reach(shoulder, wrist, [0, 0, -1], lengths.upper, lengths.fore);
     const plantedLeg: Half['leg'] = [hip, knee, ankle];
 
     // Place hand at side of head/temple and blend elbow bend smoothly so p=0.5 and loop wraps are continuous.
-    const handTarget = mix(
+    const handTarget = add(mix(
       wrist,
-      add(headCenter, [side * 9 * Math.cos(turn), 9 * Math.sin(turn) + 1, 2]),
+      add(headCenter, [side * 9.4 * Math.cos(turn), 9.4 * Math.sin(turn) + 1, -3]),
       liftFactor,
-    );
+    ), [side * 18 * Math.sin(Math.PI * amount), 0, 0]);
     const bendDir: Vec = mix([0, 0, -1], [side * Math.cos(turn), Math.sin(turn) + .6, -.25], liftFactor);
     const rotating = reach(shoulder, handTarget, bendDir, lengths.upper, lengths.fore);
 
@@ -80,7 +80,7 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number): Pose {
     const reachingArm = reach(shoulder, add(wrist, [0, 45 * extension, 47 * extension]), [0, 0, -1], 25, 24);
     const reachingLeg = reach(hip, add(plantedLeg[2], [0, 43 * extension, -42 * extension]), [0, -1, 0], 43, 41);
     if ((!isBirdArm && !working) || amount === 0) contacts.push([wrist[0], 0, wrist[2]]);
-    if (!isBirdLeg || amount === 0) contacts.push([knee[0], 0, knee[2]]);
+    if (!isBirdLeg || amount === 0) contacts.push([knee[0], 0, knee[2] - 4]);
     const leg = isBirdLeg ? reachingLeg : plantedLeg;
     return {
       arm: working ? rotating : isBirdArm ? reachingArm : plantedArm,

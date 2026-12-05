@@ -26,7 +26,7 @@ export function definitionFor(id: MovementId): GuidedInstruction {
     steps: [
       { label: 'Set up', start: 0, pose: 0, cues: setup },
       ...beats.map(([label, cue, pose], index) => ({
-        label, start: Math.min(index * span, (beats[index - 1]?.[2] ?? 0) * duration + span / 4) || Number.EPSILON, pose: pose * duration, cues: [cue],
+        label, start: index ? Math.max(index * span, beats[index - 1][2] * duration + 10) : Number.EPSILON, pose: pose * duration, cues: [cue],
       })),
     ],
     checkpoints,

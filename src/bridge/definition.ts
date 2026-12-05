@@ -33,7 +33,7 @@ export const bridgeDefinition: GuidedInstruction = {
   ],
   details: [
     { label: 'Starting position and contacts', text: 'Keep your head, backs of your shoulders, arms and feet supported. Let your arms rest comfortably straight alongside you, with hands outside your hips. Adjust your feet until both soles can stay flat.' },
-    { label: 'What moves and what stays still', text: 'Your hips and lower trunk rise as your knees gradually open. Your feet, head and shoulder support stay in place. Keep your knees tracking with your feet and your hips level.' },
+    { label: 'What moves and what stays still', text: 'Your hips and lower trunk rise as your knees straighten slightly. Your feet, head and shoulder support stay in place. Keep your knees tracking with your feet and your hips level.' },
     { label: 'What you may feel', text: 'Expect effort around your buttocks. The backs of your thighs and your abdomen may also help. Let your neck and shoulders rest. Use the Effort guide to see where to direct your effort.' },
     { label: 'Breathing and resetting', text: 'Keep breathing comfortably. You can breathe out as you lift and in as you lower. During slow learning reps, ease the squeeze briefly once your hips are back on the mat.' },
   ],
@@ -42,7 +42,7 @@ export const bridgeDefinition: GuidedInstruction = {
     { title: 'North Tees and Hartlepool NHS · Glute bridge', url: 'https://www.nth.nhs.uk/resources/lower-limb-exercise-and-education/' },
     { title: 'NASM · Floor bridge', url: 'https://www.nasm.org/resource-center/exercise-library/floor-bridge' },
     { title: 'Mayo Clinic · Bridge', url: 'https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/core-strength/art-20546851' },
-    { title: 'UC Irvine · Back exercises', url: 'https://dev.ehs.uci.edu/safety/ergo-program/_pdf/stretching-guides/back-stretches.pdf#page=3' },
+    { title: 'UC Irvine · Back exercises', url: 'https://ehs.uci.edu/safety/ergo-program/_pdf/stretching-guides/back-stretches.pdf#page=3' },
     { title: 'Ascension · The bridge exercise', url: 'https://phl.ascension.org/orthopedics/management/bridge-exercise' },
   ],
 };

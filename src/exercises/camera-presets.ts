@@ -17,5 +17,6 @@ export const presetsFor = (id: MovementId): readonly [ViewPreset, ...ViewPreset[
   const front = wall ? { ...views.front, label: 'Wall-side oblique', yaw: 133 } : views.front;
   const side = wall ? { ...views.side, yaw: 106 } : views.side;
   const map = { ...views, front, side };
+  if (id === 7) return [side, front, { ...front, id: 'opposite', label: 'Opposite wall-side view', yaw: 227 }];
   return [map[first], ...alternates.map((angle) => map[angle]), ...(wall ? [] : [oblique])];
 };

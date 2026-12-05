@@ -4,21 +4,21 @@ type Source = { title: string; url: string };
 const source = (title: string, url: string): Source => ({ title, url });
 
 const neck = source('Calderdale and Huddersfield NHS · Mobilising the neck', 'https://plr.cht.nhs.uk/download/902/Neck%20Exercises%20-%20Mobilising%20Exercises');
-const chin = source('Norfolk and Norwich University Hospitals · Neck pain exercises', 'https://www.nnuh.nhs.uk/publication/download/physiotherapy-department-advice-for-neck-pain-v10/');
+const chin = source('South Tees NHS · Deep neck flexion in supine', 'https://www.southtees.nhs.uk/resources/deep-neck-flexion-in-supine/');
 const rolls = source('Memorial Sloan Kettering · Shoulder rolls', 'https://www.mskcc.org/pdf/cancer-care/patient-education/stretching-exercises-gvhd#page=8');
-const wand = source('AAOS · Shoulder Surgery Exercise Guide (assisted elevation and stick rotation)', 'https://orthoinfo.aaos.org/en/recovery/shoulder-surgery-exercise-guide');
+const wand = source('Bridgewater NHS · Active assisted shoulder flexion', 'https://bridgewater.nhs.uk/wp-content/uploads/2020/12/Shoulder-range-of-motion-exercises-Patient-advice-sheet.pdf#page=4');
 const wall = source('NHS Bexley · Wall slides', 'https://msk-bexley.nhs.uk/conditions/shoulder-pain/sub-acromial-shoulder-pain');
-const wallPhysio = source('NHS Scotland · The painful shoulder, wall slides', 'https://www.rightdecisions.scot.nhs.uk/media/23plobge/the-painful-shoulder.pdf#page=4');
+const wallPhysio = source('BMJ Open Sport & Exercise Medicine · Forearm wall slide', 'https://bmjopensem.bmj.com/content/bmjosem/8/1/e001270/DC1/embed/inline-supplementary-material-1.pdf#page=13');
 const prone = source('ACE · Prone shoulder stabilization series', 'https://www.acefitness.org/resources/everyone/exercise-library/249/prone-scapular-shoulder-stabilization-series-i-y-t-w-o-formation/');
 const scap = source('UCSF Sports Medicine · Scapular stabilization', 'https://sportsrehab.ucsf.edu/sites/g/files/tkssra10961/files/Scapular%20Stabilization%20Protocol.pdf#page=3');
 const thoracic = source('US Navy Fitness · Quadruped thoracic rotation', 'https://www.navyfitness.org/modules/media/?__cb=636307946256800000&do=download&id=cd04b178-26f4-48c8-931f-ec7649030146#page=82');
-const cat = source('Leicestershire Partnership NHS · Physiotherapy Pilates, cat and camel', 'https://www.leicspart.nhs.uk/wp-content/uploads/2024/08/608-Physio-based-pilates.pdf#page=14');
+const cat = source('Mayo Clinic · Cat and cow', 'https://sharedfiles.mayoclinic.org/bedside/ope/GNT-20421908.html');
 const fallout = source('Wirral University Teaching Hospital · Bent knee fall-out', 'https://www.wuth.nhs.uk/media/30877/physiotherapy-pilates-patient-information-leaflet-on-completion.pdf#page=4');
 const swings = source('Sport Singapore · Supported leg swings', 'https://www.inclusivesport.gov.sg/learning-opportunities/resources/warm-up-cool-down-exercises/');
 const sideSwing = source('Special Olympics · Forward and lateral leg swings', 'https://resources.specialolympics.org/sports-essentials/sports-and-coaching/warm-up-and-cool-down-videos/dynamic-warm-up-forward-and-lateral-leg-swings');
 const gate = source('Johns Hopkins Medicine · Open gates', 'https://www.hopkinsmedicine.org/health/expert-qa/soccer-warmups-to-prepare-for-your-game');
-const circles = source('Frimley Health NHS · Ankle exercises', 'https://www.fhft.nhs.uk/patients-and-visitors/patient-information-library/ankle-exercises');
-const rocks = source('NHS HowFit · Mobility level 1', 'https://wellbeinginfo.org/wp-content/uploads/2022/09/NHS-HowFit-Guide-2021.pdf#page=5');
+const circles = source('East Lancashire Hospitals NHS · Ankle exercises', 'https://elht.nhs.uk/application/files/3117/3824/6751/Ankle_Pain_PDF.pdf#page=4');
+const rocks = source('Shrewsbury and Telford Hospital NHS · Standing heel and toe raises', 'https://www.sath.nhs.uk/wp-content/uploads/2019/07/Get-up-and-Go-A-guide-to-going-steady.pdf#page=9');
 const bird = source('Mayo Clinic · Quadruped or bird dog', 'https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/core-strength/art-20546851');
 
 type Beat = readonly [label: string, cue: string, pose: number];
@@ -82,9 +82,9 @@ export const content: Record<MovementId, Content> = {
     views: ['side','front'], sources: [rolls],
   },
   6: {
-    name: 'Stick-assisted shoulder raise', alternative: 'A common assisted shoulder-flexion drill. The chart does not specify a wand path or an overhead pass-through; AAOS teaches clasped-hand flexion and stick-assisted external rotation.',
+    name: 'Stick-assisted shoulder raise', alternative: 'A common assisted shoulder-flexion drill. The chart does not specify the path. This example shows assisted forward elevation.',
     purpose: 'Guide both arms up in front with a light stick.', equipment: 'Light dowel or broom handle with clear space.',
-    setup: ['Stand with both hands holding the stick across your thighs.', 'Keep your hands about shoulder-width apart.'],
+    setup: ['Stand with both hands holding the stick just in front of your thighs.', 'Keep your hands about shoulder-width apart.'],
     beats: [['Guide the stick upward','Raise the stick forward and up only as high as you can comfortably reach.',.5],['Lower together','Lower slowly with both hands moving together.',.87]],
     alignment: 'Keep a soft bend in your elbows if needed. Your hands move together, feet stay flat and your chest stays over your hips.',
     sensation: 'Expect light shoulder effort or a mild stretch. Let the comfortable arm share the work and avoid tensing your neck.',
@@ -109,7 +109,7 @@ export const content: Record<MovementId, Content> = {
     views: ['side','front'], sources: [wallPhysio,wall],
   },
   9: {
-    name: 'Prone I, Y, T and W raises', purpose: 'Practise gentle shoulder-blade control in four arm positions.', equipment: 'Mat and optional thin towel under the forehead.',
+    name: 'Prone I, Y, T and W raises', purpose: 'Practise gentle shoulder-blade control in four arm positions.', equipment: 'Mat and a thin folded towel under the forehead.',
     setup: ['Lie face down with legs resting on the mat.', 'Keep your forehead comfortably supported and start with arms overhead.'],
     beats: [
       ['I raise','Reach overhead in an I with thumbs pointing up and lift the hands a little.',.125],
@@ -157,24 +157,24 @@ export const content: Record<MovementId, Content> = {
   },
   14: {
     name: 'Prone scorpion preparation',
-    purpose: 'Learn the starting position and an easy preparation for the scorpion.', equipment: 'Mat with space beside you.',
-    setup: ['Lie face down and reach both arms out at shoulder height.', 'Keep the chest supported and let your gaze rest toward the mat.'],
+    purpose: 'Learn the starting position and an easy preparation for the scorpion.', equipment: 'Mat and a thin folded towel, with space beside you.',
+    setup: ['Lie face down and reach both arms out at shoulder height.', 'Rest your chest on the mat and your forehead on a thin folded towel.'],
     beats: [['Bend one knee','Bend a knee and try a small lift of that foot. Keep the movement comfortable.',.25],['Reset and change sides','Lower the leg to rest before trying the other side.',.75]],
     alignment: 'Keep both arms and the upper chest supported during the preparation. A full scorpion adds a cross-body reach and rotation.',
     sensation: 'You may feel light effort behind the thigh. Use an easy range and avoid pinching in the back.',
-    views: ['overhead','side'], sources: [],
+    views: ['overhead','side'], sources: [source('St George’s NHS · Prone knee flexion (component only)', 'https://www.stgeorges.nhs.uk/wp-content/uploads/2023/02/AMR_TTA.pdf#page=17')],
   },
   15: {
     name: 'Supported forward and backward leg swing', purpose: 'Explore a comfortable front-and-back hip swing.', equipment: 'Fixed rail, wall, or sturdy counter.',
-    setup: ['Hold fixed support and stand on one leg.', 'Keep a soft bend in the standing knee.'],
-    beats: [['Swing one leg','Let the free leg swing forward and back in a small, smooth arc.',.16],['Switch legs','Set the foot down, then stand on the other leg and repeat.',.66]],
+    setup: ['Hold a fixed support with both feet on the floor.', 'Keep a soft bend in the standing knee.'],
+    beats: [['Swing one leg','Shift onto one leg. Lift the other foot and swing it forward and back in a small, smooth arc.',.16],['Switch legs','Set the foot down, then stand on the other leg and repeat.',.66]],
     alignment: 'The supporting foot stays down. Face the same way as your chest as the free leg swings from the hip.',
     sensation: 'Feel light movement at the free hip and balance effort in the standing leg. Let the free leg stay loose.',
     views: ['side','front'], sources: [swings,sideSwing], safety: balanceSafety,
   },
   16: {
     name: 'Supported side-to-side leg swing', purpose: 'Explore moving the free leg across and away from your body.', equipment: 'Fixed support.',
-    setup: ['Stand upright holding fixed support beside your standing leg.', 'Balance with one foot planted on a soft knee and the other just clear.'],
+    setup: ['Stand beside a fixed rail and keep one hand on it as you change legs.', 'Start with both feet down. Keep the supporting knee soft as you lift the other foot.'],
     beats: [['Swing across and out','Move the free leg gently across the front, then away to the side.',.16],['Switch legs','Let the foot settle, then repeat on the other side.',.66]],
     alignment: 'Keep your trunk upright and hips facing forward. The free foot passes slightly in front of the standing leg.',
     sensation: 'Expect light movement around the side of the hip. Relax your shoulders and avoid using momentum.',
@@ -191,9 +191,9 @@ export const content: Record<MovementId, Content> = {
   },
   18: {
     name: 'Seated ankle circles', purpose: 'Explore ankle movement in both directions.', equipment: 'Stable chair.',
-    setup: ['Sit tall with hands resting on your thighs and both feet on the floor.', 'Keep your shoulders relaxed and thighs steady.'],
+    setup: ['Sit tall with hands resting on your thighs and both feet on the floor.', 'Relax your shoulders and start with both knees bent.'],
     beats: [['Circle both ways','Lift one foot just clear of the floor, draw a slow circle with your toes, then reverse it.',.17],['Switch feet','Set that foot down, lift the other foot slightly, and circle in both directions.',.67]],
-    alignment: 'Keep the thigh and knee still while the foot makes the circle. Keep your chest relaxed and steady.',
+    alignment: 'Let the knee lift slightly to clear the floor. Once the foot is up, keep the thigh and shin still as you circle. Keep your chest relaxed and steady.',
     sensation: 'The ankle should move easily. Keep the toes loose and avoid gripping.',
     views: ['front','side'], sources: [circles],
   },
@@ -203,7 +203,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Raise the heels','Press through the fronts of your feet to lift the heels, then lower.',.25],['Raise the toes','Keep your heels down and lift the front of each foot. Lower softly.',.75]],
     alignment: 'Lift both sides together. Keep the knees soft and the chest upright, with neither foot rolling onto its edge.',
     sensation: 'Feel the calves when the heels rise and the fronts of the shins when the toes rise. Keep your shoulders relaxed.',
-    views: ['side','front'], sources: [rocks,circles], safety: balanceSafety,
+    views: ['side','front'], sources: [rocks], safety: balanceSafety,
   },
   20: {
     name: 'Opposite arm and leg reach', alternative: 'Bird dog is shown as a conventional opposite-limb exercise. The abbreviation CNTL is unconfirmed.',
@@ -216,7 +216,7 @@ export const content: Record<MovementId, Content> = {
   },
   21: {
     name: 'Prone W raise', alternative: 'The example teaches the shoulder external-rotation component with a supported torso. The chart’s “superman” combination is unconfirmed.',
-    purpose: 'Feel gentle shoulder-blade and shoulder rotation effort with the chest supported.', equipment: 'Mat and optional thin forehead towel.',
+    purpose: 'Feel gentle shoulder-blade and shoulder rotation effort with the chest supported.', equipment: 'Mat and a thin folded towel for your forehead.',
     setup: ['Lie face down and rest your forehead comfortably.', 'Bend your elbows with your upper arms angled out to make a W.'],
     beats: [['Lift the W','Gently lift your forearms and hands a little, keeping the W shape.',.5],['Return','Lower slowly and let the arms rest.',.87]],
     alignment: 'Keep your chest, hips and legs supported. The shoulders and arms move together while your neck stays quiet.',

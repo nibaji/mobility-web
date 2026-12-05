@@ -20,6 +20,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
       const segment = id === 9 ? Math.min(3, Math.floor(p * 4)) : 3;
       const local = id === 9 ? p * 4 - segment : p;
       const liftAmount = pulse(local);
+      const raise = id === 21 ? .14 : .19;
       const headings = [0, .63, Math.PI / 2, 1.9];
       const from = headings[segment];
       const to = headings[(segment + 1) % 4];
@@ -30,12 +31,12 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
       const raisedShoulder = shoulder;
       arm = [
         raisedShoulder,
-        along(raisedShoulder, [side * Math.sin(angle), liftAmount * .36 - .16, Math.cos(angle)], 25),
+        along(raisedShoulder, [side * Math.sin(angle), liftAmount * raise - .16, Math.cos(angle)], 25),
         [0, 0, 0],
       ];
       arm[2] = along(
         arm[1],
-        [side * Math.sin(angle) * (1 - bend) - side * .19 * bend, liftAmount * .36 - .085, Math.cos(angle) * (1 - bend) + bend],
+        [side * Math.sin(angle) * (1 - bend) - side * .19 * bend, liftAmount * (raise + .035) - .085, Math.cos(angle) * (1 - bend) + bend],
         24,
       );
     }
@@ -70,7 +71,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
   }, [hipCenter, chest], onBack ? [0, -1.47, 20.95] : [0, 1.75, 20.93], onBack ? up : down, contacts, chest);
 
   if (id === 1) {
-    const nod = .07 + .14 * amount;
+    const nod = .07 - .14 * amount;
     pose.crown = along(chest, [0, -Math.sin(nod), Math.cos(nod)], 21);
     pose.face = [0, Math.cos(nod), Math.sin(nod)];
     effortPoint = along(chest, [0, 0, 1], 10);

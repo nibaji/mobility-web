@@ -122,7 +122,7 @@ test('loop boundaries, side transitions and continuous displacements stay bounde
   }
   // Ex 18 direction reversals at p=0.25 and p=0.75 decelerate smoothly to zero angular speed.
   for (const center of [0.25, 0.75]) {
-    const legIdx = center === 0.25 ? 1 : 0;
+    const legIdx = center === 0.25 ? 0 : 1;
     const before = exercisePose(18, center - 0.001).halves[legIdx].foot;
     const at = exercisePose(18, center).halves[legIdx].foot;
     const after = exercisePose(18, center + 0.001).halves[legIdx].foot;
@@ -233,8 +233,8 @@ test('supported and stationary contact geometry stays consistent through 1,001 s
     }
     for (const id of [2, 3] as const) {
       const pose = exercisePose(id, t);
-      near(distance(pose.halves[0].arm[2], [-10, 60, 3]), 0, 1e-6);
-      near(distance(pose.halves[1].arm[2], [10, 60, 3]), 0, 1e-6);
+      const rest = exercisePose(id, 0);
+      for (const [i, half] of pose.halves.entries()) near(distance(half.arm[2], rest.halves[i].arm[2]), 0);
     }
     const scap = exercisePose(10, t);
     const neutral = exercisePose(10, 0);
@@ -263,7 +263,7 @@ test('optional video and written references omit mismatched entries and keep str
   for (const id of [6, 10, 11, 14, 17]) {
     assert.equal(videoReferences[id], undefined, `Mismatched video reference should be omitted for module ${id}`);
   }
-  assert.equal(content[14].sources.length, 0, 'Ex 14 omits misleading full-scorpion written reference');
+  assert.match(content[14].sources[0].title, /Prone knee flexion.*component only/);
   assert.equal(content[6].sources.length, 1, 'Ex 06 omits unrelated wall-slide reference');
   for (const [id, ref] of Object.entries(videoReferences)) {
     assert.ok(ref && ref.title.length > 3 && ref.publisher.length > 2, `Invalid video ref ${id}`);

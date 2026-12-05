@@ -5,7 +5,7 @@ import {
 import { createCameraFit } from '../three/camera.ts';
 import { addFloor, addMat } from '../three/equipment.ts';
 import { addGuides } from '../three/guides.ts';
-import { buildInstructor } from '../three/instructor.ts';
+import { buildInstructor, foreheadRest } from '../three/instructor.ts';
 import { openViewport } from '../three/viewport.ts';
 import type { SceneFrame } from '../three/viewport.ts';
 import { exercisePose } from './movement.ts';
@@ -17,12 +17,12 @@ const toWorld = (point: Vec) => new Vector3(...point).multiplyScalar(.01);
 const up = new Vector3(0, 1, 0);
 const wall = wallDepth / 100;
 
-function placeEquipment(scene: Scene, pose: Pose) {
+function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
   const support = new MeshStandardMaterial({ color: 0x638679, roughness: .8 });
   const wood = new MeshStandardMaterial({ color: 0xa06f51, roughness: .74 });
 
-  function box(dimensions: Vec, center: Vec) {
-    const mesh = new Mesh(new BoxGeometry(...dimensions), support);
+  function box(dimensions: Vec, center: Vec, material = support) {
+    const mesh = new Mesh(new BoxGeometry(...dimensions), material);
     mesh.position.set(...center);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -30,6 +30,12 @@ function placeEquipment(scene: Scene, pose: Pose) {
     return mesh;
   }
 
+  if (id === 9 || id === 14 || id === 21) {
+    const { width, height, length, startZ } = foreheadRest;
+    const fabric = new MeshStandardMaterial({ color: 0xded1ac, roughness: 1 });
+    const towel = box([width, height, length], [0, height / 2, startZ + length / 2], fabric);
+    towel.name = 'folded forehead towel';
+  }
   if (pose.prop === 'wall') {
     // Draw the surface from inside the space so orbit never hides the instructor.
     const surface = new Mesh(new PlaneGeometry(1.64, 1.89), support);
@@ -39,7 +45,7 @@ function placeEquipment(scene: Scene, pose: Pose) {
     scene.add(surface);
   }
   if (pose.prop === 'chair') {
-    box([.45, .035, .53], [0, .408, -.097]);
+    box([.45, .035, .53], [0, .3925, -.097]);
     box([.45, .33, .035], [0, .65, -.37]);
     for (const x of [-.19, .19]) {
       box([.034, .42, .034], [x, .21, .14]);
@@ -96,7 +102,7 @@ export function createCatalogueScene(id: MovementId) {
   const scene = new Scene();
   const floor = setup.floor ? addMat(scene, { minX: min.x - .04, maxX: max.x + .04, thickness: .014,
     halfWidth: Math.max(Math.abs(min.z), Math.abs(max.z)) + .045 }) : addFloor(scene);
-  const equipment = placeEquipment(scene, setup);
+  const equipment = placeEquipment(scene, setup, id);
   const instructor = buildInstructor();
   instructor.root.traverse((object) => {
     if (object instanceof Mesh) object.castShadow = true;
@@ -113,6 +119,8 @@ export function createCatalogueScene(id: MovementId) {
   scene.add(light, light.target);
 
   const guides = addGuides(scene, 12, 7, 9);
+  guides.effort.material.depthTest = false;
+  guides.effort.renderOrder = 2;
   guides.effort.scale.set(.068, .068, .068);
   let previous: SceneFrame | undefined;
   let pose = setup;
@@ -129,6 +137,13 @@ export function createCatalogueScene(id: MovementId) {
       }
       if (guidesChanged) {
         const contacts = frame.guide === 'contacts' ? pose.contacts.map(toWorld) : [];
+        if (contacts.length && id === 19) {
+          const [rail] = contacts;
+          contacts.splice(0, contacts.length, rail, ...instructor.soleContacts());
+        }
+        if (contacts.length && (id === 9 || id === 14 || id === 21)) {
+          contacts[2].set(0, foreheadRest.height, foreheadRest.startZ);
+        }
         const jointLines = frame.guide === 'alignment' ? [pose.spine, ...pose.halves.flatMap(({ arm, leg }) => [arm, leg])] : [];
         const blades = frame.guide === 'alignment' && pose.blades ? pose.blades.map(toWorld) : [];
         const dots = contacts.length ? contacts : [

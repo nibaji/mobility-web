@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Mesh, Vector3 } from 'three';
+import { Mesh, Raycaster, Vector3 } from 'three';
 import { createCatalogueScene } from './three-scene.ts';
 import type { MovementId } from './movement.ts';
 import { exercisePose } from './movement.ts';
@@ -9,7 +9,7 @@ import { wallDepth } from './upright.ts';
 import { disposeScene } from '../three/viewport.ts';
 import { presetView } from '../three/view.ts';
 
-const floorSupport = new Set<MovementId>([1, 9, 13, 14, 21]);
+const floorSupport = new Set<MovementId>([1, 13]);
 const headNames = new Set(['occiput', 'face', 'fringe', 'nose', 'mouth', 'closed eye', 'ear']);
 const wall = wallDepth / 100;
 const tolerance = 1e-6;
@@ -48,6 +48,16 @@ test('the emitted instructor meshes clear the support planes and keep the requir
             hands.set(group, Math.max(hands.get(group) ?? -Infinity, maxZ));
           }
         });
+        if (id === 9 || id === 14 || id === 21) {
+          const towel = frame.scene.getObjectByName('folded forehead towel') as Mesh;
+          towel.geometry.computeBoundingBox();
+          const top = towel.geometry.boundingBox!.max.y + towel.position.y;
+          const edge = towel.geometry.boundingBox!.min.z + towel.position.z;
+          const ray = new Raycaster(new Vector3(.001, 0, edge + .00001), new Vector3(0, 1, 0));
+          const brow = ray.intersectObject(frame.instructor.root.getObjectByName('face')!)[0];
+          assert.ok(brow && Math.abs(brow.point.y - top) < .001, 'Forehead touches the folded towel');
+          assert.ok(headFloor > .008, 'Nose and face clear the mat');
+        }
         if (floorSupport.has(id)) assert.ok(headFloor <= tolerance, `Exercise ${id} loses head support`);
         if (id === 8) {
           assert.equal(armWalls.length, 2);

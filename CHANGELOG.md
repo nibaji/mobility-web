@@ -1,5 +1,7 @@
 # Changelog
 
+- [Upcoming movement and contact corrections](changelog/upcoming.md)
+
 - [20261204.3](changelog/20261204.3.md)
 
 - Glute Bridge uses the approved guided Three.js lesson.

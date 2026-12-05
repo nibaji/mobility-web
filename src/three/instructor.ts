@@ -108,7 +108,7 @@ export function buildInstructor() {
     ellipsoid(hand, 'palm', materials.skin, [.028, .020, 0], [.047, .020, .027]);
     ellipsoid(hand, 'fingers', materials.skin, [.066, .012, .004 * sign], [.030, .012, .023]);
     ellipsoid(hand, 'thumb', materials.skin, [.028, .015, -.023 * sign], [.025, .015, .010]);
-    return { arm, leg, sleeve, shoe, hand };
+    return { arm, leg, sleeve, shoe, sole, hand };
   });
 
   function apply(pose: InstructorPose) {
@@ -140,6 +140,8 @@ export function buildInstructor() {
     });
   }
 
+  let foreheadOffset: number | undefined;
+
   function applyCatalogue(pose: Pose, exercise: number, wall?: number) {
     const spine = pose.spine.map(world);
     const hip = spine[0];
@@ -160,13 +162,19 @@ export function buildInstructor() {
       const left = Math.min(spine.length - 2, Math.floor(index));
       return spine[left].clone().lerp(spine[left + 1], index - left);
     };
+    const girdleOffset = world(pose.halves[0].arm[0]).lerp(world(pose.halves[1].arm[0]), .5).sub(chestCenter);
     const trunk = torsoProfile.map(([offset, width, depth]): Section => {
       const fraction = offset / .51;
       const tangent = spinePoint(fraction + .02).sub(spinePoint(fraction - .02)).normalize();
       const transverse = new Vector3(1, 0, 0).lerp(lateral, Math.max(0, Math.min(1, fraction)));
       const top = transverse.cross(tangent).normalize().multiplyScalar(backVsFront);
       const side = tangent.clone().cross(top).normalize();
-      return { center: spinePoint(fraction), top, side, width, depth };
+      const center = spinePoint(fraction);
+      if (exercise === 4 || exercise === 5 || exercise === 8) {
+        const weight = Math.exp(-(((offset - .50) / .095) ** 2));
+        center.addScaledVector(girdleOffset, weight);
+      }
+      return { center, top, side, width, depth };
     });
     torso.geometry.clearGroups();
     const pants = 4 * sectionResolution * 6;
@@ -174,16 +182,36 @@ export function buildInstructor() {
     torso.geometry.addGroup(pants, torso.geometry.index!.count - pants, 0);
     writeSections(torso.geometry, trunk, 0);
 
+    if (pose.blades) {
+      // Shape two shallow ridges in the shirt over the moving shoulder blades.
+      const points = torso.geometry.getAttribute('position');
+      for (let i = 0; i < points.count; i++) {
+        const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+        if (y <= chestCenter.y) continue;
+        const blade = pose.blades[x < 0 ? 0 : 1];
+        const dx = (x - blade[0] * .01) / .035;
+        const dz = (z - blade[2] * .01) / .065;
+        points.setY(i, y + .016 * Math.exp(-dx * dx - dz * dz));
+      }
+      points.needsUpdate = true;
+      torso.geometry.computeVertexNormals();
+      torso.geometry.computeBoundingSphere();
+    }
+
     const headAxis = world(pose.crown).sub(chestCenter).normalize();
     const face = world(pose.face).normalize();
     orient(head, headAxis.clone().negate(), face);
     const headCenter = chestCenter.clone().addScaledVector(headAxis, .16);
     const headOrigin = headCenter.clone().sub(new Vector3(0, .088, 0).applyQuaternion(head.quaternion));
     head.position.copy(headOrigin);
-    if ([1, 9, 13, 14, 21].includes(exercise)) {
-      // Model the soft forehead or occiput against the actual plane. The cervical
-      // rotation stays in the pose while the neck connects to its supported head.
-      head.position.y -= bounds(head, 'y')[0];
+    const prone = exercise === 9 || exercise === 14 || exercise === 21;
+    const supine = exercise === 1 || exercise === 13;
+    if (supine) head.position.y -= bounds(head, 'y')[0];
+    if (prone) {
+      // Head geometry and its neutral pose are fixed for these three drills.
+      // Seat the brow on the crown-side edge of the folded towel.
+      foreheadOffset ??= foreheadRest.height - browHeight(head);
+      head.position.y += foreheadOffset;
     }
     const neckEnd = head.position.clone().add(new Vector3(.025, .088, 0).applyQuaternion(head.quaternion));
     writeSections(neckMesh.geometry, limbSections([[0, .044, .041], [.20, .044, .041], [.78, .047, .044], [1, 0, 0]],
@@ -209,15 +237,37 @@ export function buildInstructor() {
       writeSections(sleeve.geometry, limbSections([[-.12, 0, 0], [-.04, .050, .052],
         [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]], shoulder, elbow), 0, wall);
 
-      const floorHand = pose.floor && wrist.y < .055;
       const wallWeight = wall === undefined ? 0 : Math.min(1, Math.max(0, (wrist.z - wall + .067) / .038));
-      const palmDirection = fore.clone();
-      if (floorHand) palmDirection.y = 0;
-      const againstWall = new Vector3(fore.x, fore.y, 0);
-      if (againstWall.lengthSq() < .01) againstWall.set(0, 1, 0);
-      palmDirection.lerp(againstWall.normalize(), wallWeight);
-      if (palmDirection.lengthSq() < .01) palmDirection.set(0, 0, 1);
-      const palmTop = floorHand ? up : new Vector3(0, -Math.sin(Math.PI * wallWeight), Math.cos(Math.PI * wallWeight));
+      let palmDirection = fore.clone();
+      let palmTop = new Vector3(0, 0, 1);
+      if (exercise === 7 && wall !== undefined) {
+        const travel = Math.min(1, Math.max(0, (wrist.z - .05) / (wall - .028 - .05)));
+        const rotation = Math.PI * (1 - travel);
+        palmDirection.set(0, Math.cos(rotation), Math.sin(rotation));
+        palmTop.set(0, Math.sin(rotation), -Math.cos(rotation));
+      } else if (wall !== undefined) {
+        const againstWall = new Vector3(fore.x, fore.y, 0);
+        if (againstWall.lengthSq() < .01) againstWall.set(0, 1, 0);
+        palmDirection.lerp(againstWall.normalize(), wallWeight);
+        palmTop.set(0, -Math.sin(Math.PI * wallWeight), Math.cos(Math.PI * wallWeight));
+      } else if (exercise === 6) {
+        // The grip rolls with the wand through shoulder elevation.
+        palmTop.set(0, fore.z, -fore.y);
+      } else if (exercise === 9 || exercise === 21) {
+        // Mirrored medial palms keep both thumb edges facing away from the mat.
+        palmTop.crossVectors(up, fore).multiplyScalar(i === 0 ? 1 : -1);
+      } else if (pose.prop === 'chair') {
+        palmDirection = upper;
+        palmTop = up;
+      } else if (pose.floor) {
+        palmTop = up;
+        if (supine || prone) palmDirection.y = 0;
+        else {
+          // In quadruped the wrist extends with fingers pointing toward the head.
+          // Keeping this anatomical axis also avoids a wrist flip during a reach.
+          palmDirection.set(0, 0, 1);
+        }
+      }
       orient(hand, palmDirection, palmTop);
       hand.position.copy(wrist).sub(new Vector3(0, .018, 0).applyQuaternion(hand.quaternion));
       if (wall !== undefined) {
@@ -225,23 +275,58 @@ export function buildInstructor() {
         hand.position.z += wallOffset > 0 ? wallOffset * wallWeight : wallOffset;
       }
       if (pose.floor || hand.position.y < .11) hand.position.y += Math.max(0, -bounds(hand, 'y')[0]);
-      if (floorHand && wrist.y <= .021) hand.position.y -= bounds(hand, 'y')[0];
+      if (pose.floor && !supine && !prone && wrist.y < .04) {
+        const support = Math.min(1, (.04 - wrist.y) / .02);
+        hand.position.y -= support * bounds(hand, 'y')[0];
+      }
 
-      const footVector = world(foot).sub(ankle).normalize();
-      const adjustedToe = footVector.clone().addScaledVector(up, .19);
-      const toes = adjustedToe.normalize();
-      const shoeUp = exercise === 9 || exercise === 14 || exercise === 21
-        ? lower.clone().addScaledVector(upper, -.3).negate() : up;
-      orient(shoe, toes, shoeUp);
-      shoe.position.copy(ankle).sub(new Vector3(0, .069, 0).applyQuaternion(shoe.quaternion));
+      const toeDirection = world(foot).sub(ankle);
+      let shoeUp = up;
+      if (pose.floor && !supine) {
+        toeDirection.copy(lower);
+        shoeUp = new Vector3(0, -1, 0);
+      } else if (exercise === 18 || exercise === 19) {
+        // Subtract the neutral ankle-to-toe pitch before orienting the sole.
+        const neutralPitch = Math.atan(.2);
+        const heading = Math.atan2(toeDirection.x, toeDirection.z);
+        const pitch = Math.atan2(toeDirection.y, Math.hypot(toeDirection.x, toeDirection.z)) + neutralPitch;
+        toeDirection.set(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch));
+      } else {
+        toeDirection.y = 0;
+      }
+      orient(shoe, toeDirection, shoeUp);
+      const ankleHeight = pose.floor && !supine ? .069 : .060;
+      shoe.position.copy(ankle).sub(new Vector3(0, ankleHeight, 0).applyQuaternion(shoe.quaternion));
       if (shoe.position.y < .15) {
         const bottom = bounds(shoe, 'y')[0];
-        if (bottom < 0 || exercise === 19 || (ankle.y <= .061 && exercise !== 18)) shoe.position.y -= bottom;
+        if (bottom < 0 || exercise === 19 || supine) shoe.position.y -= bottom;
       }
     });
   }
 
-  return { root, apply, applyCatalogue };
+  function soleContacts() {
+    return sides.map(({ sole }) => {
+      sole.updateWorldMatrix(true, false);
+      const vertices = sole.geometry.getAttribute('position');
+      const point = new Vector3();
+      let lowest = Infinity;
+      for (let i = 0; i < vertices.count; i++) {
+        point.fromBufferAttribute(vertices, i).applyMatrix4(sole.matrixWorld);
+        lowest = Math.min(lowest, point.y);
+      }
+      const center = new Vector3();
+      let count = 0;
+      for (let i = 0; i < vertices.count; i++) {
+        point.fromBufferAttribute(vertices, i).applyMatrix4(sole.matrixWorld);
+        if (point.y <= lowest + .0005) {
+          center.add(point);
+          count++;
+        }
+      }
+      return center.divideScalar(count);
+    });
+  }
+  return { root, apply, applyCatalogue, soleContacts };
 
 }
 
@@ -275,4 +360,31 @@ function bounds(part: Group, axis: 'y' | 'z') {
     }
   });
   return [low, high];
+}
+
+export const foreheadRest = { startZ: .425, length: .085, height: .038, width: .22 };
+
+function browHeight(head: Group) {
+  head.updateWorldMatrix(true, true);
+  let lowest = Infinity;
+  const vertices = [new Vector3(), new Vector3(), new Vector3()];
+  head.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    const { index, attributes } = part.geometry;
+    for (let i = 0; i < index.count; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        vertices[j].fromBufferAttribute(attributes.position, index.getX(i + j)).applyMatrix4(part.matrixWorld);
+      }
+      for (let j = 0; j < 3; j++) {
+        const a = vertices[j], b = vertices[(j + 1) % 3];
+        if (a.z < foreheadRest.startZ) continue;
+        lowest = Math.min(lowest, a.y);
+        if (b.z < foreheadRest.startZ) {
+          const fraction = (foreheadRest.startZ - a.z) / (b.z - a.z);
+          lowest = Math.min(lowest, a.y + fraction * (b.y - a.y));
+        }
+      }
+    }
+  });
+  return lowest;
 }
