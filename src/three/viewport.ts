@@ -51,7 +51,8 @@ export function openViewport(canvas: HTMLCanvasElement, createScene: () => Viewp
   }
   const { scene, light, floor } = model;
   const background = new Color();
-  const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 12);
+  scene.background = background;
+  const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 48);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   let alive = true;

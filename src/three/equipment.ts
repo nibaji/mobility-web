@@ -23,7 +23,7 @@ export function addMat(scene: Scene, { minX, maxX, thickness, halfWidth }: {
 }
 
 export function addFloor(scene: Scene, height = 0) {
-  const floor = new Mesh(new PlaneGeometry(40, 40), new MeshStandardMaterial({ color: 0xc8d9d2, roughness: 1 }));
+  const floor = new Mesh(new PlaneGeometry(90, 90), new MeshStandardMaterial({ color: 0xc8d9d2, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = height;
   floor.receiveShadow = true;

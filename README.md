@@ -28,7 +28,7 @@ pnpm test:browser
 
 The browser suite uses a locally installed Playwright 1.58.2 and its Chromium build. Set `MOBILITY_PLAYWRIGHT_MODULE` to the package path if Playwright lives outside the repository. The test server needs loopback access. Use `MOBILITY_HARDWARE_WEBGL=1` to select the browser’s default WebGL backend. CI uses Chromium with SwiftShader.
 
-CI publishes the `test-results/` report, including rendered WebGL poses, the offline and release-upgrade results, and browser timing. Open `webgl-poses/index.html` from the unzipped artifact to review the exercise screenshots. The performance report separates browser frame intervals, JavaScript draw tasks and elapsed WebGL queries when supported. `pnpm checkpoints` also renders review snapshots of the same procedural meshes in software.
+CI publishes the `test-results/` report, including rendered WebGL poses, the offline and release-upgrade results, and browser timing. Open `webgl-poses/index.html` from the unzipped artifact to review the exercise screenshots. The performance report separates browser frame intervals, JavaScript draw tasks and elapsed WebGL queries when supported. The navigation report records live WebGL contexts and JavaScript heap snapshots across the catalogue. `pnpm checkpoints` also renders review snapshots of the same procedural meshes in software.
 
 ## Project map
 

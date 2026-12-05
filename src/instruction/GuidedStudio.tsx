@@ -188,8 +188,7 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
         </fieldset>
       </div>
       <p id="camera-help" className={styles.help}>
-        <span>Drag to rotate. Scroll to zoom.</span>
-        <span>Drag with two fingers to rotate. Pinch to zoom.</span>
+        Drag to rotate with a mouse or two fingers. Scroll or pinch to zoom.
         <span> With the view focused, use arrow keys to rotate, plus or minus to zoom, and Home to reset.</span>
       </p>
     </div>

@@ -13,19 +13,45 @@ async function ready(page) {
     .some((item) => item.textContent.trim() === 'Play demo' && !item.disabled));
 }
 
+function trackViewportContexts() {
+  const contexts = [];
+  const original = HTMLCanvasElement.prototype.getContext;
+  window.mobilityViewportCount = () => contexts.reduce((active, reference) => {
+    const context = reference.deref();
+    return active + Number(Boolean(context && !context.isContextLost()));
+  }, 0);
+  HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+    const context = original.call(this, kind, ...args);
+    if (kind === 'webgl2' && context && !contexts.some((reference) => reference.deref() === context)) {
+      contexts.push(new WeakRef(context));
+    }
+    return context;
+  };
+}
+
 export async function catalogueChecks(browser, base, reports, results) {
   const destination = resolve(reports, 'webgl-poses');
   await mkdir(destination, { recursive: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   const rows = [];
   try {
+    await context.addInitScript(trackViewportContexts);
     const page = await context.newPage();
+    const protocol = await context.newCDPSession(page);
+    const memory = [];
+    async function sampleMemory(label, count) {
+      await page.waitForFunction((active) => window.mobilityViewportCount() === active, count);
+      await protocol.send('HeapProfiler.collectGarbage');
+      const { usedSize, totalSize } = await protocol.send('Runtime.getHeapUsage');
+      memory.push({ label, liveWebGLContexts: count, jsUsedBytes: usedSize, jsHeapCapacityBytes: totalSize });
+    }
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${base}/#library`);
     const cards = page.locator('a[href^="#exercise/"]');
     assert.equal(await cards.count(), 22);
     assert.equal(await page.locator('canvas').count(), 0);
+    await sampleMemory('cold catalogue', 0);
     await page.locator('a[href="#exercise/22"]').scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.querySelectorAll('img[src^="/previews/"]')].slice(-2)
       .every((image) => image.complete && image.naturalWidth === 320));
@@ -44,6 +70,8 @@ export async function catalogueChecks(browser, base, reports, results) {
       assert.equal(await slider(page).inputValue(), '0');
       assert.ok(await page.getByRole('radio', { name: 'Off', exact: true }).isChecked());
       assert.ok(await page.getByRole('heading', { name: exercise.instruction.conventionalName }).isVisible());
+      await page.waitForFunction(() => window.mobilityViewportCount() === 1);
+      if (exercise.id % 5 === 0 || exercise.id === 22) await sampleMemory(exercise.number, 1);
       const { checkpoints } = exercise.instruction;
       const times = [...new Set(checkpoints.map(({ time }) => Math.round(time / 10) * 10))];
       const duration = exercise.instruction.duration;
@@ -65,6 +93,11 @@ export async function catalogueChecks(browser, base, reports, results) {
       rows.push({ id: exercise.number, title: exercise.instruction.conventionalName,
         images: [...images.map((image) => image.filename), filename] });
     }
+    await page.getByRole('link', { name: 'Library' }).click();
+    await page.locator('canvas').waitFor({ state: 'detached' });
+    await sampleMemory('catalogue after 22 lessons', 0);
+    await writeFile(resolve(reports, 'three-navigation-memory.json'), JSON.stringify(memory, null, 2) + '\n');
+    results.push('PASS every visited exercise has one live WebGL context and the catalogue releases the last context.');
     assert.deepEqual(errors, []);
     const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
     await writeFile(resolve(destination, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Mobility WebGL review</title>

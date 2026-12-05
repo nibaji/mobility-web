@@ -29,6 +29,10 @@ const chest: Profile = [[.05, .176, .097], [.10, .165, .100], [.16, .146, .096]]
 const lumbar: Profile = [[-.026, .133, .085], [0, .132, .082], [.06, .142, .082], [.12, .154, .091]];
 const pelvis: Profile = [[-.040, .165, .096], [0, .162, body.restingPelvisHeight], [.063, .122, .077], [.099, 0, 0]];
 const upperLeg: Profile = [[.0, .075, .085], [.18, .080, .089], [.42, .072, .080], [.70, .060, .065], [.92, .052, .053]];
+// Start the catalogue thigh inside the covered pelvis and taper into the upper
+// leg so the trouser fabric stays joined when the hip flexes or opens sideways.
+const catalogueThigh: Profile = [[-.13, .025, .035], [.11, .073, .078], [.42, .072, .080],
+  [.70, .060, .065], [.92, .052, .053]];
 const lowerLeg: Profile = [[.09, .051, .052], [.26, .057, .062], [.47, .048, .054], [.78, .032, .036], [.96, .032, .031], [1.02, 0, 0]];
 const upperArm: Profile = [[-.12, 0, 0], [0, .044, .043], [.22, .044, .041], [.65, .033, .033], [.92, .028, .027]];
 const forearm: Profile = [[.07, .030, .030], [.25, .032, .031], [.62, .024, .024], [.93, .020, .022], [1.04, .017, .020]];
@@ -193,7 +197,7 @@ export function buildInstructor() {
       const lower = ankle.clone().sub(knee).normalize();
       const upper = knee.clone().sub(hip).normalize();
       writeSections(leg.geometry, [
-        ...limbSections(upperLeg, hip, knee),
+        ...limbSections(catalogueThigh, hip, knee),
         ...limbSections([[.995, .052, .053]], hip, knee.clone().addScaledVector(lower, .009)),
         ...limbSections(lowerLeg, knee, ankle),
       ], 0);
