@@ -38,9 +38,11 @@ function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
   }
   if (pose.prop === 'wall') {
     // Draw the surface from inside the space so orbit never hides the instructor.
-    const surface = new Mesh(new PlaneGeometry(1.64, 1.89), support);
+    const height = id === 8 ? 2.03 : 1.89;
+    const surface = new Mesh(new PlaneGeometry(1.64, height), support);
+    surface.name = 'support wall';
     surface.rotation.y = Math.PI;
-    surface.position.set(0, .945, wall);
+    surface.position.set(0, height / 2, wall);
     surface.receiveShadow = true;
     scene.add(surface);
   }

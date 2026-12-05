@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import { createCatalogueScene } from './three-scene.ts';
 import type { MovementId } from './movement.ts';
 import { exercisePose } from './movement.ts';
@@ -20,6 +20,8 @@ test('the emitted instructor meshes clear the support planes and keep the requir
     const id = number as MovementId;
     const frame = createCatalogueScene(id);
     const view = presetView(presetsFor(id)[0]);
+    const surface = frame.scene.getObjectByName('support wall');
+    const wallBounds = surface && new Box3().setFromObject(surface);
     try {
       for (let sample = 0; sample <= 100; sample++) {
         const progress = sample / 100;
@@ -44,6 +46,11 @@ test('the emitted instructor meshes clear the support planes and keep the requir
           assert.ok(maxZ <= wall + tolerance, `Exercise ${id} ${object.name} crosses the wall at ${progress}`);
           if (object.name === 'arm') armWalls.push(maxZ);
           if (['palm', 'thumb', 'fingers'].includes(object.name)) {
+            if (wallBounds && wall - maxZ < .002) {
+              const handBounds = new Box3().setFromObject(object, true);
+              assert.ok(handBounds.max.y <= wallBounds.max.y && handBounds.min.x >= wallBounds.min.x &&
+                handBounds.max.x <= wallBounds.max.x, `Exercise ${id} hand exceeds the visible wall at ${progress}`);
+            }
             const group = object.parent!;
             hands.set(group, Math.max(hands.get(group) ?? -Infinity, maxZ));
           }
