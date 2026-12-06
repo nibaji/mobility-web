@@ -81,7 +81,7 @@ function OrbitHandle({ adjust }: { adjust: (yaw: number, pitch: number, scale: n
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* The pointer already ended. */ }
   }
 
-  return <button type="button" className={styles.orbit} aria-label="Drag to rotate the 3D view" onPointerDown={start}>
+  return <button type="button" className={styles.orbit} tabIndex={-1} aria-label="Drag to rotate the 3D view" onPointerDown={start}>
     <Icon name="orbit" />
     <span>3D</span>
   </button>;
