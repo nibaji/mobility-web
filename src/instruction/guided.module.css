@@ -1,51 +1,49 @@
 .layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; gap: var(--space-4); }
 .visual, .instruction { min-width: 0; }
 .frame { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: var(--radius); background: var(--studio); }
-.frame:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+.frame:focus-within { outline: 2px solid var(--focus); outline-offset: var(--space-1); }
 .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; touch-action: pan-y; cursor: grab; }
 .canvas:active { cursor: grabbing; }
 .canvas:focus-visible { outline: none; }
 .notice { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: var(--space-2); padding: var(--space-3); }
 .toolbar, .camera, .demo, .stepNavigation { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.toolbar { justify-content: space-between; gap: var(--space-1) var(--space-3); padding-top: var(--space-1); }
-.camera, .demo, .stepNavigation { font-size: .88rem; }
-.camera label, .demo label { display: inline-flex; align-items: center; gap: .35rem; }
-.layout button, .layout select { min-height: var(--touch); border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); padding-inline: var(--space-2); }
-.guides { display: flex; align-items: center; min-inline-size: 0; border: 0; margin: 0; padding: 0; font-size: .82rem; }
-.guides legend { float: left; line-height: var(--touch); margin-inline-end: .4rem; padding: 0; }
-.guides div { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; }
+.toolbar { justify-content: flex-start; gap: var(--space-2) var(--space-3); padding-top: var(--space-2); }
+.camera, .demo, .stepNavigation { font-size: var(--font-sm); }
+.camera label, .demo label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.layout button, .layout select { min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); padding-inline: var(--space-2); }
+.guides { display: flex; align-items: center; min-inline-size: 0; border: 0; margin: 0; padding: 0; font-size: var(--font-xs); }
+.guides legend { float: left; line-height: var(--touch); margin-inline-end: var(--space-1); padding: 0; }
+.guides div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .guides label { position: relative; cursor: pointer; }
-.guides span { display: grid; place-items: center; min-height: var(--touch); border: 1px solid var(--line); border-radius: 2rem; padding-inline: .48rem; }
+.guides span { display: grid; place-items: center; min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--radius-full); padding-inline: var(--space-2); }
 .guides input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .help span:last-child { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); overflow: hidden; }
 .guides input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .guides input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .guides:disabled { opacity: .55; }
-.help { color: var(--muted); font-size: .76rem; margin: .3rem 0 0; }
+.help { color: var(--muted); font-size: var(--font-xs); margin: var(--space-1) 0 0; }
 .instruction { display: grid; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: var(--space-3); gap: var(--space-2); }
-.layout .play { display: inline-flex; align-items: center; gap: .35rem; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.layout .play { display: inline-flex; align-items: center; gap: var(--space-1); background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
 .demo small { color: var(--muted); }
-.progress { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: .84rem; }
+.progress { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: var(--font-sm); }
 .progress span, .stepNavigation span { font-variant-numeric: tabular-nums; color: var(--muted); }
 .progress input { grid-column: 1 / -1; width: 100%; height: var(--touch); margin: 0; accent-color: var(--accent); }
 .step { min-width: 0; }
 .stepNavigation { justify-content: space-between; margin-bottom: var(--space-1); }
 .stepNavigation button { display: grid; place-items: center; min-width: var(--touch); }
-.cues { border-radius: .65rem; background: var(--soft); padding: var(--space-2) var(--space-3); }
-.cues h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
-.cues ul { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .91rem; }
+.cues { border-radius: var(--radius-lg); background: var(--soft); padding: var(--space-2) var(--space-3); }
+.cues h2 { font-size: clamp(var(--font-xl), 2.5vw, var(--font-2xl)); }
+.cues ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); font-size: var(--font-sm); }
 .details { grid-column: 1 / -1; max-width: 44rem; color: var(--muted); }
 .details > p { margin-bottom: var(--space-2); }
 .details details { border-top: 1px solid var(--line); }
-.details summary { min-height: var(--touch); padding-block: .65rem; cursor: pointer; font-weight: 650; color: var(--ink); }
-.details details :is(div, p) { margin: .35rem 0 .65rem; }
-@media (max-width: 700px) {
-  .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .frame { max-height: 32dvh; }
-  .instruction { padding: var(--space-2); gap: var(--space-1); }
-  .camera, .demo { gap: var(--space-1); }
+.details summary { min-height: var(--touch); padding-block: var(--space-2); cursor: pointer; font-weight: 650; color: var(--ink); }
+.details details :is(div, p) { margin: var(--space-1) 0 var(--space-2); }
+@media (max-width: 62rem) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .instruction { padding: var(--space-3); gap: var(--space-2); }
+  .camera, .demo { gap: var(--space-2); }
 }
-@media (orientation: landscape) and (max-height: 510px) and (min-width: 650px) {
+@media (orientation: landscape) and (max-height: 510px) and (min-width: 48rem) {
   .layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--space-2); }
-  .frame { max-height: 49dvh; }
 }
