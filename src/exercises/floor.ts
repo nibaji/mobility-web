@@ -48,11 +48,10 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     let leg: Half['leg'] = [hip, along(hip, [0, -.08, -1], 43), [0, 0, 0]];
     leg[2] = along(leg[1], [0, -.04, -1], 41);
 
+    const workingOpen = id === 13 && side === sign ? unilateral * .62 : 0;
     if (onBack) {
       const foot: Vec = [side * 14, 3, -83];
-      const workingOpen = id === 13 && side === sign ? unilateral * .62 : 0;
-      const opening = workingOpen;
-      leg = reach(hip, foot, [side * Math.sin(opening), Math.cos(opening), 0], 43, 41);
+      leg = reach(hip, foot, [side * Math.sin(workingOpen), Math.cos(workingOpen), 0], 43, 41);
       contacts.push([foot[0], 0, foot[2]]);
     }
     if (id === 14 && side === sign) {
@@ -66,7 +65,10 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     if (id === 13 && side === sign) effortPoint = hip;
     if (id === 14 && side === sign) effortPoint = midpoint(leg[0], leg[1]);
 
-    const foot = along(leg[2], [0, -.06, -1], 14);
+    const footDir: Vec = onBack
+      ? [side * Math.sin(workingOpen), -.06, -Math.cos(workingOpen)]
+      : [0, -.06, -1];
+    const foot = along(leg[2], footDir, 14);
     return { arm, leg, foot };
   }, [hipCenter, chest], onBack ? [0, -1.47, 20.95] : [0, 1.75, 20.93], onBack ? up : down, contacts, chest);
 

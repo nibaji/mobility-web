@@ -71,10 +71,14 @@ test('the emitted instructor meshes clear the support planes and keep the requir
           assert.ok(armWalls.every((depth) => wall - depth < .001), 'Both padded forearms reach the wall');
         }
         if (id === 7 || id === 8) {
-          const expected = exercisePose(id, progress).contacts.filter((point) => point[2] === wallDepth);
-          if (expected.length) {
+          const expected = exercisePose(id, progress).contacts.filter((point) => point[2] === wallDepth && point[1] > 6);
+          if (id === 7) {
+            assert.ok(expected.length >= 1, `Exercise 7 loses the wall contact at ${progress}`);
             const onWall = [...hands.values()].filter((depth) => wall - depth < .002);
-            assert.equal(onWall.length, id === 8 ? 2 : 1, `Exercise ${id} hand support at ${progress}`);
+            assert.ok(onWall.length >= 1, `Exercise 7 hand leaves the wall at ${progress}`);
+          } else if (expected.length) {
+            const onWall = [...hands.values()].filter((depth) => wall - depth < .002);
+            assert.equal(onWall.length, 2, `Exercise ${id} hand support at ${progress}`);
           }
         }
       }

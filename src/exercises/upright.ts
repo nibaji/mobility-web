@@ -9,6 +9,15 @@ export const handRadius = 3.3;
 const wallElbowDepth = wallDepth - elbowRadius / sideDepthScale;
 const wallHandDepth = wallDepth - handRadius / sideDepthScale;
 
+function levelFoot(ankle: Vec, x: number, z: number): Vec {
+  const span = Math.hypot(x, z);
+  const nx = span < 1 ? 0 : x / span;
+  const nz = span < 1 ? 1 : z / span;
+  const drop = Math.min(2.2, Math.max(0, ankle[1] - 1));
+  const reach = Math.sqrt(Math.max(1, 15 * 15 - drop * drop));
+  return [ankle[0] + nx * reach, ankle[1] - drop, ankle[2] + nz * reach];
+}
+
 function heelToeFoot(rock: number): { ankle: Vec; toes: Vec; contact: Vec } {
   // Constant foot vector from ankle [0,6,0] to toes [0,3,15] (length sqrt(234)).
   if (rock < 0) {
@@ -41,7 +50,9 @@ export function upright(id: number, p: number): Pose {
   const seated = id === 2 || id === 3 || id === 18;
   const rock = id === 19 ? -Math.sin(cycle) * .35 : 0;
   const { ankle: rotatingAnkle, toes: rotatingToes, contact: rockContact } = heelToeFoot(rock);
-  const hipCenter: Vec = seated ? [0, 51, -13] : [0, 89.6 + (rotatingAnkle[1] - 6), rotatingAnkle[2]];
+  // Stand far enough from the wall that a one-arm slide can keep a soft elbow.
+  const placeZ = id === 7 ? -12 : 0;
+  const hipCenter: Vec = seated ? [0, 51, -13] : [0, 89.6 + (rotatingAnkle[1] - 6), rotatingAnkle[2] + placeZ];
 
   const chest = add(hipCenter, [0, 51, 0]);
   const crownDirection: Vec = id === 2 ? [0, 1, .32 * Math.sin(cycle)] : up;
@@ -69,13 +80,31 @@ export function upright(id: number, p: number): Pose {
       arm = linked(shoulder, direction, direction, 25, 24);
     }
     if (id === 7) {
-      // Smooth 15% transition windows at start/mid/end avoid 350 ms end-of-cycle whip.
-      const opening = smooth(Math.max(0, Math.min(1, (p - .40) / .20))) * (1 - smooth(Math.max(0, (p - .85) / .15)));
-      const onWall = side === -1 ? 1 - opening : opening;
-      const slideFactor = pulse(Math.max(0, Math.min(1, (local - .08) / .84)));
-      const target = mix([14 * side, 94, 5], [13 * side, 119 + slideFactor * 43, wallHandDepth], onWall);
-      arm = reach(shoulder, target, [side * .6, -1, -1], 25, 24);
-      if (onWall === 1) contact.push([arm[2][0], arm[2][1], wallDepth]);
+      // The next hand reaches the wall before the other leaves, so contact never drops.
+      const span = (t: number, start: number, end: number) => smooth(Math.max(0, Math.min(1, (t - start) / (end - start))));
+      const low = 134;
+      const high = 152;
+      let slide: number;
+      let presence: number;
+      if (side === -1) {
+        slide = p < .44 ? pulse(p / .44) : 0;
+        presence = p < .56 ? 1
+          : p < .72 ? 1 - span(p, .56, .72)
+          : p < .74 ? 0
+          : p < .90 ? span(p, .74, .90)
+          : 1;
+      } else {
+        presence = p < .40 ? 0
+          : p < .56 ? span(p, .40, .56)
+          : p < .88 ? 1
+          : 1 - span(p, .88, 1);
+        slide = p > .58 && p < .84 ? pulse((p - .58) / .26) : 0;
+      }
+      const onWall: Vec = [12 * side, low + (high - low) * slide, wallHandDepth];
+      const atHip: Vec = [16 * side, 98, placeZ + 8];
+      const target = mix(atHip, onWall, presence);
+      arm = reach(shoulder, target, [side * .1, -1, .12], 25, 24);
+      if (presence > .5) contact.push([arm[2][0], arm[2][1], wallDepth]);
     }
     if (id === 8) {
       // Keep the forearm on its vertical wall track. Allow the shoulder girdle
@@ -94,7 +123,7 @@ export function upright(id: number, p: number): Pose {
       contact.push(arm[2]);
     }
 
-    let ankle = add(rotatingAnkle, [10 * side, 0, 0]);
+    let ankle = add(rotatingAnkle, [10 * side, 0, placeZ]);
     let leg = reach(hip, ankle, [0, 0, 1], 43, 41);
     let foot = id === 19 ? add(rotatingToes, [10 * side, 0, 0]) : along(ankle, [0, -.17, 1], 15);
 
@@ -111,6 +140,8 @@ export function upright(id: number, p: number): Pose {
       }
     }
 
+    let airborne = 0;
+    let active = 0;
     if (id >= 15 && id <= 17 && side === sideMoving) {
       const restBlend = 1 - Math.sin(local * Math.PI);
       const d = 83.6;
@@ -120,37 +151,55 @@ export function upright(id: number, p: number): Pose {
       const standShin: Vec = [0, -Math.cos(shinSoft), Math.sin(shinSoft)];
       const angle = swing * .52;
       if (id === 15) {
-        const lift = smooth(Math.min(1, local / .16, (1 - local) / .16));
-        const travel = 76 * Math.sin(angle) * lift;
-        leg = reach(hip, [hip[0], 6 + 5 * lift + 76 * (1 - Math.cos(angle)), travel], forward, 43, 41);
+        // The thigh swings through the arc. Knee bend only picks the foot up, then stays soft.
+        airborne = smooth(Math.min(1, local / .1, (1 - local) / .1));
+        const hipAngle = Math.max(swing, 0) * .72 + Math.min(swing, 0) * .52;
+        const kneeBend = (.16 + .38 * airborne) * (1 - .6 * Math.min(1, Math.abs(swing) / .4));
+        const thighDir: Vec = [0, -Math.cos(hipAngle), Math.sin(hipAngle)];
+        const shinAngle = hipAngle - kneeBend;
+        const shinDir: Vec = [0, -Math.cos(shinAngle), Math.sin(shinAngle)];
+        const swung = linked(hip, thighDir, shinDir, 43, 41);
+        const target = mix(ankle, swung[2], airborne);
+        const bend = mix(sub(leg[1], hip), sub(swung[1], hip), airborne);
+        leg = reach(hip, target, bend, 43, 41);
       } else if (id === 16) {
-        const active = smooth(Math.min(1, local / .24, (1 - local) / .24));
+        active = smooth(Math.min(1, local / .16, (1 - local) / .1));
         const activeBlend = 1 - active;
-        const lateralAngle = angle * smooth(Math.min(1, local / .28));
+        const lateralAngle = angle * smooth(Math.min(1, Math.max(0, (local - .1) / .2)));
         const across = Math.max(0, -swing);
         const crossFront = smooth(Math.min(1, Math.max(0, (.65 - local) / .25)));
-        const fwdHip = (.38 * crossFront + .35 * across + .36) * active;
-        const shinZ = (.14 * crossFront - .16) * active;
-        const tDir = mix([Math.sin(lateralAngle) * side, -Math.cos(lateralAngle), fwdHip], standThigh, activeBlend);
-        const sDir = mix([Math.sin(lateralAngle) * side, -Math.cos(lateralAngle), shinZ], standShin, activeBlend);
+        const fwdHip = (.14 * crossFront + .05 * across + .26) * active;
+        const shinZ = Math.max(.24, fwdHip * .7);
+        const lean = Math.sin(lateralAngle) * side;
+        const tDir = mix([lean * .42, -Math.cos(lateralAngle * .4), fwdHip], standThigh, activeBlend);
+        const sDir = mix([lean * 1.15, -Math.cos(lateralAngle * .28), shinZ], standShin, activeBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
       } else {
         const a = pulse(local);
         const yaw = side * (.9 * (1 - Math.cos(local * 2 * Math.PI)) * .5);
-        const flex = a * 1.1;
+        const flex = a * 1.05;
         const tDir = mix([Math.sin(yaw) * Math.sin(flex), -Math.cos(flex), Math.cos(yaw) * Math.sin(flex)], standThigh, restBlend);
-        const sDir = mix([0, -1, -.32 * a], standShin, restBlend);
+        const kneeAim: Vec = [Math.sin(yaw), 0, Math.cos(yaw) * Math.max(0, Math.sin(flex))];
+        const sDir = mix([kneeAim[0] * .42, -1, kneeAim[2] * .42], standShin, restBlend);
         leg = linked(hip, tDir, sDir, 43, 41);
       }
       if (id === 16 || id === 17) {
         const lift = smooth(Math.min(1, local / .20, (1 - local) / .20));
-        const target = add(leg[2], [0, 5 * lift, 0]);
-        const bend = id === 17 ? [side * Math.sin(.9 * pulse(local)), 0, 1] as const
-          : sub(leg[1], hip);
-        leg = reach(hip, target, bend, 43, 41);
+        const rise = id === 16 ? 3 : 4;
+        leg = reach(hip, add(leg[2], [0, rise * lift, 0]), sub(leg[1], hip), 43, 41);
       }
       ankle = leg[2];
-      foot = along(ankle, [0, -.17, 1], 15);
+      const kneeFromHip = sub(leg[1], hip);
+      const atHome = (id === 15 && airborne === 0) || (id === 16 && active === 0) || (id === 17 && (local === 0 || local === 1));
+      if (atHome) {
+        foot = along(ankle, [0, -.17, 1], 15);
+      } else if (id === 15) {
+        foot = levelFoot(ankle, 0, 1);
+      } else if (id === 17) {
+        foot = levelFoot(ankle, kneeFromHip[0], kneeFromHip[2]);
+      } else {
+        foot = levelFoot(ankle, kneeFromHip[0] * .35, 16);
+      }
     } else if (!(id === 18 && side === sideMoving)) {
       const contactPoint: Vec = id === 19 ? rockContact : [0, 0, ankle[2]];
       contact.push(add(contactPoint, [side * 10, 0, 0]));

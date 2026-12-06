@@ -92,7 +92,7 @@ export const content: Record<MovementId, Content> = {
   7: {
     name: 'One-arm wall slide', alternative: 'A conventional single-arm slide with the free hand resting near the hip. The original hold and slide pattern needs confirmation.',
     purpose: 'Learn to slide one arm upward with the wall for support.', equipment: 'Clear wall and optional cloth.',
-    setup: ['Stand facing a wall about a forearm’s length away, feet flat.', 'Rest one hand on the wall and the other lightly at your hip.'],
+    setup: ['Stand facing a wall, far enough for a soft elbow, with both feet flat.', 'Rest one hand on the wall and the other lightly at your hip.'],
     beats: [['Slide one hand','Let your hand travel up the wall. Stop before your trunk leans or twists.',.25],['Change sides','Slide back down. Swap hands and repeat with the other arm.',.75]],
     alignment: 'Maintain easy hand contact with the wall. Keep hips and chest facing it. Your shoulder blade can move naturally as your arm rises.',
     sensation: 'You may feel mild shoulder effort. Relax the free arm and keep your neck easy.',

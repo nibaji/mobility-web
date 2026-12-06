@@ -242,8 +242,11 @@ export function buildInstructor() {
       let palmTop = new Vector3(0, 0, 1);
       if (exercise === 7 && wall !== undefined) {
         const travel = Math.min(1, Math.max(0, (wrist.z - .05) / (wall - .028 - .05)));
+        const forearm = fore.clone();
+        if (forearm.y < 0) forearm.y *= .35;
+        const lifted = forearm.lerp(new Vector3(0, 1, 0), .34).normalize();
+        palmDirection.set(0, -1, 0).lerp(lifted, travel);
         const rotation = Math.PI * (1 - travel);
-        palmDirection.set(0, Math.cos(rotation), Math.sin(rotation));
         palmTop.set(0, Math.sin(rotation), -Math.cos(rotation));
       } else if (wall !== undefined) {
         const againstWall = new Vector3(fore.x, fore.y, 0);
@@ -282,9 +285,15 @@ export function buildInstructor() {
 
       const toeDirection = world(foot).sub(ankle);
       let shoeUp = up;
-      if (pose.floor && !supine) {
+      if (pose.floor && !supine && !prone) {
         toeDirection.copy(lower);
         shoeUp = new Vector3(0, -1, 0);
+      } else if (prone) {
+        const back = new Vector3(lower.x, 0, lower.z);
+        if (back.lengthSq() < 1e-4) back.set(0, 0, -1);
+        back.normalize();
+        toeDirection.copy(back).add(new Vector3(0, -.72, 0)).normalize();
+        shoeUp = new Vector3(0, -.82, .28).normalize();
       } else if (exercise === 18 || exercise === 19) {
         // Subtract the neutral ankle-to-toe pitch before orienting the sole.
         const neutralPitch = Math.atan(.2);
@@ -293,6 +302,12 @@ export function buildInstructor() {
         toeDirection.set(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch));
       } else {
         toeDirection.y = 0;
+        if (exercise === 13) {
+          const span = Math.hypot(toeDirection.x, toeDirection.z);
+          const outward = span > 1e-4 ? toeDirection.x / span : 0;
+          const roll = Math.max(-.62, Math.min(.62, outward * .95));
+          shoeUp = new Vector3(Math.sin(roll), Math.cos(roll), 0);
+        }
       }
       orient(shoe, toeDirection, shoeUp);
       const ankleHeight = pose.floor && !supine ? .069 : .060;
