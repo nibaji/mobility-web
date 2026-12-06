@@ -2,6 +2,7 @@
 .headerInner { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); max-width: var(--max); margin: auto; min-height: var(--header); }
 .brand { display: inline-flex; justify-self: start; align-items: center; gap: var(--space-2); min-height: var(--touch); text-decoration: none; font: var(--font-2xl)/1 var(--serif); color: var(--ink); }
 .brand span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-full); background: var(--accent-strong); color: var(--on-accent); }
+.brand svg { width: var(--space-6); height: var(--space-6); }
 .main { max-width: calc(var(--max) + var(--space-12)); margin: auto; padding: 0 max(var(--space-6), env(safe-area-inset-right)) var(--space-12) max(var(--space-6), env(safe-area-inset-left)); }
 .main:focus { outline: none; }
 .exercise { padding: var(--space-4) 0; }
@@ -67,7 +68,7 @@
   .headerInner { gap: var(--space-2); }
   .brand { font-size: var(--font-xl); gap: var(--space-1); }
   .brand span { width: 1.5rem; height: 1.5rem; }
-  .brand svg { width: 1rem; }
+  .brand svg { width: var(--space-5); height: var(--space-5); }
   .category ul { gap: var(--space-2); }
   .cardLabel { padding-inline: var(--space-2); }
   .exercise { padding: var(--space-2) 0 var(--space-3); }
@@ -87,7 +88,8 @@
   .exercise h1 { font-size: var(--font-xl); margin: 0; }
   .exercise .eyebrow { order: 2; }
 }
-.appearance { justify-self: end; min-height: var(--touch); min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-1) var(--space-2); background: var(--panel); font-size: var(--font-xs); }
+.appearance { justify-self: end; display: grid; place-items: center; width: var(--touch); height: var(--touch); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); color: var(--ink); }
+.appearance svg { width: var(--space-5); height: var(--space-5); }
 .interpretation { margin-top: var(--space-2); color: var(--muted); font-size: var(--font-sm); }
 .interpretation summary { cursor: pointer; display: list-item; padding: var(--space-2) 0; }
 .interpretation p { max-width: 44rem; }

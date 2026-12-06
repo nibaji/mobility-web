@@ -74,18 +74,20 @@ try {
     await page.goto(`${base}/#exercise/12/learn`);
     await page.getByRole('heading',{name:'Cat and Camel'}).waitFor();
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await page.getByRole('combobox',{name:'Appearance'}).selectOption('dark');
+    const appearance = page.getByRole('button',{name:/^Appearance/});
+    await appearance.click();
+    await appearance.click();
     await context.setOffline(true);
     await page.goto(`${base}/exercise#exercise/22/inspect`);
     await page.getByRole('heading',{name:'Glute Bridge'}).waitFor();
-    assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
+    assert.match(await page.getByRole('button',{name:/^Appearance/}).getAttribute('aria-label'),/Dark$/);
     messages.push('PASS controlled app serves an offline deep link and keeps appearance.');
     await context.setOffline(false);
     updated = true;
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
     await page.getByRole('button',{name:'Reload to update'}).click();
     await page.locator('#pwa-test-version').waitFor();
-    assert.equal(await page.getByRole('combobox',{name:'Appearance'}).inputValue(),'dark');
+    assert.match(await page.getByRole('button',{name:/^Appearance/}).getAttribute('aria-label'),/Dark$/);
     messages.push('PASS service worker update activates on request and preserves appearance.');
   } catch (error) {
     messages.push(`FAIL browser upgrade checks: ${error.message}`);
@@ -114,7 +116,7 @@ try {
         await upgrade.getByRole('tab', { name: 'Learn' }).waitFor();
         await applyUpdate.click();
         await upgrade.getByRole('img', { name: /Interactive 3D demonstration/ }).waitFor();
-        assert.equal(await upgrade.getByRole('combobox', { name: 'Appearance' }).inputValue(), 'dark');
+        assert.match(await upgrade.getByRole('button', { name: /^Appearance/ }).getAttribute('aria-label'), /Dark$/);
         await context.setOffline(true);
         await upgrade.goto(`${base}/exercise#exercise/18/inspect`);
         await upgrade.getByRole('img', { name: /Interactive 3D demonstration/ }).waitFor();

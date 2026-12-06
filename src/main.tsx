@@ -13,6 +13,11 @@ import { id as appVersion } from '../release.json';
 import { applyUpdate, canUpdate, registerOffline, subscribeUpdate } from './offline';
 
 type Theme = 'system' | 'light' | 'dark';
+const themes = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+] as const satisfies readonly { value: Theme; label: string }[];
 
 function subscribeRoute(listener: () => void) {
   window.addEventListener('hashchange', listener);
@@ -149,6 +154,11 @@ function App() {
     try { window.localStorage.setItem('mobility.theme', next); } catch { /* Restricted storage. */ }
   }
 
+  function cycleTheme() {
+    const index = themes.findIndex(({ value }) => value === theme);
+    updateTheme(themes[(index + 1) % themes.length].value);
+  }
+
   return <>
     <a className={styles.skip} href="#main-content" onClick={(event) => {
       event.preventDefault();
@@ -157,10 +167,10 @@ function App() {
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <a className={styles.brand} href="#library"><span><Icon name="brand" /></span>Mobility</a>
-        <select className={styles.appearance} aria-label="Appearance" value={theme}
-          onChange={(event) => updateTheme(event.target.value)}>
-          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-        </select>
+        <button type="button" className={styles.appearance}
+          aria-label={`Appearance, ${themes.find(({ value }) => value === theme)?.label ?? 'System'}`} onClick={cycleTheme}>
+          <Icon name={theme} />
+        </button>
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise ? undefined : 'Exercise library'}>

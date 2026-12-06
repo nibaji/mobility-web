@@ -46,7 +46,7 @@ async function ready(page) {
   await canvas(page).waitFor();
   await page.waitForFunction(() => document.querySelector('canvas') && window.threeCheck.clears > 0, undefined, timers);
   await page.waitForFunction(() => [...document.querySelectorAll('button')]
-    .some((button) => button.textContent.trim() === 'Play demo' && !button.disabled), undefined, timers);
+    .some((button) => button.getAttribute('aria-label') === 'Play demo' && !button.disabled), undefined, timers);
 }
 
 async function advance(page, ...steps) {

@@ -10,7 +10,7 @@ const slider = (page) => page.getByRole('slider', { name: 'Movement progress' })
 async function ready(page) {
   await canvas(page).waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('button')]
-    .some((item) => item.textContent.trim() === 'Play demo' && !item.disabled));
+    .some((item) => item.getAttribute('aria-label') === 'Play demo' && !item.disabled));
 }
 
 function trackViewportContexts() {

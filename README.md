@@ -13,9 +13,9 @@ pnpm dev
 
 The library opens at [http://localhost:5173/](http://localhost:5173/). Share an exercise with its direct link, such as [Glute Bridge](http://localhost:5173/#exercise/22). Historical Learn and Inspect URLs resolve to the same 3D lesson. The footer and `/release.json` identify the loaded milestone.
 
-**Play demo** loops from the current movement position. **Previous step** and **Next step** interrupt playback and animate to the requested checkpoint. With reduced motion enabled, step navigation shows the checkpoint directly. The demo starts on explicit input.
+**Play demo** loops from the current movement position. The control shows a play or pause icon. **Previous step** and **Next step** interrupt playback and animate to the requested checkpoint. With reduced motion enabled, step navigation shows the checkpoint directly. The demo starts on explicit input.
 
-Drag with a mouse or two fingers to rotate. Use the mouse wheel or pinch to zoom. With the viewport focused, use the arrow keys, plus, minus and Home. Camera presets, Reset view and alignment guides remain available during playback. Guides start off. Appearance follows the system by default and remembers an explicit selection.
+Drag with a mouse to rotate. On a touch screen, hold the 3D control on the view and move one finger. Two fingers also rotate, and a pinch zooms. Use the mouse wheel to zoom. With the viewport focused, use the arrow keys, plus, minus and Home. Camera presets, Reset view and alignment guides remain available during playback. Guides start off. Appearance follows the system by default. The header button shows that choice and switches among system, light and dark.
 
 The library uses static images generated from each exercise’s Three.js scene. Live 3D loads when the exercise opens. The service worker loads the published previews, lesson assets and WebGL code during installation. WebGL 2 failure leaves the written lesson and a **Retry 3D** action available.
 

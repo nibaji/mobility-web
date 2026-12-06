@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import type { ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../Icon';
 import { PlaybackEngine } from '../playback/engine';
 import { adjustCamera, presetView } from '../three/view';
@@ -41,14 +41,50 @@ function DemoControls({ engine, duration, ready }: { engine: PlaybackEngine; dur
   }
 
   return <div className={styles.demo}>
-    <button type="button" className={styles.play} onClick={playing ? engine.pause : engine.playLoop} disabled={!ready}>
-      <Icon name={playing ? 'pause' : 'play'} /> {playing ? 'Pause' : 'Play demo'}
+    <button type="button" className={styles.play} aria-label={playing ? 'Pause' : 'Play demo'}
+      onClick={playing ? engine.pause : engine.playLoop} disabled={!ready}>
+      <Icon name={playing ? 'pause' : 'play'} />
     </button>
     <label>Speed <select value={speed} onChange={selectSpeed}>
       {speeds.map((value) => <option key={value} value={value}>{value}×</option>)}
     </select></label>
     <small>{Number((duration / (speed * 1000)).toFixed(1))} s per rep</small>
   </div>;
+}
+
+function OrbitHandle({ adjust }: { adjust: (yaw: number, pitch: number, scale: number) => void }) {
+  const drag = useRef<{ id: number; x: number; y: number }>();
+
+  useEffect(() => {
+    function move(event: PointerEvent) {
+      const active = drag.current;
+      if (!active || active.id !== event.pointerId) return;
+      adjust(-(event.clientX - active.x) * .55, (event.clientY - active.y) * .45, 1);
+      drag.current = { id: active.id, x: event.clientX, y: event.clientY };
+    }
+    function end(event: PointerEvent) {
+      if (drag.current?.id === event.pointerId) drag.current = undefined;
+    }
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  }, [adjust]);
+
+  function start(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return;
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* The pointer already ended. */ }
+  }
+
+  return <button type="button" className={styles.orbit} aria-label="Drag to rotate the 3D view" onPointerDown={start}>
+    <Icon name="orbit" />
+    <span>3D</span>
+  </button>;
 }
 
 function StepPanel({ engine, instruction, animate }: { engine: PlaybackEngine; instruction: GuidedInstruction; animate: boolean }) {
@@ -161,6 +197,7 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
       <div className={styles.frame}>
         {!failed && <GuidedViewport engine={engine} title={instruction.conventionalName} view={camera.view} guide={guide}
           load={load} adjust={adjust} reset={reset} onReady={onReady} onFailure={onFailure} />}
+        {status === 'ready' && <OrbitHandle adjust={adjust} />}
         {status === 'loading' && <p className={styles.notice} role="status">Loading 3D demonstration…</p>}
         {failed && <div className={styles.notice}>
           <p role="status">{status === 'load-error'
@@ -188,7 +225,7 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
         </fieldset>
       </div>
       <p id="camera-help" className={styles.help}>
-        Drag to rotate with a mouse or two fingers. Scroll or pinch to zoom.
+        Drag with a mouse, or hold 3D and move one finger. Two fingers also rotate. Scroll or pinch to zoom.
         <span> With the view focused, use arrow keys to rotate, plus or minus to zoom, and Home to reset.</span>
       </p>
     </div>
