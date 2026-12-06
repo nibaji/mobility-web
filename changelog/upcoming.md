@@ -1,3 +1,5 @@
 # Upcoming changelog
 
 ## (next release)
+
+- Clarify cues that could be copied as a different movement: level spine in the scapular push-up, knee direction in the fall-out, no cross-body reach in the scorpion preparation, rail position for the open-the-gate march, hip level in the bird dog, forehead support in the prone W, and a comfortable bridge height.

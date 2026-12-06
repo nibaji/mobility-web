@@ -20,7 +20,7 @@ export const bridgeDefinition: GuidedInstruction = {
       cues: ['Gently squeeze your buttocks, then press through both feet to lift your hips.'],
     },
     { label: 'Hold briefly', start: holdStart, pose: 2300,
-      cues: ['Keep a gentle squeeze in your buttocks and breathe normally.', 'At a comfortable height, your shoulders, hips and knees are roughly in line.'],
+      cues: ['Keep a gentle squeeze in your buttocks and breathe normally.', 'Lift only to a comfortable height, without arching your lower back.'],
     },
     { label: 'Lower and settle', start: lowerStart, pose: resetStart,
       cues: ['Lower slowly until your hips touch down. Take a moment to reset.'],
