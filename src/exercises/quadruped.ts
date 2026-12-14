@@ -62,14 +62,14 @@ export function quadruped(id: 10 | 11 | 12 | 20, progress: number): Pose {
         : [supShoulderX, baseChestHeight, chest[2]]
       : [13 * side, id === 10 ? 50.98 : chest[1], id === 10 ? baseChestDepth : chest[2]];
     const wrist: Vec = [13 * side, 2, 26];
-    const ankle = along(knee, [0, -.05, -1], lengths.shin);
+    const ankle = along(knee, [0, .09, -1], lengths.shin);
     const plantedArm = reach(shoulder, wrist, [0, 0, -1], lengths.upper, lengths.fore);
     const plantedLeg: Half['leg'] = [hip, knee, ankle];
 
     // Place hand at side of head/temple and blend elbow bend smoothly so p=0.5 and loop wraps are continuous.
     const handTarget = add(mix(
       wrist,
-      add(headCenter, [side * 9.4 * Math.cos(turn), 9.4 * Math.sin(turn) + 1, -3]),
+      add(headCenter, [side * 10.6 * Math.cos(turn), 10.6 * Math.sin(turn) + 1, -3]),
       liftFactor,
     ), [side * 18 * Math.sin(Math.PI * amount), 0, 0]);
     const bendDir: Vec = mix([0, 0, -1], [side * Math.cos(turn), Math.sin(turn) + .6, -.25], liftFactor);

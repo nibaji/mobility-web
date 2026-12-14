@@ -122,9 +122,10 @@ export function upright(id: number, p: number): Pose {
         slide = p > .58 && p < .84 ? pulse((p - .58) / .26) : 0;
       }
       const onWall: Vec = [12 * side, low + (high - low) * slide, wallHandDepth];
-      const atHip: Vec = [16 * side, 98, placeZ + 8];
+      const atHip: Vec = [16 * side, 98, placeZ];
       const target = mix(atHip, onWall, presence);
-      arm = reach(shoulder, target, [side * .1, -1, .12], 25, 24);
+      // The elbow points out while the hand rests on the hip, and down on the wall.
+      arm = reach(shoulder, target, mix([side, 0, -.5], [side * .1, -1, .12], presence), 25, 24);
       if (presence > .5) contact.push([arm[2][0], arm[2][1], wallDepth]);
     }
     if (id === 8) {
@@ -181,7 +182,7 @@ export function upright(id: number, p: number): Pose {
       if (id === 15) {
         // The thigh swings through the arc. Knee bend only picks the foot up, then stays soft.
         const hipAngle = Math.max(swing, 0) * .72 + Math.min(swing, 0) * .52;
-        const kneeBend = (.16 + .38 * lifted) * (1 - .6 * Math.min(1, Math.abs(swing) / .4));
+        const kneeBend = (.16 + .52 * lifted) * (1 - .6 * Math.min(1, Math.abs(swing) / .4));
         swung = linked(hip, legDirection(base, hipAngle), legDirection(base, hipAngle - kneeBend), 43, 41);
       } else if (id === 16) {
         // A pendulum from the hip: the shin follows the thigh, a little bent, passing in front.

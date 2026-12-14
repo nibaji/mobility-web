@@ -66,7 +66,7 @@ test('the rendered chin nod moves the nose toward the trunk and keeps flat soles
 });
 
 test('rendered hands and shoes rotate continuously, including across side and loop changes', () => {
-  for (const id of [6, 7, 9, 14, 20, 21] as const) {
+  for (const id of [6, 7, 9, 10, 11, 12, 14, 15, 16, 20, 21] as const) {
     const scene = createCatalogueScene(id);
     const view = presetView(presetsFor(id)[0]);
     const parts = scene.instructor.root.children.filter(group =>

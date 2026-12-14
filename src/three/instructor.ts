@@ -1,4 +1,4 @@
-import { Group, Matrix4, Mesh, SphereGeometry, Vector3 } from 'three';
+import { Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3 } from 'three';
 import type { Material } from 'three';
 import { limbSections, loftGeometry, sagittalSections, sectionResolution, writeSections } from './geometry.ts';
 import type { Profile, Section } from './geometry.ts';
@@ -240,17 +240,30 @@ export function buildInstructor() {
       writeSections(sleeve.geometry, limbSections([[-.12, 0, 0], [-.04, .050, .052],
         [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]], shoulder, elbow), 0, wall);
 
+      // The first half is the figure's right side, except when it lies on its back.
+      const right = (i === 0) !== supine;
+      const lateral = new Vector3(i === 0 ? -1 : 1, 0, 0);
+      for (const digit of hand.children) {
+        if (digit.name === 'thumb') digit.position.z = right ? -.023 : .023;
+        if (digit.name === 'fingers') digit.position.z = right ? .004 : -.004;
+      }
+
       const wallWeight = wall === undefined ? 0 : Math.min(1, Math.max(0, (wrist.z - wall + .067) / .038));
+      let restingOnHip: Quaternion | undefined;
+      let turnToWall = 0;
       let palmDirection = fore.clone();
       let palmTop = new Vector3(0, 0, 1);
       if (exercise === 7 && wall !== undefined) {
-        const travel = Math.min(1, Math.max(0, (wrist.z - .05) / (wall - .028 - .05)));
+        const travel = Math.min(1, Math.max(0, (wrist.z + .12) / (wall - .028 + .12)));
         const forearm = fore.clone();
         if (forearm.y < 0) forearm.y *= .35;
         const lifted = forearm.lerp(new Vector3(0, 1, 0), .34).normalize();
-        palmDirection.set(0, -1, 0).lerp(lifted, travel);
-        const rotation = Math.PI * (1 - travel);
-        palmTop.set(0, Math.sin(rotation), -Math.cos(rotation));
+        // The resting hand lies on the hip with its palm inward, then turns to the wall.
+        orient(hand, new Vector3(0, -.6, .8), lateral);
+        restingOnHip = hand.quaternion.clone();
+        turnToWall = travel;
+        palmDirection = lifted;
+        palmTop.set(0, 0, -1);
       } else if (wall !== undefined) {
         const againstWall = new Vector3(fore.x, fore.y, 0);
         if (againstWall.lengthSq() < .01) againstWall.set(0, 1, 0);
@@ -261,10 +274,10 @@ export function buildInstructor() {
         palmTop.set(0, fore.z, -fore.y);
       } else if (exercise === 9 || exercise === 21) {
         // Mirrored medial palms keep both thumb edges facing away from the mat.
-        palmTop.crossVectors(up, fore).multiplyScalar(i === 0 ? 1 : -1);
+        palmTop.crossVectors(up, fore).multiplyScalar(i === 0 ? -1 : 1);
       } else if ((pose.prop === 'rail' || pose.prop === 'frontRail') && pose.contacts.includes(pose.halves[i].arm[2])) {
-        // Lay the palm over the top of the rail.
-        palmDirection = new Vector3(0, 0, 1);
+        // Lay the palm over the top of the rail, in line with the forearm so the wrist stays straight.
+        palmDirection = new Vector3(fore.x, 0, fore.z).normalize();
         palmTop = up;
       } else if (pose.prop === 'chair') {
         palmDirection = upper;
@@ -277,8 +290,17 @@ export function buildInstructor() {
           // Keeping this anatomical axis also avoids a wrist flip during a reach.
           palmDirection.set(0, 0, 1);
         }
+      } else {
+        // A hanging hand turns its palm toward the thigh.
+        palmTop.copy(lateral);
+      }
+      if (exercise === 11) {
+        // The hand going to the head turns its palm toward it.
+        const raised = Math.min(1, Math.max(0, (wrist.y - .05) / .3));
+        palmTop = up.clone().lerp(lateral.clone().multiplyScalar(i === 0 ? -1 : 1), raised).normalize();
       }
       orient(hand, palmDirection, palmTop);
+      if (restingOnHip) hand.quaternion.slerpQuaternions(restingOnHip, hand.quaternion.clone(), turnToWall);
       hand.position.copy(wrist).sub(new Vector3(0, .018, 0).applyQuaternion(hand.quaternion));
       if (wall !== undefined) {
         const wallOffset = wall - bounds(hand, 'z')[1];
@@ -292,15 +314,14 @@ export function buildInstructor() {
 
       const toeDirection = world(foot).sub(ankle);
       let shoeUp = up;
-      if (pose.floor && !supine && !prone) {
-        toeDirection.copy(lower);
-        shoeUp = new Vector3(0, -1, 0);
-      } else if (prone) {
-        const back = new Vector3(lower.x, 0, lower.z);
-        if (back.lengthSq() < 1e-4) back.set(0, 0, -1);
-        back.normalize();
-        toeDirection.copy(back).add(new Vector3(0, -.72, 0)).normalize();
-        shoeUp = new Vector3(0, -.82, .28).normalize();
+      if (pose.floor && !supine) {
+        // Kneeling and face down, the top of the foot and the toes rest on the mat.
+        // A lifted foot relaxes toward a right angle with the shin.
+        const lifted = Math.min(1, Math.max(0, (ankle.y - .09) / .15));
+        const bend = (47 + 23 * lifted) * Math.PI / 180;
+        const front = new Vector3(0, lower.z, -lower.y).normalize();
+        toeDirection.copy(lower).multiplyScalar(Math.cos(bend)).addScaledVector(front, Math.sin(bend));
+        shoeUp = front.multiplyScalar(Math.cos(bend)).addScaledVector(lower, -Math.sin(bend));
       } else if (exercise === 18 || exercise === 19) {
         // Subtract the neutral ankle-to-toe pitch before orienting the sole.
         const neutralPitch = Math.atan(.2);
@@ -310,10 +331,22 @@ export function buildInstructor() {
       } else {
         toeDirection.y = 0;
         if (exercise === 13) {
-          const span = Math.hypot(toeDirection.x, toeDirection.z);
-          const outward = span > 1e-4 ? toeDirection.x / span : 0;
-          const roll = Math.max(-.62, Math.min(.62, outward * .95));
+          // The planted foot rolls onto its edge as far as the shin leans.
+          const lean = Math.atan2(knee.x - ankle.x, knee.y - ankle.y);
+          const roll = Math.max(-.62, Math.min(.62, lean));
           shoeUp = new Vector3(Math.sin(roll), Math.cos(roll), 0);
+        }
+        const swinging = exercise === 15 || exercise === 16 ? Math.min(1, Math.max(0, (ankle.y - .06) / .05)) : 0;
+        if (swinging > 0) {
+          // A swinging foot follows the shin, pointed a little. Behind the body the
+          // ankle flexes up to 15 degrees so the toes clear the floor.
+          const behind = Math.max(0, Math.min(20 * Math.PI / 180, Math.atan2(-lower.z, -lower.y)));
+          const point = 5 * Math.PI / 180 - behind;
+          const free = toeDirection.clone().normalize();
+          free.addScaledVector(lower, -free.dot(lower)).normalize()
+            .multiplyScalar(Math.cos(point)).addScaledVector(lower, Math.sin(point));
+          toeDirection.normalize().lerp(free, swinging);
+          shoeUp = up.clone().lerp(lower.clone().negate(), swinging).normalize();
         }
       }
       if (exercise === 19) bendToes(i, Math.max(0, -Math.asin(toeDirection.y / toeDirection.length())));

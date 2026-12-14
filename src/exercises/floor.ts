@@ -1,6 +1,8 @@
 import { along, bilateral, body, down, midpoint, pulse, reach, smooth, up } from './rig.ts';
 import type { Half, Pose, Side, Vec } from './rig.ts';
 
+const shinRise = .09;
+
 export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
   const onBack = id === 1 || id === 13;
   const amount = pulse(p);
@@ -46,7 +48,8 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     }
 
     let leg: Half['leg'] = [hip, along(hip, [0, -.08, -1], 43), [0, 0, 0]];
-    leg[2] = along(leg[1], [0, -.04, -1], 41);
+    // Face down, the shin rises to the ankle so the top of the foot and toes can rest on the mat.
+    leg[2] = along(leg[1], [0, shinRise, -1], 41);
 
     const workingOpen = id === 13 && side === sign ? unilateral * .62 : 0;
     if (onBack) {
@@ -57,7 +60,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     if (id === 14 && side === sign) {
       const bend = lift * .72;
       const thighDir: Vec = [0, -.08, -1];
-      const angle = bend - Math.atan(.04);
+      const angle = bend + Math.atan(shinRise);
       const shinDir: Vec = [0, Math.sin(angle), -Math.cos(angle)];
       const knee = along(hip, thighDir, 43);
       leg = [hip, knee, along(knee, shinDir, 41)];
@@ -65,9 +68,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     if (id === 13 && side === sign) effortPoint = hip;
     if (id === 14 && side === sign) effortPoint = midpoint(leg[0], leg[1]);
 
-    const footDir: Vec = onBack
-      ? [side * Math.sin(workingOpen), -.06, -Math.cos(workingOpen)]
-      : [0, -.06, -1];
+    const footDir: Vec = [0, -.06, -1];
     const foot = along(leg[2], footDir, 14);
     return { arm, leg, foot };
   }, [hipCenter, chest], onBack ? [0, -1.47, 20.95] : [0, 1.75, 20.93], onBack ? up : down, contacts, chest);
