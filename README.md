@@ -1,6 +1,6 @@
 # Mobility
 
-Mobility teaches all 22 exercises from the original chart through one interactive 3D lesson per exercise. Eight lessons retain a labelled conventional interpretation of an ambiguous chart title. All exercise instruction remains provisional.
+Mobility teaches all 22 exercises from the original chart through one interactive 3D lesson per exercise. Nine lessons retain a labelled conventional interpretation of an ambiguous chart title. All exercise instruction remains provisional.
 
 ## Run locally
 

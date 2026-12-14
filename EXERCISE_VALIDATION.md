@@ -1,6 +1,6 @@
 # Mobility V1 exercise validation
 
-All modules remain **provisional**. The source references live with each exercise in `src/exercises/content.ts` and `src/bridge/definition.ts`. Exact movement intent for the eight labelled conventional alternatives requires owner confirmation. Activity cues were adapted for gentle, beginner-paced instruction. The illustrated range, pace, dosage and geometry are application decisions that require specialist review.
+All modules remain **provisional**. The source references live with each exercise in `src/exercises/content.ts` and `src/bridge/definition.ts`. Exact movement intent for the nine labelled conventional alternatives requires owner confirmation. Activity cues were adapted for gentle, beginner-paced instruction. The illustrated range, pace, dosage and geometry are application decisions that require specialist review.
 
 | Chart | Instructional module | Availability | Specific validation still needed |
 | --- | --- | --- | --- |
@@ -17,12 +17,12 @@ All modules remain **provisional**. The source references live with each exercis
 | 11 | Hands-and-knees upper-back rotation | Animated | Review hand-to-temple path, axial upper-back/head turn and fixed support. |
 | 12 | Cat and Camel | Animated | Review spinal and pelvic articulation, neck following and range. |
 | 13 | Bent-knee fall-out | Animated alternative | Confirm the chart's floor hip sequence and review working-foot pivot. |
-| 14 | Prone scorpion preparation | Animated preparation | Review the conservative sagittal knee bend and supported pelvis. |
-| 15 | Supported forward and backward leg swing | Animated | Review standing knee, hip swing and foot clearance. |
-| 16 | Supported side-to-side leg swing | Animated | Review cross-body clearance and balance support. |
-| 17 | Supported open-the-gate march | Animated alternative | Confirm intended lateral action and review hip rotation. |
+| 14 | Prone scorpion preparation | Animated alternative | Review the conservative sagittal knee bend and supported pelvis. |
+| 15 | Supported forward and backward leg swing | Animated | Review weight shift, standing knee, hip swing and foot clearance. |
+| 16 | Supported side-to-side leg swing | Animated | Faces the support with both hands. Review weight shift, hip abduction range and cross-body clearance. |
+| 17 | Supported open-the-gate march | Animated alternative | Faces the support with both hands. Confirm intended lateral action and review hip rotation. |
 | 18 | Seated ankle circles | Animated | Review foot path in both directions and verify seated support. |
-| 19 | Supported heel and toe raises | Animated | Review heel/toe pivot and both phases at a small scale. |
+| 19 | Supported heel and toe raises | Animated | Review the ball-of-foot and heel pivots, hip drift and both phases at a small scale. |
 | 20 | Opposite arm and leg reach | Animated alternative | Confirm CNTL abbreviation and review opposite-limb contacts and alignment. |
 | 21 | Prone W raise | Animated alternative | Confirm intended torso lift and shoulder rotation combination. |
 | 22 | Glute Bridge | Animated reference | Review range, dosage and agreement with [the bridge evidence notes](GLUTE_BRIDGE_EVIDENCE.md). |
@@ -37,6 +37,6 @@ The modified scapular push-up illustrates the shoulder-blade excursion with a st
 
 The geometry suite samples fixed limb lengths, rigid feet, movement continuity and selected stable contacts across 1,001 time samples. Mesh-level tests sample the actual Three.js instructor vertices at 101 positions per migrated exercise for floor clearance, supported heads and wall contacts. Glute Bridge retains its separate mesh and bilateral contact regression tests.
 
-The audit regressions check that the nose moves toward the trunk in the supported nod, the brow reaches the folded towel while the nose clears the mat, and both planted soles support the heel and forefoot in the nod. They also check elbow extension in the scapular push-up, vertical travel in the forearm wall slide, the rotating hand’s path past the head on both sides, and free-shoe clearance during the standing drills. The orientation regression samples rendered hands and shoes at intervals of 0.002 of a cycle and across the loop. Its ten-degree per-sample limit detects abrupt visual changes and is an engineering threshold.
+For the standing drills, an estimated centre of mass must stay over the supporting foot while the other foot is off the floor, the side swing may not bend the knee sideways, and planted feet may not slide. The estimate uses approximate segment masses and does not model rail force. The audit regressions check that the nose moves toward the trunk in the supported nod, the brow reaches the folded towel while the nose clears the mat, and both planted soles support the heel and forefoot in the nod. They also check elbow extension in the scapular push-up, vertical travel in the forearm wall slide, the rotating hand’s path past the head on both sides, and free-shoe clearance during the standing drills. The orientation regression samples rendered hands and shoes at intervals of 0.002 of a cycle and across the loop. Its ten-degree per-sample limit detects abrupt visual changes and is an engineering threshold.
 
-The Chromium suite saves WebGL captures for all 22 routes and alternate views. It verifies navigation, guide and camera controls, reduced-motion behaviour, WebGL failure and retry, and offline access after installation. The browser performance report identifies its rendering backend. These engineering checks do not establish clinical suitability. Physical-device operation and the eight unresolved chart interpretations require separate review.
+The Chromium suite saves WebGL captures for all 22 routes and alternate views. It verifies navigation, guide and camera controls, reduced-motion behaviour, WebGL failure and retry, and offline access after installation. The browser performance report identifies its rendering backend. These engineering checks do not establish clinical suitability. Physical-device operation and the nine unresolved chart interpretations require separate review.

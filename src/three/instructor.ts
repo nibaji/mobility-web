@@ -5,6 +5,7 @@ import type { Profile, Section } from './geometry.ts';
 import type { Pose, Vec } from '../exercises/rig.ts';
 import { instructorMaterials } from './materials.ts';
 import { body } from './proportions.ts';
+import { ballOfFoot } from '../exercises/upright.ts';
 
 export interface InstructorPose {
   shoulder: Vector3;
@@ -94,21 +95,23 @@ export function buildInstructor() {
       [.161, .030, .007], [.167, 0, 0],
     ];
     const sole = loft(shoe, 'sole', materials.soles, soleProfile.length);
-    writeSections(sole.geometry, sagittalSections(soleProfile, new Vector3(0, .008, 0), 0));
+    const soleSections = sagittalSections(soleProfile, new Vector3(0, .008, 0), 0);
+    writeSections(sole.geometry, soleSections);
     const shoeProfile: Profile = [
       [-.056, 0, 0], [-.045, .035, .026], [-.026, .040, .039], [.015, .039, .044],
       [.058, .043, .027], [.112, .048, .021], [.145, .040, .016], [.164, 0, 0],
     ];
     const upper = loft(shoe, 'shoe upper', materials.shoes, shoeProfile.length);
-    writeSections(upper.geometry, shoeProfile.flatMap((section) =>
-      sagittalSections([section], new Vector3(0, section[2] + .01, 0), 0)));
+    const upperSections = shoeProfile.flatMap((section) =>
+      sagittalSections([section], new Vector3(0, section[2] + .01, 0), 0));
+    writeSections(upper.geometry, upperSections);
     for (const [x, y] of [[.040, .080], [.055, .070], [.071, .062]]) {
       ellipsoid(shoe, 'lace', materials.laces, [x, y, 0], [.005, .003, .023]);
     }
     ellipsoid(hand, 'palm', materials.skin, [.028, .020, 0], [.047, .020, .027]);
     ellipsoid(hand, 'fingers', materials.skin, [.066, .012, .004 * sign], [.030, .012, .023]);
     ellipsoid(hand, 'thumb', materials.skin, [.028, .015, -.023 * sign], [.025, .015, .010]);
-    return { arm, leg, sleeve, shoe, sole, hand };
+    return { arm, leg, sleeve, shoe, sole, soleSections, upper, upperSections, hand };
   });
 
   function apply(pose: InstructorPose) {
@@ -259,6 +262,10 @@ export function buildInstructor() {
       } else if (exercise === 9 || exercise === 21) {
         // Mirrored medial palms keep both thumb edges facing away from the mat.
         palmTop.crossVectors(up, fore).multiplyScalar(i === 0 ? 1 : -1);
+      } else if ((pose.prop === 'rail' || pose.prop === 'frontRail') && pose.contacts.includes(pose.halves[i].arm[2])) {
+        // Lay the palm over the top of the rail.
+        palmDirection = new Vector3(0, 0, 1);
+        palmTop = up;
       } else if (pose.prop === 'chair') {
         palmDirection = upper;
         palmTop = up;
@@ -309,6 +316,7 @@ export function buildInstructor() {
           shoeUp = new Vector3(Math.sin(roll), Math.cos(roll), 0);
         }
       }
+      if (exercise === 19) bendToes(i, Math.max(0, -Math.asin(toeDirection.y / toeDirection.length())));
       orient(shoe, toeDirection, shoeUp);
       const ankleHeight = pose.floor && !supine ? .069 : .060;
       shoe.position.copy(ankle).sub(new Vector3(0, ankleHeight, 0).applyQuaternion(shoe.quaternion));
@@ -317,6 +325,21 @@ export function buildInstructor() {
         if (bottom < 0 || exercise === 19 || supine) shoe.position.y -= bottom;
       }
     });
+  }
+
+  // Keeps the forefoot flat while the rest of the shoe rises about the ball of the foot.
+  function bendToes(side: number, angle: number) {
+    const { sole, soleSections, upper, upperSections } = sides[side];
+    const hinge = ballOfFoot / 100;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const turn = (x: number, y: number) => new Vector3(x * cos - y * sin, x * sin + y * cos, 0);
+    for (const [mesh, sections] of [[sole, soleSections], [upper, upperSections]] as const) {
+      writeSections(mesh.geometry, sections.map((section) => {
+        const { center, top } = section;
+        if (center.x <= hinge) return section;
+        return { ...section, center: turn(center.x - hinge, center.y).add(new Vector3(hinge, 0, 0)), top: turn(top.x, top.y) };
+      }));
+    }
   }
 
   function soleContacts() {

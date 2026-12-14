@@ -71,7 +71,7 @@ function ExerciseView({ exercise }: { exercise: Exercise }) {
       </div>
     </nav>
     <div className={styles.exercise}>
-      <p className={styles.eyebrow}>EXERCISE {exercise.number}<span>·</span>{exercise.alternative ? 'CONVENTIONAL ALTERNATIVE' : 'PROVISIONAL GUIDE'}</p>
+      <p className={styles.eyebrow}>EXERCISE {exercise.number}<span>·</span>{exercise.alternative ? 'PROVISIONAL ALTERNATIVE' : 'PROVISIONAL GUIDE'}</p>
       <h1 tabIndex={-1}>{instruction.conventionalName}</h1>
       <p className={styles.description}>{exercise.title}</p>
       {exercise.alternative && <details className={styles.interpretation}><summary>About this chart interpretation</summary><p>{exercise.alternative}</p></details>}
@@ -177,7 +177,9 @@ function App() {
       {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} /> : <Library onLeave={saveLibraryScroll} />}
     </main>
     <UpdateNotice />
-    <footer className={styles.footer}><span>Mobility</span><span>v{appVersion} · Instructional preview</span></footer>
+    <footer className={styles.footer}>
+      <p>General exercise instruction, not medical advice. Check with a clinician first if you have a recent injury or surgery, are pregnant, or have dizziness, numbness or a bone or joint condition.</p>
+      <span>Mobility</span><span>v{appVersion} · Instructional preview</span></footer>
   </>;
 }
 

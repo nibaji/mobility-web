@@ -27,7 +27,7 @@ export interface Pose {
   face: Vec;
   contacts: readonly Vec[];
   effort: Vec;
-  prop?: 'wall' | 'chair' | 'rail';
+  prop?: 'wall' | 'chair' | 'rail' | 'frontRail';
   wand?: [Vec, Vec];
   blades?: readonly [Vec, Vec];
   floor?: boolean;

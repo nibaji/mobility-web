@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { exerciseGroups, exercises } from '../catalogue.ts';
 import { content } from './content.ts';
 import { catSpine, quadruped } from './quadruped.ts';
-import { wallDepth } from './upright.ts';
-import { distance, lengths } from './rig.ts';
+import { ballOfFoot, frontRailHand, sideRailHand, wallDepth } from './upright.ts';
+import { distance, lengths, sides } from './rig.ts';
 import { exercisePose } from './movement.ts';
 import { exerciseHref, routeFromHash } from '../navigation.ts';
 import { videoReferences } from '../video-references.ts';
@@ -62,7 +62,7 @@ function checkNoPenetration(pose: Pose, id: number) {
 test('all 22 chart entries have a consistent definition, safety cue and evidence', () => {
   assert.deepEqual(exercises.map(e => e.id), Array.from({ length: 22 }, (_, i) => i + 1));
   assert.equal(exerciseGroups.length, 5);
-  assert.deepEqual(exercises.filter(e => e.interpretation === 'needs confirmation').map(e => e.id), [1, 6, 7, 8, 13, 17, 20, 21]);
+  assert.deepEqual(exercises.filter(e => e.interpretation === 'needs confirmation').map(e => e.id), [1, 6, 7, 8, 13, 14, 17, 20, 21]);
   assert.ok(exercises.every((exercise) => exercise.availability === 'animated'));
   for (const { instruction: item, id } of exercises) {
     assert.ok(item.steps.length >= 3 && item.safety && (id === 6 || id === 14 || item.references.length > 0), `Module ${id}`);
@@ -145,7 +145,8 @@ test('biomechanical constraints, effort regions and cue-to-motion consistency ho
   // Ex 19: heel lifts with planted toes at p=0.25; toes lift above heel/flat at p=0.75
   const heelRaise = exercisePose(19, 0.25);
   const toeRaise = exercisePose(19, 0.75);
-  assert.ok(heelRaise.halves[0].leg[2][1] > 9 && Math.abs(heelRaise.halves[0].foot[1] - 3) < 1e-6);
+  assert.ok(heelRaise.halves[0].leg[2][1] > 8.5 && heelRaise.halves[0].leg[2][2] > 0);
+  assert.equal(heelRaise.contacts.at(-1)![2], ballOfFoot, 'Ex 19 heel raise pivots on the ball of the foot');
   assert.ok(toeRaise.halves[0].foot[1] > toeRaise.halves[0].leg[2][1] + 1.5, 'Ex 19 toes clearly rise above ankle');
   assert.ok(Math.abs(toeRaise.halves[0].leg[2][1] - 5.8) < 0.4, 'Ex 19 heel stays near ground during toe raise');
 
@@ -165,7 +166,9 @@ test('biomechanical constraints, effort regions and cue-to-motion consistency ho
   }
 
   // Ex 16 & 17: 3D clearance from standing leg and both rail segments across 1,001 samples on both sides.
-  const railSegments: Array<[Vec, Vec]> = [[[-68, 0, 18], [-68, 105, 18]], [[-68, 105, 18], [-28, 105, 18]]];
+  const railSegments: Array<[Vec, Vec]> = [
+    [[-74, 0, 30], [-74, 104, 30]], [[74, 0, 30], [74, 104, 30]], [[-76, 104, 30], [76, 104, 30]],
+  ];
   for (let frame = 0; frame <= 1000; frame++) {
     const p = frame / 1000;
     const pose17 = exercisePose(17, p);
@@ -194,7 +197,7 @@ test('biomechanical constraints, effort regions and cue-to-motion consistency ho
         }
       }
     }
-    if (local > 0.14 && local < 0.86) {
+    if (local > 0.2 && local < 0.8) {
       assert.ok(wHalf.leg[2][1] >= 8, `Ex 16 working ankle too low (t=${p})`);
     }
   }
@@ -229,7 +232,9 @@ test('supported and stationary contact geometry stays consistent through 1,001 s
     assert.equal(wall.contacts.filter(contact => contact[2] === wallDepth).length, 4);
     for (const id of [15, 16, 17, 19] as const) {
       const pose = exercisePose(id, t);
-      near(distance(pose.halves[0].arm[2], [-28, 106, 18]), 0, 1e-6);
+      if (id === 16 || id === 17) {
+        for (const [index, side] of sides.entries()) near(distance(pose.halves[index].arm[2], frontRailHand(side)), 0, 1e-6);
+      } else near(distance(pose.halves[0].arm[2], sideRailHand), 0, 1e-6);
     }
     for (const id of [2, 3] as const) {
       const pose = exercisePose(id, t);
@@ -272,4 +277,42 @@ test('optional video and written references omit mismatched entries and keep str
   const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
   assert.match(headers, /default-src 'self'/);
   assert.doesNotMatch(headers, /youtube\.com/);
+});
+
+// Approximate adult segment masses (Dempster), each placed along its segment.
+function centreOfMass(pose: Pose): Vec {
+  const points: Array<[Vec, Vec, number, number]> = [[pose.spine[0], pose.spine.at(-1)!, .5, .497], [pose.spine.at(-1)!, pose.crown, .7, .081]];
+  for (const { arm, leg, foot } of pose.halves) {
+    points.push([arm[0], arm[1], .44, .028], [arm[1], arm[2], .55, .022],
+      [leg[0], leg[1], .43, .1], [leg[1], leg[2], .43, .0465], [leg[2], foot, .5, .0145]);
+  }
+  const total = points.reduce((sum, point) => sum + point[3], 0);
+  return [0, 1, 2].map((axis) => points.reduce((sum, [a, b, t, mass]) => sum + (a[axis] + (b[axis] - a[axis]) * t) * mass, 0) / total) as unknown as Vec;
+}
+
+test('standing drills carry body weight over the supporting foot', () => {
+  for (const id of [15, 16, 17] as const) {
+    for (let frame = 0; frame <= 1000; frame++) {
+      const pose = exercisePose(id, frame / 1000);
+      const [free, stance] = [...pose.halves].sort((a, b) => b.leg[2][1] - a.leg[2][1]);
+      if (free.leg[2][1] < 6.3) continue;
+      const offset = Math.abs(centreOfMass(pose)[0] - stance.leg[2][0]);
+      assert.ok(offset < 5, `Ex ${id} weight is ${offset.toFixed(1)} cm beside the standing foot at ${frame / 1000}`);
+    }
+  }
+  const raised = centreOfMass(exercisePose(19, .25))[2];
+  assert.ok(raised > ballOfFoot - 4 && raised < ballOfFoot + 3, `Heel raise weight at ${raised}`);
+  const rocked = centreOfMass(exercisePose(19, .75))[2];
+  assert.ok(rocked > -3.8 && rocked < 6, `Toe raise weight at ${rocked}`);
+});
+
+test('the side swing moves from the hip while the feet stay planted at each landing', () => {
+  const sideways = (a: Vec, b: Vec) => Math.atan2(b[0] - a[0], a[1] - b[1]);
+  for (let frame = 0; frame <= 1000; frame++) {
+    const pose = exercisePose(16, frame / 1000);
+    for (const [index, { leg }] of pose.halves.entries()) {
+      assert.ok(Math.abs(sideways(leg[0], leg[1]) - sideways(leg[1], leg[2])) < .12, `Knee bends sideways at ${frame / 1000}`);
+      if (leg[2][1] < 6.2) assert.ok(Math.abs(leg[2][0] - (index ? 10 : -10)) < 1.5, `Foot slides at ${frame / 1000}`);
+    }
+  }
 });

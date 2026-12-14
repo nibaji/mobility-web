@@ -59,6 +59,10 @@ function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
     box([.046, .046, .42], [-.68, 1.028, .18]);
     box([.44, .036, .05], [-.48, 1.042, .18]);
   }
+  if (pose.prop === 'frontRail') {
+    for (const x of [-.74, .74]) box([.048, 1.05, .048], [x, .525, .30]);
+    box([1.53, .036, .05], [0, 1.042, .30]);
+  }
   if (pose.wand) {
     const dowel = new Mesh(new CylinderGeometry(.010, .010, .47, 18), wood);
     dowel.castShadow = true;
@@ -91,6 +95,11 @@ function frameBounds(id: MovementId, stand: Pose) {
   max.z += .125;
   max.y += .12;
   if (stand.prop === 'rail') min.x = Math.min(min.x, -.72);
+  if (stand.prop === 'frontRail') {
+    min.x = Math.min(min.x, -.77);
+    max.x = Math.max(max.x, .77);
+    max.z = Math.max(max.z, .33);
+  }
   if (stand.prop === 'wall') max.z = Math.max(max.z, wall);
   if (stand.prop === 'chair') min.z = Math.min(min.z, -.41);
   const center = min.clone().lerp(max, .5);

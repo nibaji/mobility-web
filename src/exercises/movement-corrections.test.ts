@@ -97,8 +97,9 @@ test('the free shoe clears the floor on both sides of the supported swings and m
     try {
       for (let side = 0; side < 2; side++) {
         const moving = id === 15 ? side : 1 - side;
-        for (const local of [.08, .22, .25, .27]) {
+        for (const local of [.18, .22, .25, .27]) {
           scene.update({progress: .5 * side + local, view});
+          scene.instructor.root.updateMatrixWorld(true);
           assert.ok(new Box3().setFromObject(soles[moving], true).min.y >= .01);
           assert.ok(Math.abs(new Box3().setFromObject(soles[1 - moving], true).min.y) < .001);
         }

@@ -8,6 +8,8 @@ Use [nibaji/mobility-web](https://github.com/nibaji/mobility-web), with `main` a
 
 ## Create a milestone
 
+Commit changes directly to `main` after `pnpm check` and `pnpm test:browser` pass locally. No pull request is needed.
+
 1. Write user-visible notes below the heading in [changelog/upcoming.md](changelog/upcoming.md). Commit the reviewed changes on `main` and start from a clean tree.
 2. Install Playwright Chromium for the local browser check. For example, run `npm install --prefix "$PWD/test-results/browser" --no-save playwright@1.58.2` and `"$PWD/test-results/browser/node_modules/.bin/playwright" install chromium`. Export `MOBILITY_PLAYWRIGHT_MODULE="$PWD/test-results/browser/node_modules/playwright"`.
 3. Run `pnpm milestone --dry-run` to preview the next ID. Run `pnpm milestone` to validate, commit, annotate and atomically push the branch and tag. Use `--prepare-only` to prepare locally when GitHub transport is unavailable. It uses local tags and changelog history and runs the local code/build checks. Before pushing a locally staged milestone, confirm remote branch, tag availability and browser verification.
@@ -25,6 +27,8 @@ The milestone command never creates a GitHub Release. It checks existing refs in
 [Cloudflare routing and HTTPS](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [Cloudflare Worker authorization](https://developers.cloudflare.com/workers/authorization/workers/) · [GitHub environments](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments)
 
 ## Draft, publish, and verify
+
+For a simple release the owner has asked for, skip the draft: once CI passes for the tag, run `gh release create TAG --verify-tag --title "Mobility TAG" --notes-file changelog/RELEASE_ID.md`, then verify production as described below.
 
 Create a GitHub **draft** for an existing, pushed milestone tag. Use `gh release create TAG --verify-tag --draft --title "Mobility TAG" --notes-file changelog/RELEASE_ID.md`, or choose the existing tag in GitHub's Releases UI and save as draft. Resolve the readiness items in [exercise validation](EXERCISE_VALIDATION.md), including independent engineering review, professional review of cues and 3D movement, and testing on a protected HTTPS preview. Publish the stable release only once you have approved public availability. Publication is the owner decision that starts the pipeline.
 

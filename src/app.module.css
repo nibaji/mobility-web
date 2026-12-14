@@ -31,7 +31,8 @@
 .eyebrow span { padding-inline: var(--space-1); }
 .exercise h1 { font-size: clamp(var(--font-4xl), 5vw, var(--font-5xl)); letter-spacing: -.04em; margin: var(--space-1) 0 var(--space-2); }
 .description { color: var(--muted); font-size: var(--font-md); }
-.footer { padding: var(--space-5) max(var(--space-6), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-6), env(safe-area-inset-left)); border-top: 1px solid var(--line); color: var(--quiet); display: flex; justify-content: space-between; gap: var(--space-4); font-size: var(--font-sm); max-width: var(--max); margin: auto; }
+.footer { padding: var(--space-5) max(var(--space-6), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-6), env(safe-area-inset-left)); border-top: 1px solid var(--line); color: var(--quiet); display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); font-size: var(--font-sm); max-width: var(--max); margin: auto; }
+.footer p { flex-basis: 100%; margin: 0; }
 .skip { position: fixed; top: var(--space-4); left: var(--space-4); clip-path: inset(50%); z-index: 10; background: var(--panel); padding: var(--space-2); }
 .skip:focus { clip-path: none; }
 .library { display: grid; gap: var(--space-8); padding-top: var(--space-6); }
