@@ -20,7 +20,7 @@
 .guides label { position: relative; cursor: pointer; }
 .guides span { display: grid; place-items: center; min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--radius-full); padding-inline: var(--space-2); }
 .guides input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.help span:last-child { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); overflow: hidden; }
+.help span:last-child, .srOnly { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); overflow: hidden; }
 .guides input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .guides input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .guides:disabled { opacity: .55; }

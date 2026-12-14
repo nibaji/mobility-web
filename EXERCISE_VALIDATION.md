@@ -9,10 +9,10 @@ All modules remain **provisional**. The source references live with each exercis
 | 03 | Seated neck turns | Animated | Review rotation axis and separation from shoulder rotation. |
 | 04 | Forward shoulder rolls | Animated | Confirm the chart intends shoulder-girdle rolls and review excursion. |
 | 05 | Backward shoulder rolls | Animated | Assess reverse path, shoulder excursion and neck position. |
-| 06 | Stick-assisted shoulder raise | Animated alternative | Confirm the chosen bilateral standing variant. The Bridgewater NHS PDF no longer resolves, and no replacement showing this standing stick raise was verified, so that citation is removed. |
-| 07 | One-arm wall slide | Animated alternative | Confirm free-hand placement and intended wall-slide pattern. |
+| 06 | Stick-assisted shoulder outward rotation | Animated alternative | The chart says "Wand Rotation". A Wrightington, Wigan and Leigh NHS leaflet (page 9) describes assisted external rotation with the elbows kept at the sides; standing and alternating sides are application choices. The leaflet lists a January 2026 expiry date, so confirm it is still current and that this is the intended drill. |
+| 07 | One-arm wall slide | Animated alternative | A Physitrack page describes a single-arm wall slide. The free hand on the hip is an application choice. Confirm its placement and the intended wall-slide pattern. |
 | 08 | Forearm wall slide | Animated alternative | Confirm intended wall drill and forearm positioning. |
-| 09 | Prone I, Y, T and W raises | Animated | Verify arm angles, thumb-up/palms-inward hand cues, supported forehead and small lift. |
+| 09 | Prone I, Y, T and W raises | Animated | Verify arm angles, thumbs-to-ceiling cue in all four shapes, lowering between shapes, supported forehead and small lift. |
 | 10 | Modified scapular push-up | Animated | Review the illustrated blade excursion and fixed elbow posture in the rear view. |
 | 11 | Hands-and-knees upper-back rotation | Animated | Review hand-to-temple path, axial upper-back/head turn and fixed support. |
 | 12 | Cat and Camel | Animated | Review spinal and pelvic articulation, neck following and range. |
@@ -27,6 +27,8 @@ All modules remain **provisional**. The source references live with each exercis
 | 21 | Prone W raise | Animated alternative | Confirm intended torso lift and shoulder rotation combination. |
 | 22 | Glute Bridge | Animated reference | Review range, dosage and agreement with [the bridge evidence notes](GLUTE_BRIDGE_EVIDENCE.md). |
 
+The knee and wrist comfort cue (10, 11, 12, 20) and the optional pillow under the hips (9, 14, 21) are application comfort options. The demonstrations do not show them and they need specialist review.
+
 ## Difficult movement decisions
 
 Cat and Camel uses a chain of equal-length spine segments along a smooth bending curve. The hands and knees remain fixed, upper and lower limb lengths are constant, and the side view shows the rounding and arching directions. This is a simplified spine. A clinician or biomechanical reviewer should assess sequencing within the pelvis and spine.
@@ -37,8 +39,10 @@ The modified scapular push-up illustrates the shoulder-blade excursion with a st
 
 The geometry suite samples fixed limb lengths, rigid feet, movement continuity and selected stable contacts across 1,001 time samples. Mesh-level tests sample the actual Three.js instructor vertices at 101 positions per migrated exercise for floor clearance, supported heads and wall contacts. Glute Bridge retains its separate mesh and bilateral contact regression tests.
 
-For the standing drills, an estimated centre of mass must stay over the supporting foot while the other foot is off the floor, the side swing may not bend the knee sideways, and planted feet may not slide. The estimate uses approximate segment masses and does not model rail force. The audit regressions check that the nose moves toward the trunk in the supported nod, the brow reaches the folded towel while the nose clears the mat, and both planted soles support the heel and forefoot in the nod. They also check elbow extension in the scapular push-up, vertical travel in the forearm wall slide, the rotating hand’s path past the head on both sides, and free-shoe clearance during the standing drills. The orientation regression samples rendered hands and shoes at intervals of 0.002 of a cycle and across the loop. Its ten-degree per-sample limit detects abrupt visual changes and is an engineering threshold.
+For the standing drills, an estimated centre of mass must stay over the supporting foot while the other foot is off the floor, the side swing may not bend the knee sideways, and planted feet may not slide. The estimate uses approximate segment masses and does not model rail force. The audit regressions check that the nose moves toward the trunk and both planted soles support the heel and forefoot in the supported nod. In the face-down exercises with a folded towel (9, 14 and 21), they check that the brow reaches the towel while the nose clears the mat. They also check elbow extension in the scapular push-up, vertical travel in the forearm wall slide, the rotating hand’s path past the head on both sides, and free-shoe clearance during the standing drills. The orientation regression samples rendered hands and shoes at intervals of 0.002 of a cycle and across the loop. Its ten-degree per-sample limit detects abrupt visual changes and is an engineering threshold.
 
 Body checks read the rendered meshes for thumb side, kneeling, face-down and swinging ankle ranges, resting toes, rail wrist alignment and the resting hand on the hip. They do not judge wrist extension on hands and knees, neck or lower-back shape, or the bridge's end height, which need a clinician.
 
 The Chromium suite saves WebGL captures for all 22 routes and alternate views. It verifies navigation, guide and camera controls, reduced-motion behaviour, WebGL failure and retry, and offline access after installation. The browser performance report identifies its rendering backend. These engineering checks do not establish clinical suitability. Physical-device operation and the nine unresolved chart interpretations require separate review.
+
+The geometry may flatten a rendered mesh against the floor or wall by at most 0.5 cm, standing in for soft tissue. Tests also keep hands out of the thighs and trunk and stop planted hands and the kneeling knee from sliding. They do not check the upper arm meeting the trunk near the shoulder or the chin meeting the top of the chest, where the simple meshes overlap by up to about 7 cm.

@@ -71,7 +71,7 @@ export async function measureWebGL(browser, base, number = '22') {
     await context.addInitScript(trackWebGL);
     const page = await context.newPage();
     await page.goto(`${base}/#exercise/${number}`);
-    const canvas = page.locator('canvas[role="img"]');
+    const canvas = page.locator('canvas[role="application"]');
     await canvas.waitFor();
     await page.waitForFunction(() => window.mobilityPerformance.context);
     const drawingBuffer = await canvas.evaluate(({ width, height }) => ({ width, height }));

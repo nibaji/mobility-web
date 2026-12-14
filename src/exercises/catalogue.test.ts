@@ -62,10 +62,13 @@ function checkNoPenetration(pose: Pose, id: number) {
 test('all 22 chart entries have a consistent definition, safety cue and evidence', () => {
   assert.deepEqual(exercises.map(e => e.id), Array.from({ length: 22 }, (_, i) => i + 1));
   assert.equal(exerciseGroups.length, 5);
+  const grouped = exerciseGroups.flatMap(({ entries }) => entries.map(({ id }) => id));
+  assert.deepEqual(grouped.sort((a, b) => a - b), exercises.map(e => e.id), 'Each entry sits in one group');
+  assert.ok(exerciseGroups.find(({ name }) => name === 'Shoulder mobility')!.entries.some(({ id }) => id === 21));
   assert.deepEqual(exercises.filter(e => e.interpretation === 'needs confirmation').map(e => e.id), [1, 6, 7, 8, 13, 14, 17, 20, 21]);
   assert.ok(exercises.every((exercise) => exercise.availability === 'animated'));
   for (const { instruction: item, id } of exercises) {
-    assert.ok(item.steps.length >= 3 && item.safety && (id === 6 || id === 14 || item.references.length > 0), `Module ${id}`);
+    assert.ok(item.steps.length >= 3 && item.safety && (id === 14 || item.references.length > 0), `Module ${id}`);
     assert.ok(item.steps.every(step => step.cues.length <= 3 && step.cues.length > 0));
     assert.ok(item.steps.every((step, index, steps) => step.start >= 0 &&
       step.pose >= step.start && step.pose <= item.duration && (!index || step.pose > steps[index - 1].pose)));
@@ -104,6 +107,14 @@ test('standard movement geometry preserves limb lengths, rigid feet and ground/w
       }
     }
   }
+});
+
+test('arms follow adult proportions for the figure', () => {
+  // Shoulder-to-wrist length is about a third of stature; the upper arm is the longer segment.
+  const stature = exercisePose(4, 0).crown[1] + 6;
+  const reach = lengths.upper + lengths.fore;
+  assert.ok(reach / stature > .32 && reach / stature < .35, `Arm reach is ${(reach / stature).toFixed(2)} of stature`);
+  assert.ok(lengths.upper / lengths.fore > 1.1 && lengths.upper / lengths.fore < 1.3);
 });
 
 test('loop boundaries, side transitions and continuous displacements stay bounded across 1,001 samples', () => {
@@ -167,7 +178,7 @@ test('biomechanical constraints, effort regions and cue-to-motion consistency ho
 
   // Ex 16 & 17: 3D clearance from standing leg and both rail segments across 1,001 samples on both sides.
   const railSegments: Array<[Vec, Vec]> = [
-    [[-74, 0, 30], [-74, 104, 30]], [[74, 0, 30], [74, 104, 30]], [[-76, 104, 30], [76, 104, 30]],
+    [[-74, 0, 40], [-74, 104, 40]], [[74, 0, 40], [74, 104, 40]], [[-76, 104, 40], [76, 104, 40]],
   ];
   for (let frame = 0; frame <= 1000; frame++) {
     const p = frame / 1000;
@@ -269,7 +280,8 @@ test('optional video and written references omit mismatched entries and keep str
     assert.equal(videoReferences[id], undefined, `Mismatched video reference should be omitted for module ${id}`);
   }
   assert.match(content[14].sources[0].title, /Prone knee flexion.*component only/);
-  assert.equal(content[6].sources.length, 0, 'Ex 06 has no written source while its stick-raise citation is unresolved');
+  assert.match(content[6].sources[0].title, /Assisted external rotation/, 'Ex 06 cites the stick-assisted outward rotation it shows');
+  assert.ok(content[6].alternative && content[6].safety, 'Ex 06 stays a conventional alternative with a safety line');
   for (const [id, ref] of Object.entries(videoReferences)) {
     assert.ok(ref && ref.title.length > 3 && ref.publisher.length > 2, `Invalid video ref ${id}`);
     assert.match(ref.url, /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/);

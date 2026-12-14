@@ -13,6 +13,7 @@ const floorSupport = new Set<MovementId>([1, 13]);
 const headNames = new Set(['occiput', 'face', 'fringe', 'nose', 'mouth', 'closed eye', 'ear']);
 const wall = wallDepth / 100;
 const tolerance = 1e-6;
+const softTissue = .005;
 
 test('the emitted instructor meshes clear the support planes and keep the required contacts', () => {
   const point = new Vector3();
@@ -41,6 +42,10 @@ test('the emitted instructor meshes clear the support planes and keep the requir
             maxZ = Math.max(maxZ, point.z);
           }
           assert.ok(minY >= -tolerance, `Exercise ${id} ${object.name} crosses the support plane at ${progress}`);
+          // Lofted surfaces are flattened onto the mat and wall. Bound how deep the
+          // unflattened surface went, so the flattening only stands in for soft tissue.
+          const flattened = object.geometry.userData.clampDepth ?? 0;
+          assert.ok(flattened <= softTissue, `Exercise ${id} ${object.name} is flattened ${(flattened * 100).toFixed(2)} cm into a support at ${progress}`);
           if (headNames.has(object.name)) headFloor = Math.min(headFloor, minY);
           if (id !== 7 && id !== 8) return;
           assert.ok(maxZ <= wall + tolerance, `Exercise ${id} ${object.name} crosses the wall at ${progress}`);

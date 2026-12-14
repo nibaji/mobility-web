@@ -35,7 +35,7 @@ function installTracking({ noWebGL = false } = {}) {
 
 const timers = { polling: 50 };
 const url = (base) => `${base}/#exercise/22`;
-const canvas = (page) => page.locator('canvas[role="img"]');
+const canvas = (page) => page.locator('canvas[role="application"]');
 const progress = (page) => page.getByRole('slider', { name: 'Movement progress' });
 const camera = (page) => page.getByRole('combobox', { name: 'View', exact: true });
 const button = (page, name) => page.getByRole('button', { name, exact: true });

@@ -29,22 +29,30 @@ export function loftGeometry(rings: number) {
   return geometry;
 }
 
+// Vertices are clamped onto the floor and wall planes so soft tissue can flatten
+// against a support. The deepest clamp is kept in `userData.clampDepth` (metres)
+// so tests can bound how much penetration the clamp hides.
 export function writeSections(geometry: BufferGeometry, sections: Section[], ground?: number, wall?: number) {
   const position = geometry.getAttribute('position');
   const point = new Vector3();
+  let clampDepth = 0;
   sections.forEach(({ center, side, top, width, depth, backSupport }, ring) => {
     for (let i = 0; i < resolution; i++) {
       const angle = i * Math.PI * 2 / resolution;
       const sine = Math.sin(angle);
       const sectionHeight = backSupport && sine < 0 ? Math.max(-1, sine / backSupport) : sine;
       point.copy(center).addScaledVector(side, Math.cos(angle) * width).addScaledVector(top, sectionHeight * depth);
+      if (ground !== undefined) clampDepth = Math.max(clampDepth, ground - point.y);
+      if (wall !== undefined) clampDepth = Math.max(clampDepth, point.z - wall);
       position.setXYZ(ring * resolution + i, point.x, ground === undefined ? point.y : Math.max(ground, point.y),
         wall === undefined ? point.z : Math.min(wall, point.z));
     }
   });
   position.needsUpdate = true;
+  geometry.userData.clampDepth = clampDepth;
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
+  return clampDepth;
 }
 
 export type Profile = readonly [offset: number, width: number, depth: number][];

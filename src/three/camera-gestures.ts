@@ -1,3 +1,5 @@
+import { cameraLimits } from './view.ts';
+
 type Adjust = (yaw: number, pitch: number, scale: number) => void;
 
 function touchPair(touches: TouchList) {
@@ -10,7 +12,7 @@ function touchPair(touches: TouchList) {
   };
 }
 
-export function attachCameraGestures(canvas: HTMLCanvasElement, adjust: Adjust, reset: () => void) {
+export function attachCameraGestures(canvas: HTMLCanvasElement, adjust: Adjust, reset: () => void, zoom: () => number) {
   let mouse: number | undefined;
   let pair: ReturnType<typeof touchPair> | undefined;
 
@@ -53,9 +55,13 @@ export function attachCameraGestures(canvas: HTMLCanvasElement, adjust: Adjust, 
   function wheel(event: WheelEvent) {
     // Leave browser zoom shortcuts available.
     if (event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
-    adjust(0, 0, Math.exp(-event.deltaY * unit * .002));
+    const scale = Math.exp(-event.deltaY * unit * .002);
+    const current = zoom();
+    // At a zoom limit the wheel scrolls the page.
+    if (Math.max(cameraLimits.minZoom, Math.min(cameraLimits.maxZoom, current * scale)) === current) return;
+    event.preventDefault();
+    adjust(0, 0, scale);
   }
 
   function keyboard(event: KeyboardEvent) {

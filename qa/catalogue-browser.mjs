@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { exercises } from '../src/catalogue.ts';
 
-const canvas = (page) => page.getByRole('img', { name: /Interactive 3D demonstration/ });
+const canvas = (page) => page.getByRole('application', { name: /Interactive 3D demonstration/ });
 const play = (page) => page.getByRole('button', { name: 'Play demo', exact: true });
 const slider = (page) => page.getByRole('slider', { name: 'Movement progress' });
 

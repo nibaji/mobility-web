@@ -84,11 +84,12 @@ try {
     messages.push('PASS controlled app serves an offline deep link and keeps appearance.');
     await context.setOffline(false);
     updated = true;
-    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
-    await page.getByRole('button',{name:'Reload to update'}).click();
+    // One ordinary reload shows the published page; nobody has to accept the update.
+    await page.reload();
     await page.locator('#pwa-test-version').waitFor();
     assert.match(await page.getByRole('button',{name:/^Appearance/}).getAttribute('aria-label'),/Dark$/);
-    messages.push('PASS service worker update activates on request and preserves appearance.');
+    assert.equal(await page.getByRole('button',{name:'Reload to update'}).count(), 0);
+    messages.push('PASS a single reload applies a new release and preserves appearance.');
   } catch (error) {
     messages.push(`FAIL browser upgrade checks: ${error.message}`);
     if (page) await page.screenshot({path:resolve(reports,'browser-failure.png')}).catch(() => {});
@@ -101,31 +102,34 @@ try {
       try {
         serveBaseline = true;
         const upgrade = await context.newPage();
-        await upgrade.goto(`${base}/#exercise/22/inspect`);
+        await upgrade.goto(`${base}/#exercise/22`);
         await upgrade.getByRole('heading', { name: 'Glute Bridge' }).waitFor();
-        await upgrade.getByRole('tab', { name: 'Inspect' }).waitFor();
         await upgrade.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-        await upgrade.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
+        const appearance = upgrade.getByRole('button', { name: /^Appearance/ });
+        await appearance.click();
+        await appearance.click();
         serveBaseline = false;
-        await upgrade.evaluate(async () => (await navigator.serviceWorker.ready).update());
-        const applyUpdate = upgrade.getByRole('button', { name: 'Reload to update' });
-        await applyUpdate.waitFor();
-        // A controlled, already-open client remains on the old shell while the
-        // server only has new hashed assets, then activates the staged build.
-        await upgrade.getByRole('tab', { name: 'Learn' }).click();
-        await upgrade.getByRole('tab', { name: 'Learn' }).waitFor();
-        await applyUpdate.click();
-        await upgrade.getByRole('img', { name: /Interactive 3D demonstration/ }).waitFor();
+        updated = true;
+        // The published worker may serve its own shell until the new worker takes over.
+        await upgrade.evaluate(async () => {
+          const changed = new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }));
+          await (await navigator.serviceWorker.ready).update();
+          await changed;
+        });
+        await upgrade.reload();
+        await upgrade.locator('#pwa-test-version').waitFor();
+        await upgrade.getByRole('application', { name: /Interactive 3D demonstration/ }).waitFor();
         assert.match(await upgrade.getByRole('button', { name: /^Appearance/ }).getAttribute('aria-label'), /Dark$/);
         await context.setOffline(true);
-        await upgrade.goto(`${base}/exercise#exercise/18/inspect`);
-        await upgrade.getByRole('img', { name: /Interactive 3D demonstration/ }).waitFor();
-        messages.push('PASS v20261204.2 upgrade with stale SVG client, new hashed assets, explicit activation and offline 3D deep link.');
+        await upgrade.goto(`${base}/exercise#exercise/18`);
+        await upgrade.getByRole('application', { name: /Interactive 3D demonstration/ }).waitFor();
+        messages.push('PASS upgrade from the previous release: new worker takes over, one reload shows it, offline 3D deep link works.');
       } catch (error) {
         messages.push(`FAIL published-release upgrade checks: ${error.stack}`);
         process.exitCode = 1;
       } finally {
         serveBaseline = false;
+        updated = false;
         await context.close();
       }
     }

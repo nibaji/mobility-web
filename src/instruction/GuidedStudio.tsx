@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../Icon';
 import { PlaybackEngine } from '../playback/engine';
@@ -15,12 +15,22 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 const speeds = [.5, .75, 1, 1.25];
 const guideLabels = { contacts: 'Contacts', alignment: 'Alignment', effort: 'Effort' } satisfies Record<Overlay, string>;
 
-function Progress({ engine, instruction }: { engine: PlaybackEngine; instruction: GuidedInstruction }) {
+function stepAnnouncement(instruction: GuidedInstruction, index: number) {
+  const { label, cues } = instruction.steps[index];
+  return `Step ${index + 1} of ${instruction.steps.length}. ${label}. ${cues.join(' ')}`;
+}
+
+type Announce = (message: string) => void;
+
+function Progress({ engine, instruction, announce }: { engine: PlaybackEngine; instruction: GuidedInstruction; announce: Announce }) {
   const progress = useSyncExternalStore(engine.subscribe, () => engine.read().progress);
   const seconds = (progress * instruction.duration / 1000).toFixed(1);
 
   function seek(event: ChangeEvent<HTMLInputElement>) {
+    const before = activeStep(instruction, engine.read().progress);
     engine.seek(event.currentTarget.valueAsNumber / instruction.duration);
+    const after = activeStep(instruction, engine.read().progress);
+    if (after !== before) announce(stepAnnouncement(instruction, after));
   }
 
   return <div className={styles.progress}>
@@ -41,7 +51,7 @@ function DemoControls({ engine, duration, ready }: { engine: PlaybackEngine; dur
   }
 
   return <div className={styles.demo}>
-    <button type="button" className={styles.play} aria-label={playing ? 'Pause' : 'Play demo'}
+    <button type="button" className={styles.play} aria-label={playing ? 'Pause' : 'Play demo'} data-needs-viewport
       onClick={playing ? engine.pause : engine.playLoop} disabled={!ready}>
       <Icon name={playing ? 'pause' : 'play'} />
     </button>
@@ -87,7 +97,9 @@ function OrbitHandle({ adjust }: { adjust: (yaw: number, pitch: number, scale: n
   </button>;
 }
 
-function StepPanel({ engine, instruction, animate }: { engine: PlaybackEngine; instruction: GuidedInstruction; animate: boolean }) {
+function StepPanel({ engine, instruction, animate, announce }: {
+  engine: PlaybackEngine; instruction: GuidedInstruction; animate: boolean; announce: Announce;
+}) {
   function currentStep() {
     const { progress, target } = engine.read();
     return activeStep(instruction, target ?? progress);
@@ -96,8 +108,10 @@ function StepPanel({ engine, instruction, animate }: { engine: PlaybackEngine; i
   const step = instruction.steps[index];
 
   function move(direction: number) {
-    const destination = instruction.steps[currentStep() + direction];
+    const target = currentStep() + direction;
+    const destination = instruction.steps[target];
     if (!destination) return;
+    announce(stepAnnouncement(instruction, target));
     const progress = destination.pose / instruction.duration;
     if (!animate || matchMedia(reducedMotion).matches) engine.seek(progress);
     else engine.transitionTo(progress);
@@ -112,7 +126,7 @@ function StepPanel({ engine, instruction, animate }: { engine: PlaybackEngine; i
       <span>Step {index + 1} of {instruction.steps.length}</span>
       <button type="button" onClick={next} disabled={index === instruction.steps.length - 1} aria-label="Next step"><Icon name="right" /></button>
     </div>
-    <div className={styles.cues} aria-live="polite" aria-atomic="true">
+    <div className={styles.cues}>
       <h2>{step.label}</h2>
       <ul>{step.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>
     </div>
@@ -125,7 +139,7 @@ function ExerciseDetails({ instruction }: { instruction: GuidedInstruction }) {
     <details><summary>Position and alignment</summary>
       {instruction.details.slice(0, 2).map(({ label, text }) => <div key={label}><strong>{label}</strong><p>{text}</p></div>)}
     </details>
-    <details><summary>Effort, breathing and troubleshooting</summary>
+    <details><summary>Effort and breathing</summary>
       {instruction.details.slice(2).map(({ label, text }) => <div key={label}><strong>{label}</strong><p>{text}</p></div>)}
     </details>
     <details><summary>Equipment, suggested repetitions and sources</summary>
@@ -148,6 +162,11 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
   const [camera, setCamera] = useState(() => ({ preset: presets[0].id, view: presetView(presets[0]) }));
   const [guide, setGuide] = useState<Overlay>();
   const [status, setStatus] = useState<'loading' | 'ready' | 'webgl-error' | 'load-error'>('loading');
+  const [announcement, setAnnouncement] = useState('');
+  const frame = useRef<HTMLDivElement>(null);
+  const viewportStatus = useRef<HTMLParagraphElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const recoverFocus = useRef(false);
 
   useEffect(() => {
     const motion = matchMedia(reducedMotion);
@@ -161,6 +180,20 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
       engine.dispose();
     };
   }, [engine]);
+
+  // Looping playback stays silent, and clearing lets the same step be announced again later.
+  useEffect(() => engine.subscribe(({ status: playback, target }) => {
+    if (playback === 'playing' && target === undefined) setAnnouncement('');
+  }), [engine]);
+
+  useLayoutEffect(() => {
+    if ((status === 'webgl-error' || status === 'load-error') && recoverFocus.current) {
+      recoverFocus.current = false;
+      retryButton.current?.focus({ preventScroll: true });
+    } else if (status === 'ready' && document.activeElement === viewportStatus.current) {
+      frame.current?.querySelector('canvas')?.focus({ preventScroll: true });
+    }
+  }, [status]);
 
   function selectPreset(event: ChangeEvent<HTMLSelectElement>) {
     const selected = presets.find(({ id }) => id === event.currentTarget.value);
@@ -177,13 +210,18 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
 
   const onReady = useCallback(() => setStatus('ready'), []);
   const onFailure = useCallback((module: boolean) => {
+    // The focused control is about to be removed or disabled.
+    recoverFocus.current = Boolean(document.activeElement?.closest('[data-needs-viewport]'));
     engine.pause();
     setStatus(module ? 'load-error' : 'webgl-error');
   }, [engine]);
 
   function retry() {
     if (status === 'load-error') window.location.reload();
-    else setStatus('loading');
+    else {
+      viewportStatus.current?.focus({ preventScroll: true });
+      setStatus('loading');
+    }
   }
 
   function selectGuide(event: ChangeEvent<HTMLInputElement>) {
@@ -192,19 +230,23 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
 
   const failed = status === 'webgl-error' || status === 'load-error';
 
+  const statusMessage = {
+    loading: 'Loading 3D demonstration…',
+    ready: '3D demonstration ready.',
+    'load-error': 'The 3D demonstration could not load. Try again with a connection.',
+    'webgl-error': '3D is unavailable. You can still follow the written steps.',
+  }[status];
+
   return <div className={styles.layout}>
-    <div className={styles.visual}>
-      <div className={styles.frame}>
+    <div className={styles.visual} data-needs-viewport>
+      <div className={styles.frame} ref={frame}>
         {!failed && <GuidedViewport engine={engine} title={instruction.conventionalName} view={camera.view} guide={guide}
           load={load} adjust={adjust} reset={reset} onReady={onReady} onFailure={onFailure} />}
         {status === 'ready' && <OrbitHandle adjust={adjust} />}
-        {status === 'loading' && <p className={styles.notice} role="status">Loading 3D demonstration…</p>}
-        {failed && <div className={styles.notice}>
-          <p role="status">{status === 'load-error'
-            ? 'The 3D demonstration could not load. Try again with a connection.'
-            : '3D is unavailable. You can still follow the written steps.'}</p>
-          <button type="button" onClick={retry}>Retry 3D</button>
-        </div>}
+        <div className={status === 'ready' ? styles.srOnly : styles.notice}>
+          <p ref={viewportStatus} role="status" tabIndex={-1}>{statusMessage}</p>
+          {failed && <button ref={retryButton} type="button" onClick={retry}>Retry 3D</button>}
+        </div>
       </div>
       <div className={styles.toolbar}>
         <div className={styles.camera}>
@@ -231,8 +273,9 @@ export function GuidedStudio({ instruction, presets, guides, load }: {
     </div>
     <div className={styles.instruction}>
       <DemoControls engine={engine} duration={instruction.duration} ready={status === 'ready'} />
-      <Progress engine={engine} instruction={instruction} />
-      <StepPanel engine={engine} instruction={instruction} animate={status === 'ready'} />
+      <Progress engine={engine} instruction={instruction} announce={setAnnouncement} />
+      <StepPanel engine={engine} instruction={instruction} animate={status === 'ready'} announce={setAnnouncement} />
+      <p className={styles.srOnly} role="status">{announcement}</p>
     </div>
     <ExerciseDetails instruction={instruction} />
   </div>;

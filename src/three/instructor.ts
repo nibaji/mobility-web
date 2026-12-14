@@ -270,7 +270,7 @@ export function buildInstructor() {
         palmDirection.lerp(againstWall.normalize(), wallWeight);
         palmTop.set(0, -Math.sin(Math.PI * wallWeight), Math.cos(Math.PI * wallWeight));
       } else if (exercise === 6) {
-        // The grip rolls with the wand through shoulder elevation.
+        // An overhand grip on the stick, with the knuckles following the forearm.
         palmTop.set(0, fore.z, -fore.y);
       } else if (exercise === 9 || exercise === 21) {
         // Mirrored medial palms keep both thumb edges facing away from the mat.

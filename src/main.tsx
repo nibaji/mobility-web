@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import styles from './app.module.css';
 import './theme.css';
 import { id as appVersion } from '../release.json';
-import { applyUpdate, canUpdate, registerOffline, subscribeUpdate } from './offline';
+import { registerOffline } from './offline';
 
 type Theme = 'system' | 'light' | 'dark';
 const themes = [
@@ -95,11 +95,6 @@ function loadTheme(): Theme {
   return 'system';
 }
 
-function UpdateNotice() {
-  const update = useSyncExternalStore(subscribeUpdate, canUpdate);
-  return update && <p className={styles.update}>An updated guide is ready. <button type="button" onClick={applyUpdate}>Reload to update</button></p>;
-}
-
 function App() {
   const hash = useSyncExternalStore(subscribeRoute, () => window.location.hash);
   const route = routeFromHash(hash);
@@ -141,7 +136,10 @@ function App() {
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: dark)');
     function apply() {
-      document.documentElement.dataset.theme = theme === 'system' ? (preference.matches ? 'dark' : 'light') : theme;
+      const root = document.documentElement;
+      root.dataset.theme = theme === 'system' ? (preference.matches ? 'dark' : 'light') : theme;
+      const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper);
     }
     apply();
     preference.addEventListener('change', apply);
@@ -176,7 +174,6 @@ function App() {
     <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise ? undefined : 'Exercise library'}>
       {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} /> : <Library onLeave={saveLibraryScroll} />}
     </main>
-    <UpdateNotice />
     <footer className={styles.footer}>
       <p>General exercise instruction, not medical advice. Check with a clinician first if you have a recent injury or surgery, are pregnant, or have dizziness, numbness or a bone or joint condition.</p>
       <span>Mobility</span><span>v{appVersion} · Instructional preview</span></footer>

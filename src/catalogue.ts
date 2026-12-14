@@ -4,11 +4,11 @@ import { content } from './exercises/content.ts';
 import type { MovementId } from './exercises/movement.ts';
 
 export const categories = [
-  { name: 'Neck mobility', range: [1, 3] },
-  { name: 'Shoulder mobility', range: [4, 10] },
-  { name: 'Spine and hip mobility', range: [11, 14] },
-  { name: 'Leg and ankle mobility', range: [15, 19] },
-  { name: 'Core and glutes', range: [20, 22] },
+  { name: 'Neck mobility', ids: [1, 2, 3] },
+  { name: 'Shoulder mobility', ids: [4, 5, 6, 7, 8, 9, 10, 21] },
+  { name: 'Spine and hip mobility', ids: [11, 12, 13, 14] },
+  { name: 'Leg and ankle mobility', ids: [15, 16, 17, 18, 19] },
+  { name: 'Core and glutes', ids: [20, 22] },
 ];
 
 const titles = [
@@ -49,11 +49,12 @@ const catalogue = titles.map((title, index) => {
   };
 });
 
-export const exerciseGroups = categories.map(({ name, range: [first, last] }) => ({
+export const exerciseGroups = categories.map(({ name, ids }) => ({
   name,
-  entries: catalogue.filter(({ id }) => id >= first && id <= last),
+  entries: catalogue.filter(({ id }) => ids.includes(id)),
 }));
 
-export const exercises = exerciseGroups.flatMap(({ entries }) => entries);
+// Previous and Next follow the chart numbers, which can differ from the library grouping.
+export const exercises = catalogue;
 
 export type Exercise = typeof exercises[number];

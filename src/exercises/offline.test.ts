@@ -16,13 +16,14 @@ test('service worker precaches the full shell and serves it offline on a deep na
   let fetchCount = 0;
   const optional = { ok: true, clone: () => 'cached 3D' };
   const responses = new Map<string, string>();
+  const shared = new Set(['/assets/old-three.js']);
   const cache = {
     async addAll(requests: {path:string}[]) { requests.forEach(request => cached.add(request.path)); },
     async match(path: string) { return cached.has(path) ? `cached ${path}` : responses.get(path); },
     async put(path: string, response: string) { responses.set(path, response); },
   };
   runInNewContext(script,{
-    URL,
+    URL, AbortController, setTimeout, clearTimeout,
     Request: class { path: string; constructor(path: string) { this.path = path; } },
     fetch: async () => {
       fetchCount++;
@@ -30,7 +31,9 @@ test('service worker precaches the full shell and serves it offline on a deep na
       return optional;
     },
     caches: {
-      open: async () => cache, keys: async () => ['mobility-shell-test','mobility-shell-old','unrelated'],
+      open: async () => cache, 
+      keys: async () => ['mobility-shell-older','mobility-shell-old','mobility-shell-test','unrelated'],
+      match: async (path: string) => shared.has(path) ? `earlier ${path}` : undefined,
       delete: async (key: string) => { deleted.push(key); },
     },
     self: {
@@ -55,20 +58,20 @@ test('service worker precaches the full shell and serves it offline on a deep na
     });
     return response;
   };
-  assert.equal(await request('/anything','navigate'),'cached /');
+  assert.equal(activated, true, 'A new release does not wait for the reader');
+  assert.equal(await request('/anything','navigate'), optional, 'Online, a reload reads the published page');
+  assert.equal(await request('/release.json','navigate'), undefined);
   assert.equal(await request('/assets/app.js','cors'),'cached /assets/app.js');
   assert.equal(await request('/unknown','cors'),undefined);
-  assert.equal(fetchCount, 0);
+  assert.equal(fetchCount, 1);
   assert.equal(await request('/assets/three.js','cors'), optional);
-  assert.equal(fetchCount, 1);
+  assert.equal(fetchCount, 2);
   online = false;
+  assert.equal(await request('/anything','navigate'),'cached /');
   assert.equal(await request('/assets/three.js','cors'), 'cached 3D');
-  assert.equal(fetchCount, 1);
-  assert.equal(activated,false);
-  await wait('message',{data:'activate-update'});
-  assert.equal(activated,true);
+  assert.equal(await request('/assets/old-three.js','cors'), 'earlier /assets/old-three.js');
   await wait('activate');
-  assert.deepEqual(deleted,['mobility-shell-old']);
+  assert.deepEqual(deleted,['mobility-shell-older'], 'One earlier cache stays for tabs still using it');
   assert.equal(claimed,true);
 });
 
@@ -85,7 +88,7 @@ test('service worker copies a redirected shell before answering Safari', async (
     headers: new Headers({ 'content-type': 'text/html' }),
   };
   runInNewContext(script,{
-    URL, Response, Headers,
+    URL, Response, Headers, AbortController, setTimeout, clearTimeout,
     Request: class { path: string; constructor(path: string) { this.path = path; } },
     fetch: async () => redirected,
     caches: { open: async () => ({ addAll: async () => {}, match: async (path: string) => path === '/' ? redirected : undefined }) },

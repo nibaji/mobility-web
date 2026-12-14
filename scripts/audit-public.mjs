@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
+const tip = process.argv[2] ?? 'HEAD';
 const suspicious = [
   ['local path', /(?:\/Users\/|\/home\/(?!runner\/)|\/private\/tmp\/|file:\/\/\/|[A-Za-z]:\\Users\\)/],
   ['private key', /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/],
@@ -12,7 +13,7 @@ const suspicious = [
 const allowedBinaries = new Set(['public/icon-192.png','public/icon-512.png']);
 const failures = new Set();
 const seen = new Set();
-for (const commit of git('rev-list','HEAD').split('\n').filter(Boolean)) {
+for (const commit of git('rev-list',tip).split('\n').filter(Boolean)) {
   for (const line of git('ls-tree','-r',commit).split('\n')) {
     const match = /^\d+ blob ([a-f0-9]{40})\t(.+)$/.exec(line);
     if (!match) continue;
@@ -36,8 +37,8 @@ for (const commit of git('rev-list','HEAD').split('\n').filter(Boolean)) {
     }
   }
 }
-const metadata = git('log','--format=%ae%n%ce','HEAD').split('\n');
-if (metadata.some(email => email !== 'mobility@localhost' && !/@users\.noreply\.github\.com$/.test(email))) {
+const metadata = git('log','--format=%ae%n%ce',tip).split('\n');
+if (metadata.some(email => email !== 'mobility@localhost' && email !== 'noreply@github.com' && !/@users\.noreply\.github\.com$/.test(email))) {
   failures.add('Git author or committer privacy requires review.');
 }
 if (failures.size) throw new Error('Public repository audit requires review:\n'+[...failures].join('\n'));

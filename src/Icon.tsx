@@ -9,8 +9,6 @@ function rotationMark() {
 
 const paths: Record<string, ReactNode> = {
   brand: rotationMark(),
-  book: <><path d="M12 7C9 4 6 4 3 5v14c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 2v14"/></>,
-  inspect: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M10.5 8v5M8 10.5h5"/></>,
   play: <path d="m9 5 11 7-11 7z" fill="currentColor"/>,
   pause: <path d="M9 5v14m6-14v14" strokeWidth="3"/>,
   light: <><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M3 12h2m14 0h2M5.6 18.4l1.4-1.4m10-10 1.4-1.4"/></>,
@@ -19,8 +17,6 @@ const paths: Record<string, ReactNode> = {
   orbit: rotationMark(),
   right: <path d="M4 12h15m-6-6 6 6-6 6"/>,
   left: <path d="M20 12H5m6 6-6-6 6-6"/>,
-  audio: <><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></>,
-  muted: <><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></>,
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {

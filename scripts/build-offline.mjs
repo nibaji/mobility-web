@@ -11,7 +11,7 @@ const commit = process.env.MOBILITY_COMMIT ?? (() => {
   catch { return null; }
 })();
 if (commit !== null && !/^[a-f0-9]{40}$/.test(commit)) throw new Error('Invalid build commit SHA');
-const files = ['index.html','manifest.webmanifest','icon-192.png','icon-512.png',
+const files = ['index.html','theme.js','manifest.webmanifest','icon-192.png','icon-512.png',
   ...readdirSync(new URL('assets/',dist)).sort().map(name => 'assets/' + name),
   ...readdirSync(new URL('previews/',dist)).sort().map(name => 'previews/' + name)];
 const hash = createHash('sha256');

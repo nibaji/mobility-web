@@ -94,5 +94,3 @@
 .interpretation { margin-top: var(--space-2); color: var(--muted); font-size: var(--font-sm); }
 .interpretation summary { cursor: pointer; display: list-item; padding: var(--space-2) 0; }
 .interpretation p { max-width: 44rem; }
-.update { padding: var(--space-4); text-align: center; color: var(--ink); background: var(--soft); }
-.update button { min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0 var(--space-3); background: var(--panel); }

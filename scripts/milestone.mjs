@@ -5,6 +5,7 @@ import { checkReleaseMetadata, nextReleaseId, read, releaseLink, root, upcomingH
 
 const canonicalRemote = 'https://github.com/nibaji/mobility-web.git';
 const git = (...args) => execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+const audit = (ref) => execFileSync('node',['scripts/audit-public.mjs',ref],{cwd:root,stdio:'inherit'});
 const write = (path,contents) => writeFileSync(new URL(path,root),contents);
 const args = process.argv.slice(2);
 const local = args.includes('--prepare-only');
@@ -41,6 +42,7 @@ if (existsSync(new URL(archive,root))) throw new Error('Milestone notes already 
 
 console.log(`${dry ? 'Would prepare' : 'Preparing'} ${tag} on main${local ? ' locally; remote checks are deferred' : ''}.`);
 if (!dry) {
+  audit('HEAD');
   const version = JSON.parse(read('release.json'));
   const pkg = JSON.parse(read('package.json'));
   const paths = ['release.json','package.json','CHANGELOG.md',archive,upcomingPath];
@@ -56,12 +58,13 @@ if (!dry) {
     execFileSync('pnpm',['check'],{cwd:root,stdio:'inherit'});
     if (!local) execFileSync('pnpm',['test:browser'],{cwd:root,stdio:'inherit'});
     git('add','--',...paths);
+    // Audit the exact content about to be committed, before any commit or tag exists.
+    audit(git('commit-tree',git('write-tree'),'-p','HEAD','-m',`Milestone ${id}`));
     git('commit','-m',`Milestone ${id}`,'--',...paths);
     committed = true;
     git('tag','-a',tag,'-m',`Mobility milestone ${id}`,'HEAD');
     console.log(`${tag} → ${git('rev-parse','HEAD')}`);
     if (!local) {
-      execFileSync('node',['scripts/audit-public.mjs'],{cwd:root,stdio:'inherit'});
       git('push','--atomic','origin','HEAD:refs/heads/main',`refs/tags/${tag}:refs/tags/${tag}`);
       console.log(`Pushed main and ${tag}. GitHub Release publication is a separate action.`);
     }
@@ -71,6 +74,10 @@ if (!dry) {
       git('reset','-q','HEAD','--',...paths);
       for (const [path,contents] of originals) write(path,contents);
       rmSync(new URL(archive,root),{force:true});
+    } else {
+      console.error(`The ${id} milestone commit is local and its notes are in ${archive}. ` +
+        `Inspect GitHub, then tag HEAD as ${tag} if missing and run: ` +
+        `git push --atomic origin HEAD:refs/heads/main refs/tags/${tag}:refs/tags/${tag}`);
     }
     throw error;
   }

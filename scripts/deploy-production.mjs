@@ -60,6 +60,25 @@ export function latestManagedDeployment(deployments, id, commit, versions, expec
   return active;
 }
 
+// True when this exact release reached production before, whatever is active now.
+export function releaseWasDeployed(deployments, id, commit, versions) {
+  const intended = `Mobility v${id} ${commit}`;
+  return deployments.some(deployment => deploymentAnnotation(deployment) === intended ||
+    (deployment.versions ?? []).some(({ version_id: versionId }) => versions.get(versionId)?.message === intended));
+}
+
+function soleVersionId(deployment) {
+  const [version, extra] = deployment?.versions ?? [];
+  return !extra && version?.percentage === 100 && uuidFormat.test(version.version_id ?? '') ? version.version_id : undefined;
+}
+
+function rollbackInstructions(versionId) {
+  const target = versionId ?? 'WORKER_VERSION_ID';
+  return `To roll back, run \`pnpm dlx wrangler@4.170.0 rollback ${target} --env production\` ` +
+    `or use Cloudflare Workers & Pages → ${worker} → Deployments${versionId ? '' : ' to find the previous version ID'}, ` +
+    `then verify ${url}/release.json.`;
+}
+
 export function parseUploadedVersionId(output) {
   const ids = new Set(Array.from(output.matchAll(versionUuidFormat), ([, id]) => id.toLowerCase()));
   if (ids.size !== 1) throw new Error('Wrangler deploy did not report one unambiguous uploaded Version ID.');
@@ -79,7 +98,8 @@ export function readVersionMetadata(body, expectedVersionId) {
 
 async function deploy() {
   const { RELEASE_ID:id, RELEASE_COMMIT:commit, GH_TOKEN:ghToken, GITHUB_STEP_SUMMARY,
-    CLOUDFLARE_API_TOKEN:cfToken,CLOUDFLARE_ACCOUNT_ID:account, WRANGLER_BIN:wrangler } = process.env;
+    CLOUDFLARE_API_TOKEN:cfToken,CLOUDFLARE_ACCOUNT_ID:account, WRANGLER_BIN:wrangler,
+    MOBILITY_REDEPLOY_RELEASE:redeploy, MOBILITY_VERIFY_DELAY_MS:verifyDelay = '5000' } = process.env;
   if (!ghToken || !cfToken || !/^[a-f0-9]{32}$/i.test(account ?? '') || !wrangler) throw new Error('Configure the production environment secrets and Wrangler.');
   if (!/^[a-f0-9]{40}$/.test(commit ?? '')) throw new Error('Invalid validated commit SHA.');
   checkReleaseMetadata(id);
@@ -88,7 +108,7 @@ async function deploy() {
 
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   if (process.env.GITHUB_EVENT_NAME !== 'release' || process.env.GITHUB_REPOSITORY !== repository ||
-      event.action !== 'published' || event.release?.draft !== false || event.release?.prerelease !== false ||
+      event.action !== 'released' || event.release?.draft !== false || event.release?.prerelease !== false ||
       !Number.isSafeInteger(event.release.id) || event.release.tag_name !== `v${id}` || !event.release.published_at) {
     throw new Error('Only a published stable release in the approved repository can deploy.');
   }
@@ -156,20 +176,63 @@ async function deploy() {
     if (order > 0 || (order === 0 && live.commit !== commit)) throw new Error('Existing production is newer or has conflicting version metadata.');
   }
   let expectedVersionId = active?.versions[0].version_id;
-  if (!active) {
+  const deployedNow = !active;
+  // The version to return to: what is active before this upload, or for a retry, what preceded it.
+  const previousVersionId = deployedNow ? soleVersionId(existing) :
+    currentDeployments.map(soleVersionId).find(versionId => versionId && versionId !== expectedVersionId);
+  if (deployedNow && redeploy !== `v${id}` && releaseWasDeployed(currentDeployments,id,commit,versionMessages)) {
+    throw new Error(`v${id} was already deployed and is no longer the active version, so it was rolled back or replaced. ` +
+      `Refusing to deploy it again. To redeploy it deliberately, set the production environment variable ` +
+      `MOBILITY_REDEPLOY_RELEASE to v${id}, re-run this job, then delete the variable.`);
+  }
+  if (deployedNow) {
     const run = spawnSync(wrangler,['deploy','--env','production','--strict','--tag',`v${id}`,'--message',`Mobility v${id} ${commit}`],{
       encoding:'utf8',env:{...process.env,GH_TOKEN:undefined},
     });
     if (run.stdout) process.stdout.write(run.stdout);
     if (run.stderr) process.stderr.write(run.stderr);
-    if (run.error) throw run.error;
-    if (run.status !== 0) throw new Error(`Wrangler deploy failed with exit code ${run.status ?? 'unknown'}.`);
-    expectedVersionId = parseUploadedVersionId(`${run.stdout ?? ''}\n${run.stderr ?? ''}`);
+    try {
+      if (run.error) throw run.error;
+      if (run.status !== 0) throw new Error(`Wrangler deploy failed with exit code ${run.status ?? 'unknown'}.`);
+      expectedVersionId = parseUploadedVersionId(`${run.stdout ?? ''}\n${run.stderr ?? ''}`);
+    } catch (error) {
+      throw new Error(`${error.message} The new version may or may not be live; check ${url}/release.json. ` +
+        rollbackInstructions(previousVersionId), { cause: error });
+    }
+  }
+
+  // Undo only our own upload, and only while it is still the sole active version.
+  async function recover() {
+    if (!deployedNow) return `This run uploaded nothing, so nothing was rolled back. ${rollbackInstructions(previousVersionId)}`;
+    if (!previousVersionId) return `No single previous version is known, so nothing was rolled back. ${rollbackInstructions()}`;
+    try {
+      const activeVersionId = soleVersionId((await deployments())[0]);
+      if (activeVersionId === previousVersionId) return `Production is still on the previous Worker version ${previousVersionId}.`;
+      if (activeVersionId !== expectedVersionId) {
+        return `Another deployment is active, so nothing was rolled back. Inspect it before acting. ${rollbackInstructions(previousVersionId)}`;
+      }
+      // Use Wrangler's own rollback: a raw API deployment can make the next `deploy --strict` abort.
+      const run = spawnSync(wrangler,['rollback',previousVersionId,'--env','production','--yes','--message',`Rollback: v${id} failed its smoke test`],{
+        encoding:'utf8',timeout:60000,env:{...process.env,GH_TOKEN:undefined},
+      });
+      if (run.stdout) process.stdout.write(run.stdout);
+      if (run.stderr) process.stderr.write(run.stderr);
+      if (run.error) throw run.error;
+      if (run.status !== 0) throw new Error(`Wrangler rollback failed with exit code ${run.status ?? 'unknown'}.`);
+      // Wrangler exits successfully when it declines a prompt, so check what is active.
+      if (soleVersionId((await deployments())[0]) !== previousVersionId) throw new Error('The previous version did not become active.');
+      return `Rolled production back to Worker version ${previousVersionId}. Verify ${url}/release.json. ` +
+        `Fix the fault in a new release; re-running this one needs MOBILITY_REDEPLOY_RELEASE=v${id}.`;
+    } catch (error) {
+      return `AUTOMATIC ROLLBACK FAILED (${error.message}); v${id} may still be live. ${rollbackInstructions(previousVersionId)}`;
+    }
   }
 
   let lastError;
   const maxAttempts = 24;
-  for (let attempt=0;attempt<maxAttempts;attempt++) {
+  // Leave the job enough time to roll back when requests are slow.
+  const deadline = Date.now() + 6 * 60 * 1000;
+  for (let attempt=0;attempt<maxAttempts && Date.now()<deadline;attempt++) {
     try {
       currentDeployments = await deployments();
       await resolveVersionMessages(currentDeployments);
@@ -191,10 +254,12 @@ async function deploy() {
     } catch (error) {
       lastError = error;
       console.log(`Verification attempt ${attempt + 1}/${maxAttempts} pending: ${error.message}`);
-      if (attempt < maxAttempts - 1) await delay(5000);
+      if (attempt < maxAttempts - 1) await delay(Number(verifyDelay));
     }
   }
-  throw lastError;
+  const failure = `Production smoke test failed: ${lastError.message} ${await recover()}`;
+  if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,`${failure}\n`);
+  throw new Error(failure, { cause: lastError });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await deploy();

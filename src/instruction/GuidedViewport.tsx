@@ -40,7 +40,7 @@ export function GuidedViewport({ engine, title, view, guide, load, adjust, reset
       onFailure(false);
     }
     const unsubscribe = engine.subscribe(({ progress }) => viewport.current?.render({ progress, ...current.current }));
-    const detachGestures = attachCameraGestures(element, adjust, reset);
+    const detachGestures = attachCameraGestures(element, adjust, reset, () => current.current.view.zoom);
     load().then((open) => {
       if (!alive) return;
       try {
@@ -63,6 +63,6 @@ export function GuidedViewport({ engine, title, view, guide, load, adjust, reset
     };
   }, [adjust, engine, load, onFailure, onReady, reset]);
 
-  return <canvas ref={canvas} className={styles.canvas} role="img" tabIndex={0}
+  return <canvas ref={canvas} className={styles.canvas} role="application" tabIndex={0}
     aria-label={`Interactive 3D demonstration of ${title}`} aria-describedby="camera-help" />;
 }

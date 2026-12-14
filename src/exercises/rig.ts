@@ -13,7 +13,10 @@ export const along = (a: Vec, direction: Vec, length: number) => add(a, scale(un
 export const mix = (a: Vec, b: Vec, t: number) => alongLinear(a, sub(b,a), t);
 export const alongLinear = (a: Vec, direction: Vec, t: number) => add(a, scale(direction,t));
 
-export const lengths = { upper: 25, fore: 24, thigh: 43, shin: 41, trunk: 51 };
+// Centimetres. Shoulder-to-wrist length follows adult proportions for a 167 cm
+// figure (upper arm about 0.18 and forearm about 0.15 of stature).
+export const lengths = { upper: 30, fore: 25, thigh: 43, shin: 41, trunk: 51 };
+export const armReach = lengths.upper + lengths.fore;
 export type Limb = [Vec, Vec, Vec];
 export interface Half {
   arm: Limb;

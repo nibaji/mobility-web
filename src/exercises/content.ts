@@ -7,6 +7,7 @@ const neck = source('Calderdale and Huddersfield NHS · Mobilising the neck', 'h
 const chin = source('South Tees NHS · Deep neck flexion in supine', 'https://www.southtees.nhs.uk/resources/deep-neck-flexion-in-supine/');
 const rolls = source('Memorial Sloan Kettering · Shoulder rolls', 'https://www.mskcc.org/pdf/cancer-care/patient-education/stretching-exercises-gvhd#page=8');
 const wall = source('NHS Bexley · Wall slides', 'https://msk-bexley.nhs.uk/conditions/shoulder-pain/sub-acromial-shoulder-pain');
+const wallSingle = source('Physitrack · Single arm wall slide', 'https://ca.physitrack.com/home-exercise-video/single-arm-wall-slide');
 const wallPhysio = source('BMJ Open Sport & Exercise Medicine · Forearm wall slide', 'https://bmjopensem.bmj.com/content/bmjosem/8/1/e001270/DC1/embed/inline-supplementary-material-1.pdf#page=13');
 const prone = source('ACE · Prone shoulder stabilization series', 'https://www.acefitness.org/resources/everyone/exercise-library/249/prone-scapular-shoulder-stabilization-series-i-y-t-w-o-formation/');
 const scap = source('UCSF Sports Medicine · Scapular stabilization', 'https://sportsrehab.ucsf.edu/sites/g/files/tkssra10961/files/Scapular%20Stabilization%20Protocol.pdf#page=3');
@@ -26,7 +27,7 @@ export interface Content {
   alternative?: string;
   purpose: string;
   equipment: string;
-  setup: readonly [string,string];
+  setup: readonly [string,string] | readonly [string,string,string];
   beats: readonly [Beat, ...Beat[]];
   alignment: string;
   sensation: string;
@@ -81,13 +82,14 @@ export const content: Record<MovementId, Content> = {
     views: ['side','front'], sources: [rolls],
   },
   6: {
-    name: 'Stick-assisted shoulder raise', alternative: 'A common assisted shoulder-flexion drill. The chart does not specify the path. This example shows assisted forward elevation.',
-    purpose: 'Guide both arms up in front with a light stick.', equipment: 'Light dowel or broom handle with clear space.',
-    setup: ['Stand with both hands holding the stick just in front of your thighs.', 'Keep your hands about shoulder-width apart.'],
-    beats: [['Guide the stick upward','Raise the stick forward and up only as high as you can comfortably reach.',.5],['Lower together','Lower slowly with both hands moving together.',.87]],
-    alignment: 'Keep a soft bend in your elbows if needed. Your hands move together, feet stay flat and your chest stays over your hips.',
-    sensation: 'Expect light shoulder effort or a mild stretch. Let the comfortable arm share the work and avoid tensing your neck.',
-    views: ['side','front'], sources: [],
+    name: 'Stick-assisted shoulder outward rotation', alternative: 'A conventional stick-assisted outward rotation is shown. The chart name “Wand Rotation” does not say which movement was intended.',
+    purpose: 'Use a stick so one hand helps the other forearm turn outward.', equipment: 'Walking stick, broom handle or light dowel.',
+    setup: ['Stand or sit tall and hold the stick across your body in both hands.', 'Keep your elbows at your sides, bent to a right angle.'],
+    beats: [['Guide one arm out','Push the stick sideways so one forearm turns out. Keep that elbow at your side.',.25],['Change sides','Return to the middle, then guide the other forearm out.',.75]],
+    alignment: 'Your upper arms stay by your sides and the elbows stay bent. The forearms swing like gates while your chest faces forward.',
+    sensation: 'You may feel a mild stretch or light effort at the front of the turning shoulder. Let the helping arm do the work.',
+    views: ['front','overhead'], sources: [source('Wrightington, Wigan and Leigh NHS · Assisted external rotation', 'https://www.wwl.nhs.uk/pdfreader/accessiblePDF/cnv-wwl-68ca8bcea649c6.21821427#page=9')],
+    safety: 'Move only as far as is comfortable and keep each elbow by your side. Stop if you feel sharp pain, and ask a physiotherapist if discomfort lasts more than two hours.',
   },
   7: {
     name: 'One-arm wall slide', alternative: 'A conventional single-arm slide with the free hand resting near the hip. The original hold and slide pattern needs confirmation.',
@@ -96,7 +98,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Slide one hand','Let your hand travel up the wall. Stop before your trunk leans or twists.',.25],['Change sides','Slide back down. Swap hands and repeat with the other arm.',.75]],
     alignment: 'Maintain easy hand contact with the wall. Keep hips and chest facing it. Your shoulder blade can move naturally as your arm rises.',
     sensation: 'You may feel mild shoulder effort. Relax the free arm and keep your neck easy.',
-    views: ['side','front'], sources: [wall,wallPhysio],
+    views: ['side','front'], sources: [wallSingle,wall,wallPhysio],
   },
   8: {
     name: 'Forearm wall slide', alternative: 'The chart name is broad. This module teaches a two-arm wall slide.',
@@ -109,21 +111,21 @@ export const content: Record<MovementId, Content> = {
   },
   9: {
     name: 'Prone I, Y, T and W raises', purpose: 'Practise gentle shoulder-blade control in four arm positions.', equipment: 'Mat and a thin folded towel under the forehead.',
-    setup: ['Lie face down with legs resting on the mat.', 'Keep your forehead comfortably supported and start with arms overhead.'],
+    setup: ['Lie face down with legs resting on the mat.', 'Keep your forehead comfortably supported and start with arms overhead.', 'If your lower back strains, try a pillow under your hips.'],
     beats: [
-      ['I raise','Reach overhead in an I with thumbs pointing up and lift the hands a little.',.125],
-      ['Y raise','Move smoothly into a wide Y with thumbs pointing up and lift a little.',.375],
-      ['T raise','Place the arms straight out to the sides in a T with palms forward or thumbs up, and lift a little.',.625],
-      ['W raise','Bend your elbows into a W with palms facing inward. Lift gently, then lower and relax.',.875],
+      ['I raise','Reach overhead in an I with thumbs toward the ceiling. Lift your arms a little.',.125],
+      ['Y raise','Lower your arms to the mat as you open into a wide Y. Lift a little, thumbs toward the ceiling.',.375],
+      ['T raise','Lower to the mat as you move your arms straight out into a T. Lift a little, thumbs toward the ceiling.',.625],
+      ['W raise','Lower as you bend your elbows into a W. Lift gently, thumbs toward the ceiling, then lower and relax.',.875],
     ],
-    alignment: 'Keep the hips and chest resting. The arms and shoulder blades move while the head stays supported.',
+    alignment: 'Keep the hips and chest resting. The arms lower to the mat between shapes, and the head stays supported.',
     sensation: 'You may feel light work across your upper back and behind your shoulders. Let your neck and legs rest.',
     views: ['overhead','side'], sources: [prone],
   },
   10: {
     name: 'Modified scapular push-up',
     purpose: 'Learn how the shoulder blades move with straight arms.', equipment: 'Mat. Supported hands-and-knees progression.',
-    setup: ['Start on hands and knees, hands roughly below shoulders.', 'Keep elbows comfortably straight, waist quiet, and gaze down between your hands.'],
+    setup: ['Start on hands and knees, hands roughly below shoulders.', 'Keep elbows comfortably straight, waist quiet, and gaze down between your hands.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
     beats: [['Push the floor away','Press gently into the mat so your shoulder blades spread, and keep your spine level.',.5],['Ease back','Let the shoulder blades come a little closer while your elbows stay straight.',.9]],
     alignment: 'Your hands and knees stay planted. The shoulder blades glide around your rib cage. Keep the waist and neck quiet.',
     sensation: 'Light effort along the sides of the ribs is common. Keep breathing and avoid shrugging.',
@@ -131,7 +133,7 @@ export const content: Record<MovementId, Content> = {
   },
   11: {
     name: 'Hands-and-knees upper-back rotation', purpose: 'Practise turning your upper back while your hips stay quiet.', equipment: 'Mat.',
-    setup: ['Start on hands and knees.', 'Keep your knees under your hips and shoulders above your hands.'],
+    setup: ['Start on hands and knees.', 'Keep your knees under your hips and shoulders above your hands.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
     beats: [['Open one elbow','Bring one hand lightly near the side of your head. Turn your chest, head and elbow gently upward.',.25],['Switch sides','Return the hand to the floor and repeat on the other side.',.75]],
     alignment: 'One palm and both knees stay planted. Turn your upper chest as a unit, with your eyes following the elbow comfortably.',
     sensation: 'Expect gentle movement through the middle of your back. Keep the neck and jaw relaxed.',
@@ -139,9 +141,9 @@ export const content: Record<MovementId, Content> = {
   },
   12: {
     name: 'Cat and Camel', purpose: 'Explore slow, comfortable movement in both directions through the spine.', equipment: 'Mat.',
-    setup: ['Place hands under shoulders and knees under hips.', 'Start with your back midway between rounding and arching.'],
+    setup: ['Place hands under shoulders and knees under hips.', 'Start with your back midway between rounding and arching.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
     beats: [['Round your back','Gently tuck your tail and let your back lift. Let your gaze drop.',.25],['Make a small arch','Let the belly and chest soften down slightly. Return to the middle after the arch.',.75]],
-    alignment: 'Keep hands and knees planted. Let the pelvis, spine and head follow the curve together. The camera is a side view of a simplified spine.',
+    alignment: 'Keep hands and knees planted. Let the pelvis, spine and head follow the curve together.',
     sensation: 'You may feel a mild stretch across the back in the round position. Keep your arms steady and breathe easily.',
     views: ['side','rear'], sources: [cat],
   },
@@ -157,7 +159,7 @@ export const content: Record<MovementId, Content> = {
   14: {
     name: 'Prone scorpion preparation', alternative: 'Only a prone knee-bend preparation is shown. The full scorpion reaches a leg across the body and rotates the lower back; it is not taught here.',
     purpose: 'Learn the starting position and an easy preparation for the scorpion.', equipment: 'Mat and a thin folded towel, with space beside you.',
-    setup: ['Lie face down and reach both arms out at shoulder height.', 'Rest your chest on the mat and your forehead on a thin folded towel.'],
+    setup: ['Lie face down and reach both arms out at shoulder height.', 'Rest your chest on the mat and your forehead on a thin folded towel.', 'If your lower back strains, try a pillow under your hips.'],
     beats: [['Bend one knee','Bend one knee so that foot lifts a little. Do not reach the leg across your body.',.25],['Reset and change sides','Lower the leg to rest before trying the other side.',.75]],
     alignment: 'Keep both arms, your chest and your hips supported while the lower leg moves.',
     sensation: 'You may feel light effort behind the thigh. Use an easy range and avoid pinching in the back.',
@@ -208,8 +210,8 @@ export const content: Record<MovementId, Content> = {
   20: {
     name: 'Opposite arm and leg reach', alternative: 'Bird dog is shown as a conventional opposite-limb exercise. The abbreviation CNTL is unconfirmed.',
     purpose: 'Learn to hold the trunk steady while opposite limbs move.', equipment: 'Mat.',
-    setup: ['Start on hands and knees with your gaze down between your hands.', 'Put your hands beneath your shoulders and knees beneath your hips.'],
-    beats: [['Reach opposite limbs','Reach one arm forward and the opposite leg back only as far as you can while keeping your hips level.',.25],['Return and switch','Place your hand and knee down, then reach with the other pair.',.75]],
+    setup: ['Start on hands and knees with your gaze down between your hands.', 'Put your hands beneath your shoulders and knees beneath your hips.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
+    beats: [['Reach opposite limbs','Reach one arm forward and the opposite leg back as far as your hips stay level, without arching your lower back.',.25],['Return and switch','Place your hand and knee down, then reach with the other pair.',.75]],
     alignment: 'One hand and the opposite knee stay planted. Lengthen through the moving arm and leg without dropping or twisting your waist.',
     sensation: 'Expect light abdominal and buttock effort. Keep your neck relaxed and continue breathing.',
     views: ['side','rear'], sources: [bird],
@@ -217,7 +219,7 @@ export const content: Record<MovementId, Content> = {
   21: {
     name: 'Prone W raise', alternative: 'The example teaches the shoulder external-rotation component with a supported torso. The chart’s “superman” combination is unconfirmed.',
     purpose: 'Feel gentle shoulder-blade and shoulder rotation effort with the chest supported.', equipment: 'Mat and a thin folded towel for your forehead.',
-    setup: ['Lie face down and rest your forehead on a thin folded towel.', 'Bend your elbows with your upper arms angled out to make a W.'],
+    setup: ['Lie face down and rest your forehead on a thin folded towel.', 'Bend your elbows with your upper arms angled out to make a W.', 'If your lower back strains, try a pillow under your hips.'],
     beats: [['Lift the W','Gently lift your forearms and hands a little, keeping the W shape.',.5],['Return','Lower slowly and let the arms rest.',.87]],
     alignment: 'Keep your chest, hips and legs supported. The shoulders and arms move together while your neck stays quiet.',
     sensation: 'Feel light work behind the shoulders or between the shoulder blades. Your lower back can stay relaxed.',

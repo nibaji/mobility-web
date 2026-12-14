@@ -15,9 +15,9 @@ The library opens at [http://localhost:5173/](http://localhost:5173/). Share an 
 
 **Play demo** loops from the current movement position. The control shows a play or pause icon. **Previous step** and **Next step** interrupt playback and animate to the requested checkpoint. With reduced motion enabled, step navigation shows the checkpoint directly. The demo starts on explicit input.
 
-Drag with a mouse to rotate. On a touch screen, hold the 3D control on the view and move one finger. Two fingers also rotate, and a pinch zooms. Use the mouse wheel to zoom. With the viewport focused, use the arrow keys, plus, minus and Home. Camera presets, Reset view and alignment guides remain available during playback. Guides start off. Appearance follows the system by default. The header button shows that choice and switches among system, light and dark.
+Drag with a mouse to rotate. On a touch screen, hold the 3D control on the view and move one finger. Two fingers also rotate, and a pinch zooms. Use the mouse wheel to zoom; at a zoom limit the wheel scrolls the page. With the viewport focused, use the arrow keys, plus, minus and Home. Camera presets, Reset view and alignment guides remain available during playback. Guides start off. Appearance follows the system by default. The header button shows that choice and switches among system, light and dark.
 
-The library uses static images generated from each exercise’s Three.js scene. Live 3D loads when the exercise opens. The service worker loads the published previews, lesson assets and WebGL code during installation. WebGL 2 failure leaves the written lesson and a **Retry 3D** action available.
+The library uses static images generated from each exercise’s Three.js scene. Live 3D loads when the exercise opens. The service worker loads the published previews, lesson assets and WebGL code during installation. A new release takes over without a prompt: reloading the page shows it, and the saved copy is used offline or when the network takes more than four seconds. WebGL 2 failure leaves the written lesson and a **Retry 3D** action available.
 
 ## Verify
 
@@ -40,6 +40,7 @@ CI publishes the `test-results/` report, including rendered WebGL poses, the off
 | `src/exercises/three-scene.ts` and `src/bridge/three-scene.ts` | Exercise scenes, equipment and guide anchors |
 | `src/three/` | Procedural instructor, geometry, equipment, camera and WebGL lifecycle |
 | `src/instruction/GuidedStudio.tsx` and `src/playback/engine.ts` | Unified lesson and shared renderer-independent playback |
+| `public/theme.js` | Theme applied before the first paint |
 | `src/offline.ts` and `scripts/sw.template.js` | Service-worker registration, updates and offline shell |
 | `qa/` | Catalogue preview generation and Chromium verification |
 | `wrangler.jsonc` and `public/_headers` | Cloudflare Static Assets, routing and headers |

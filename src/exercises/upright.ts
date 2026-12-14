@@ -1,4 +1,4 @@
-import { add, along, body, forward, lengths, linked, mix, pulse, reach, smooth, sub, up } from './rig.ts';
+import { add, along, bilateral, body, forward, lengths, linked, mix, pulse, reach, smooth, sub, up } from './rig.ts';
 import type { Half, Pose, Side, Vec } from './rig.ts';
 
 // The side view uses these dimensions to show surface contact at the padded forearm and hand.
@@ -37,9 +37,19 @@ function heelToeFoot(rock: number): { ankle: Vec; toes: Vec; contact: Vec } {
   };
 }
 
-// Rail hand targets sit just above the bar so the palm rests on top of it.
-export const sideRailHand: Vec = [-28, 108, 16];
-export const frontRailHand = (side: Side): Vec => [18 * side, 108, 28];
+// Rail hand targets sit just above the bar so the palm rests on top of it, with a
+// relaxed elbow bend that stays short of full reach as the body shifts and rocks.
+export const sideRailHand: Vec = [-34, 108, 24];
+export const frontRailHand = (side: Side): Vec => [18 * side, 108, 38];
+// Wall slide: the single-arm slide stands back far enough for a soft elbow
+// (about 15 to 40 degrees of bend) along the whole slide.
+const wallSlideLow = 138;
+const wallSlideHigh = 156;
+const singleSlideStance = -31;
+// The forearm slide stands where the shoulders stay a little behind the chest.
+const forearmSlideStance = wallElbowDepth - Math.sqrt(lengths.upper ** 2 - 12 ** 2 - 3 ** 2) + 2;
+// Wand-assisted external rotation: how far each forearm turns about its upper arm.
+const wandTurn = .8;
 // Sideways pelvis travel that carries body weight over the supporting foot.
 const stanceShift = 10.5;
 const standingHeight = 83.6;
@@ -65,7 +75,7 @@ export function upright(id: number, p: number): Pose {
   const rock = id === 19 ? -Math.sin(cycle) * .35 : 0;
   const { ankle: rotatingAnkle, toes: rotatingToes, contact: rockContact } = heelToeFoot(rock);
   // Stand far enough from the wall that a one-arm slide can keep a soft elbow.
-  const placeZ = id === 7 ? -12 : 0;
+  const placeZ = id === 7 ? singleSlideStance : id === 8 ? forearmSlideStance : 0;
   const shiftX = -sideMoving * stanceShift * weight;
   // Hips move forward over the balls of the feet in a heel raise, and back in a toe raise.
   const lean = id === 19 ? (rock < 0 ? 7 : 4) * -rock / .35 : 0;
@@ -76,11 +86,13 @@ export function upright(id: number, p: number): Pose {
   ];
 
   const chest = add(hipCenter, [0, 51, 0]);
-  const crownDirection: Vec = id === 2 ? [0, 1, .32 * Math.sin(cycle)] : up;
+  // Looking down and up tips the crown and the face through the same angle, so they stay at right angles.
+  const nod = id === 2 ? Math.sin(cycle) * (Math.sin(cycle) > 0 ? .5 : .32) : 0;
+  const crownDirection: Vec = id === 2 ? [0, Math.cos(nod), Math.sin(nod)] : up;
   const face: Vec = id === 3
     ? [Math.sin(.86 * Math.sin(cycle)), 0, Math.cos(.86 * Math.sin(cycle))]
     : id === 2
-      ? [0, -.7 * Math.sin(cycle), 1]
+      ? [0, -Math.sin(nod), Math.cos(nod)]
       : forward;
   const contact: Vec[] = [];
 
@@ -93,18 +105,22 @@ export function upright(id: number, p: number): Pose {
       rollY,
       roll * 2 * (1 - Math.cos(cycle)) * (id === 4 ? 1 : -1),
     ]);
-    let arm = linked(shoulder, [side * .06, -1, 0], [0, -1, 0], lengths.upper, lengths.fore);
+    // Hanging arms angle out just enough for the hands to pass beside the thighs.
+    let arm = linked(shoulder, [side * .1, -1, 0], [side * .17, -1, .06], lengths.upper, lengths.fore);
 
     if (id === 6) {
-      const angle = .26 + (Math.PI * .82 - .26) * pulseAmount;
-      const direction: Vec = [0, -Math.cos(angle), Math.sin(angle)];
-      arm = linked(shoulder, direction, direction, 25, 24);
+      // Elbows stay by the sides, bent to a right angle, with both hands on the stick.
+      // The working forearm turns outward and the guiding forearm turns in by the same
+      // angle, so the hands keep their spacing on the stick.
+      const { sign, amount } = bilateral(p);
+      const turn = wandTurn * amount * (side === sign ? 1 : -1);
+      arm = linked(shoulder, [side * .1, -1, .04], [side * Math.sin(turn), 0, Math.cos(turn)], lengths.upper, lengths.fore);
     }
     if (id === 7) {
       // The next hand reaches the wall before the other leaves, so contact never drops.
       const span = (t: number, start: number, end: number) => smooth(Math.max(0, Math.min(1, (t - start) / (end - start))));
-      const low = 134;
-      const high = 152;
+      const low = wallSlideLow;
+      const high = wallSlideHigh;
       let slide: number;
       let presence: number;
       if (side === -1) {
@@ -125,7 +141,7 @@ export function upright(id: number, p: number): Pose {
       const atHip: Vec = [16 * side, 98, placeZ];
       const target = mix(atHip, onWall, presence);
       // The elbow points out while the hand rests on the hip, and down on the wall.
-      arm = reach(shoulder, target, mix([side, 0, -.5], [side * .1, -1, .12], presence), 25, 24);
+      arm = reach(shoulder, target, mix([side, 0, -.5], [side * .1, -1, .12], presence), lengths.upper, lengths.fore);
       if (presence > .5) contact.push([arm[2][0], arm[2][1], wallDepth]);
     }
     if (id === 8) {
@@ -137,18 +153,18 @@ export function upright(id: number, p: number): Pose {
       shoulder = [side * (13 + pulseAmount), chest[1] + 3 * pulseAmount, wallElbowDepth - depth];
       const elbow: Vec = [shoulder[0] + side * outward, shoulder[1] + rise, wallElbowDepth];
       const forearmDepth = wallHandDepth - wallElbowDepth;
-      arm = [shoulder, elbow, [elbow[0], elbow[1] + Math.sqrt(24 ** 2 - forearmDepth ** 2), wallHandDepth]];
+      arm = [shoulder, elbow, [elbow[0], elbow[1] + Math.sqrt(lengths.fore ** 2 - forearmDepth ** 2), wallHandDepth]];
       contact.push([elbow[0], elbow[1], wallDepth], [arm[2][0], arm[2][1], wallDepth]);
     }
     if (frontRail) {
-      arm = reach(shoulder, frontRailHand(side), [side, -1, -.3], 25, 24);
+      arm = reach(shoulder, frontRailHand(side), [side, -1, -.3], lengths.upper, lengths.fore);
       contact.push(arm[2]);
     } else if (standingSupport && side === -1) {
-      arm = reach(shoulder, sideRailHand, [0, -1, 0], 25, 24);
+      arm = reach(shoulder, sideRailHand, [.3, -1, -.3], lengths.upper, lengths.fore);
       contact.push(arm[2]);
     } else if (standingSupport) {
       // The free hand hangs clear of the thigh.
-      arm = linked(shoulder, [.2, -1, 0], [.16, -1, 0], lengths.upper, lengths.fore);
+      arm = linked(shoulder, [.2, -1, 0], [.18, -1, .06], lengths.upper, lengths.fore);
     }
 
     let ankle = add(rotatingAnkle, [10 * side, 0, placeZ]);
@@ -226,13 +242,14 @@ export function upright(id: number, p: number): Pose {
 
     if (seated) {
       const thigh = mix(hip, leg[1], .44);
-      arm = reach(shoulder, add(thigh, [0, 9.25, 0]), [side, -1, 0], 25, 24);
+      arm = reach(shoulder, add(thigh, [0, 9.25, 0]), [side, -1, 0], lengths.upper, lengths.fore);
       contact.push([arm[2][0], arm[2][1] - 1.8, arm[2][2] + 3]);
     }
     return { arm, leg, foot };
   }, [hipCenter, chest], crownDirection, face, contact, chest);
 
   if (id === 2 || id === 3) pose.effort = along(chest, crownDirection, 9);
+  else if (id === 6) pose.effort = pose.halves[p < .5 ? 0 : 1].arm[0];
   else if (id === 7) pose.effort = pose.halves[p < .5 ? 0 : 1].arm[0];
   else if (id >= 15 && id <= 17) pose.effort = pose.halves[sideMoving === -1 ? 0 : 1].leg[0];
   else if (id === 18) pose.effort = pose.halves[sideMoving === -1 ? 0 : 1].leg[2];

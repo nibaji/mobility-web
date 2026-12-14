@@ -16,6 +16,7 @@ import { wallDepth } from './upright.ts';
 const toWorld = (point: Vec) => new Vector3(...point).multiplyScalar(.01);
 const up = new Vector3(0, 1, 0);
 const wall = wallDepth / 100;
+const wandLength = .72;
 
 function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
   const support = new MeshStandardMaterial({ color: 0x638679, roughness: .8 });
@@ -55,16 +56,16 @@ function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
     }
   }
   if (pose.prop === 'rail') {
-    box([.048, 1.05, .048], [-.68, .525, .18]);
-    box([.046, .046, .42], [-.68, 1.028, .18]);
-    box([.44, .036, .05], [-.48, 1.042, .18]);
+    box([.048, 1.05, .048], [-.68, .525, .24]);
+    box([.046, .046, .42], [-.68, 1.028, .24]);
+    box([.40, .036, .05], [-.50, 1.042, .24]);
   }
   if (pose.prop === 'frontRail') {
-    for (const x of [-.74, .74]) box([.048, 1.05, .048], [x, .525, .30]);
-    box([1.53, .036, .05], [0, 1.042, .30]);
+    for (const x of [-.74, .74]) box([.048, 1.05, .048], [x, .525, .40]);
+    box([1.53, .036, .05], [0, 1.042, .40]);
   }
   if (pose.wand) {
-    const dowel = new Mesh(new CylinderGeometry(.010, .010, .47, 18), wood);
+    const dowel = new Mesh(new CylinderGeometry(.012, .012, wandLength, 18), wood);
     dowel.castShadow = true;
     dowel.name = 'dowel';
     scene.add(dowel);
@@ -98,10 +99,14 @@ function frameBounds(id: MovementId, stand: Pose) {
   if (stand.prop === 'frontRail') {
     min.x = Math.min(min.x, -.77);
     max.x = Math.max(max.x, .77);
-    max.z = Math.max(max.z, .33);
+    max.z = Math.max(max.z, .43);
   }
   if (stand.prop === 'wall') max.z = Math.max(max.z, wall);
   if (stand.prop === 'chair') min.z = Math.min(min.z, -.41);
+  if (stand.wand) {
+    min.x = Math.min(min.x, -wandLength / 2 - .2);
+    max.x = Math.max(max.x, wandLength / 2 + .2);
+  }
   const center = min.clone().lerp(max, .5);
   const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))));
   return { min, max, center, corners };

@@ -5,7 +5,7 @@ import { checkReleaseMetadata, validateReleaseId } from './release-version.mjs';
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
 const release = event.release;
-if (process.env.GITHUB_EVENT_NAME !== 'release' || event.action !== 'published' ||
+if (process.env.GITHUB_EVENT_NAME !== 'release' || event.action !== 'released' ||
     release?.draft !== false || release?.prerelease !== false || !release.published_at) {
   throw new Error('This workflow requires a published stable GitHub Release.');
 }
