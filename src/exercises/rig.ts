@@ -23,8 +23,35 @@ export interface Half {
   leg: Limb;
   foot: Vec;
 }
+// Optional hints for the generic instructor path (routine moves, scene ids >= 100).
+// One entry per half, in `halves` order. See src/routine-moves/registry.ts.
+//   hang:  palm toward the thigh (back of the hand outward), fingers along the forearm.
+//   floor: palm flat on the floor with the fingers forward; seated on the floor when within 3 cm.
+//   wrap:  palm toward the held prop's centre (or toward the body), for gripping a bell or plate.
+//   open:  flat hand in line with the forearm, palm turned down as for arms out to the sides.
+export type HandMode = 'hang' | 'floor' | 'wrap' | 'open';
+//   flat:  sole level, heading toward `foot`; the ankle joint belongs 6 cm above the floor.
+//   kneel: top of the foot on the mat in plantar flexion, relaxing toward a right angle as the ankle lifts.
+//   free:  foot off the floor, at right angles to the shin and pointed 15 degrees, heading toward `foot`.
+//   toes:  ball of the foot down, heel lifted; `foot` is the toe point on the floor.
+export type FootMode = 'flat' | 'kneel' | 'free' | 'toes';
+// A prop held in the hands. `normal` is the plate's face direction, or the kettlebell's body-to-handle direction.
+export interface HeldProp { kind: 'kettlebell' | 'plate'; center: Vec; normal: Vec }
+// Optional explicit hand orientation for one half on the generic path: the direction the fingers
+// point and the direction the palm faces. It replaces the HandMode orientation (wrist circles,
+// palms turned up, hands on the hips); the mode still seats a 'floor' hand.
+export interface HandAim { fingers: Vec; palm: Vec }
 export interface Pose {
   halves: [Half, Half];
+  hands?: [HandMode, HandMode];
+  feet?: [FootMode, FootMode];
+  held?: HeldProp;
+  handAims?: [HandAim | undefined, HandAim | undefined];
+  // For a 'free' foot: the ankle-to-toe direction, replacing the right angle to the shin (ankle circles).
+  // For a 'kneel' foot: the horizontal direction the knees point, replacing the face-and-crown estimate.
+  footAims?: [Vec | undefined, Vec | undefined];
+  // For a 'free' foot: the direction the sole faces, replacing the shin direction (soles together, a foot on its edge).
+  soleAims?: [Vec | undefined, Vec | undefined];
   spine: readonly Vec[];
   crown: Vec;
   face: Vec;

@@ -2,7 +2,7 @@ import { Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3 } from 'three
 import type { Material } from 'three';
 import { limbSections, loftGeometry, sagittalSections, sectionResolution, sleeveProfile, writeSections } from './geometry.ts';
 import type { Profile, Section } from './geometry.ts';
-import type { Pose, Vec } from '../exercises/rig.ts';
+import type { FootMode, HandAim, HandMode, HeldProp, Pose, Vec } from '../exercises/rig.ts';
 import { instructorMaterials } from './materials.ts';
 import { body } from './proportions.ts';
 import { ballOfFoot } from '../exercises/upright.ts';
@@ -150,6 +150,10 @@ export function buildInstructor() {
     const chestCenter = spine.at(-1)!;
     const lateral = world(pose.halves[1].arm[0]).sub(world(pose.halves[0].arm[0])).normalize();
     const axis = chestCenter.clone().sub(hip).normalize();
+    // Routine moves (ids >= 100) and any pose with hand or foot hints use the generic, hint-driven path.
+    const generic = exercise >= 100 || Boolean(pose.hands || pose.feet);
+    // The generic pelvis follows the hip line, so it can roll; the catalogue pelvis always lies along x.
+    const pelvisLateral = generic ? world(pose.halves[1].leg[0]).sub(world(pose.halves[0].leg[0])).normalize() : new Vector3(1, 0, 0);
     const backVsFront = exercise === 1 || exercise === 13 ? -1 : 1;
     const torsoProfile: Profile = [
       [-.10, 0, 0], [-.065, .096, .063], [-.025, .134, .085], [.045, .142, .085],
@@ -168,7 +172,7 @@ export function buildInstructor() {
     const trunk = torsoProfile.map(([offset, width, depth]): Section => {
       const fraction = offset / .51;
       const tangent = spinePoint(fraction + .02).sub(spinePoint(fraction - .02)).normalize();
-      const transverse = new Vector3(1, 0, 0).lerp(lateral, Math.max(0, Math.min(1, fraction)));
+      const transverse = pelvisLateral.clone().lerp(lateral, Math.max(0, Math.min(1, fraction)));
       const top = transverse.cross(tangent).normalize().multiplyScalar(backVsFront);
       const side = tangent.clone().cross(top).normalize();
       const center = spinePoint(fraction);
@@ -209,6 +213,11 @@ export function buildInstructor() {
     const prone = exercise === 9 || exercise === 14 || exercise === 21;
     const supine = exercise === 1 || exercise === 13;
     if (supine) head.position.y -= bounds(head, 'y')[0];
+    if (generic && pose.floor && face.y > .7) {
+      // Lying face up, a head within 3 cm of the mat rests on it.
+      const low = bounds(head, 'y')[0];
+      if (low < .03) head.position.y -= low;
+    }
     if (prone) {
       // Head geometry and its neutral pose are fixed for these three drills.
       // Seat the brow on the crown-side edge of the folded towel.
@@ -219,6 +228,9 @@ export function buildInstructor() {
     writeSections(neckMesh.geometry, limbSections([[0, .044, .041], [.20, .044, .041], [.78, .047, .044], [1, 0, 0]],
       chestCenter, neckEnd), 0);
 
+    // The figure's right is the face direction crossed with the crown direction.
+    const shoulderMid = world(pose.halves[0].arm[0]).lerp(world(pose.halves[1].arm[0]), .5);
+    const rightward = face.clone().cross(headAxis);
     pose.halves.forEach(({ arm: articulatedArm, leg: articulatedLeg, foot }, i) => {
       const [shoulder, elbow, wrist] = articulatedArm.map(world);
       const [hip, knee, ankle] = articulatedLeg.map(world);
@@ -239,11 +251,17 @@ export function buildInstructor() {
       writeSections(sleeve.geometry, limbSections(sleeveProfile(-.12), shoulder, elbow), 0, wall);
 
       // The first half is the figure's right side, except when it lies on its back.
-      const right = (i === 0) !== supine;
+      const right = generic ? shoulder.clone().sub(shoulderMid).dot(rightward) > 0 : (i === 0) !== supine;
       const lateral = new Vector3(i === 0 ? -1 : 1, 0, 0);
       for (const digit of hand.children) {
         if (digit.name === 'thumb') digit.position.z = right ? -.023 : .023;
         if (digit.name === 'fingers') digit.position.z = right ? .004 : -.004;
+      }
+      if (generic) {
+        const outward = shoulder.clone().sub(shoulderMid).normalize();
+        placeHand(i, pose.hands?.[i] ?? 'hang', elbow, wrist, right, outward, face, headAxis, pose.held, pose.handAims?.[i]);
+        placeFoot(i, pose.feet?.[i] ?? 'flat', knee, ankle, world(foot), face, headAxis, pose.footAims?.[i], pose.soleAims?.[i]);
+        return;
       }
 
       const wallWeight = wall === undefined ? 0 : Math.min(1, Math.max(0, (wrist.z - wall + .067) / .038));
@@ -358,8 +376,106 @@ export function buildInstructor() {
     });
   }
 
+  // Generic hand placement from a HandMode hint (see rig.ts). `right` is the anatomical side,
+  // `outward` points from the shoulder midpoint to this shoulder, `front` is the face direction.
+  function placeHand(i: number, mode: HandMode, elbow: Vector3, wrist: Vector3, right: boolean, outward: Vector3,
+    front: Vector3, crown: Vector3, held?: HeldProp, aim?: HandAim) {
+    const { hand } = sides[i];
+    const fore = wrist.clone().sub(elbow).normalize();
+    const across = (v: Vector3) => v.clone().addScaledVector(fore, -v.dot(fore));
+    let lengthwise = fore.clone();
+    let back: Vector3;
+    if (mode === 'floor') {
+      // Fingers follow the forearm across the floor, turning forward as the forearm stands upright.
+      const flat = new Vector3(fore.x, 0, fore.z);
+      const ahead = new Vector3(front.x + crown.x, 0, front.z + crown.z);
+      if (ahead.lengthSq() < 1e-4) ahead.set(0, 0, 1);
+      lengthwise = flat.clone().addScaledVector(ahead.normalize(), Math.max(0, 1 - flat.length() / .6));
+      if (lengthwise.lengthSq() < 1e-6) lengthwise.set(0, 0, 1);
+      back = up.clone();
+    } else if (mode === 'open') {
+      // The hanging hand carried up by abduction: palm down with the arm out to the side,
+      // and down as well for an arm reaching forward.
+      back = fore.clone().cross(front).multiplyScalar(right ? 1 : -1);
+      back.addScaledVector(across(crown), Math.max(0, 1 - back.length() / .5));
+    } else if (mode === 'wrap' && held) {
+      // The palm faces the held prop's centre, or the body when the prop lies along the forearm.
+      const toward = world(held.center).sub(wrist);
+      const radial = across(toward);
+      const weight = Math.min(1, Math.max(0, (radial.length() / Math.max(1e-6, toward.length()) - .2) / .3));
+      const palm = across(front.clone().negate()).normalize().multiplyScalar(1 - weight)
+        .addScaledVector(radial.normalize(), weight);
+      back = palm.negate();
+    } else {
+      // 'hang', and 'wrap' with nothing held: the palm faces the midline.
+      back = outward.clone();
+    }
+    if (across(back).lengthSq() < 1e-6) back = across(crown).lengthSq() > 1e-6 ? crown.clone() : front.clone();
+    if (aim) {
+      // An explicit aim (HandAim in rig.ts) replaces the mode's orientation.
+      lengthwise = world(aim.fingers).normalize();
+      back = world(aim.palm).normalize().negate();
+    }
+    orient(hand, lengthwise, back);
+    hand.position.copy(wrist).sub(new Vector3(0, .018, 0).applyQuaternion(hand.quaternion));
+    const lowest = bounds(hand, 'y')[0];
+    if (lowest < 0 || (mode === 'floor' && lowest < .03)) hand.position.y -= lowest;
+  }
+
+  // Generic shoe placement from a FootMode hint, reusing the catalogue's kneeling,
+  // swinging and heel-raise formulas.
+  function placeFoot(i: number, mode: FootMode, knee: Vector3, ankle: Vector3, foot: Vector3, front: Vector3, crown: Vector3, aim?: Vec, sole?: Vec) {
+    const { shoe } = sides[i];
+    const lower = ankle.clone().sub(knee).normalize();
+    const toe = foot.clone().sub(ankle);
+    let shoeUp = up.clone();
+    let ankleHeight = .060;
+    let toeBend = 0;
+    if (mode === 'kneel') {
+      // As in the catalogue: top of the foot and toes on the mat, relaxing toward a right angle when lifted.
+      const ahead = new Vector3(front.x + crown.x, 0, front.z + crown.z);
+      // An explicit aim (footAims in rig.ts) gives the direction the knees point, for a trunk leaning far back.
+      if (aim) ahead.set(aim[0], 0, aim[2]);
+      if (ahead.lengthSq() < 1e-4) ahead.set(0, 0, 1);
+      ahead.normalize();
+      const instep = ahead.multiplyScalar(-lower.y).addScaledVector(up, lower.dot(ahead)).normalize();
+      const lifted = Math.min(1, Math.max(0, (ankle.y - .09) / .15));
+      const bend = (47 + 23 * lifted) * Math.PI / 180;
+      toe.copy(lower).multiplyScalar(Math.cos(bend)).addScaledVector(instep, Math.sin(bend));
+      shoeUp = instep.multiplyScalar(Math.cos(bend)).addScaledVector(lower, -Math.sin(bend));
+      ankleHeight = .069;
+    } else if (mode === 'free') {
+      // A relaxed foot off the floor sits at right angles to the shin, pointed 15 degrees.
+      const point = 15 * Math.PI / 180;
+      const free = toe.clone().addScaledVector(lower, -toe.dot(lower));
+      if (free.lengthSq() < 1e-6) free.copy(front).addScaledVector(lower, -front.dot(lower));
+      toe.copy(free.normalize()).multiplyScalar(Math.cos(point)).addScaledVector(lower, Math.sin(point));
+      // An explicit aim (footAims in rig.ts) sets the ankle-to-toe direction instead.
+      if (aim) toe.copy(world(aim).normalize());
+      shoeUp = lower.clone().negate();
+      // An explicit sole direction (soleAims in rig.ts) replaces the shin's.
+      if (sole) shoeUp = world(sole).normalize().negate();
+    } else if (mode === 'toes') {
+      // As in the heel raise: subtract the neutral ankle-to-toe pitch, then bend at the ball of the foot.
+      const heading = Math.atan2(toe.x, toe.z);
+      const pitch = Math.atan2(toe.y, Math.hypot(toe.x, toe.z)) + Math.atan(.2);
+      toe.set(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch));
+      toeBend = Math.max(0, -Math.asin(toe.y));
+    } else {
+      toe.y = 0;
+      if (toe.lengthSq() < 1e-8) toe.set(front.x, 0, front.z);
+    }
+    if (toeBend || toeBends[i]) bendToes(i, toeBend);
+    orient(shoe, toe, shoeUp);
+    shoe.position.copy(ankle).sub(new Vector3(0, ankleHeight, 0).applyQuaternion(shoe.quaternion));
+    const bottom = bounds(shoe, 'y')[0];
+    if (bottom < 0 || mode === 'toes') shoe.position.y -= bottom;
+  }
+
+  const toeBends = [0, 0];
   // Keeps the forefoot flat while the rest of the shoe rises about the ball of the foot.
   function bendToes(side: number, angle: number) {
+    toeBends[side] = angle;
     const { sole, soleSections, upper, upperSections } = sides[side];
     const hinge = ballOfFoot / 100;
     const cos = Math.cos(angle), sin = Math.sin(angle);

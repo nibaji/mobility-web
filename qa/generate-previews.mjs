@@ -7,6 +7,8 @@ import { cameraPresets } from '../src/bridge/three-view.ts';
 import { createCatalogueScene } from '../src/exercises/three-scene.ts';
 import { presetsFor } from '../src/exercises/camera-presets.ts';
 import { disposeScene } from '../src/three/viewport.ts';
+import { moves } from '../src/routine-moves/registry.ts';
+import { createRoutineScene } from '../src/routine-moves/three-scene.ts';
 
 const width = 320;
 const height = 180;
@@ -132,4 +134,18 @@ for (const exercise of exercises) {
   }
   disposeScene(model.scene, model.light);
 }
-console.log(`Generated ${exercises.length} catalogue previews from the Three.js scene geometry.`);
+// Daily-routine moves: one still per registered move at its representative frame.
+const routineMoves = Object.values(moves);
+for (const move of routineMoves) {
+  const model = createRoutineScene(move);
+  const still = move.still ?? .25;
+  writeFileSync(`public/previews/routine-${move.key}.png`, render(model, still, move.views[0]));
+  if (review) {
+    const frames = [[0, move.views[0]], [still, move.views[0]], [still, move.views[1] ?? move.views[0]], [.75, move.views[0]]];
+    frames.forEach(([progress, view], i) => {
+      writeFileSync(`test-results/mesh-review/routine-${move.key}-${i + 1}.png`, render(model, progress, view));
+    });
+  }
+  disposeScene(model.scene, model.light);
+}
+console.log(`Generated ${exercises.length} catalogue previews and ${routineMoves.length} routine-move previews from the Three.js scene geometry.`);

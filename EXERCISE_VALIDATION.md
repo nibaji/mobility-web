@@ -47,4 +47,25 @@ The Chromium suite saves WebGL captures for all 22 routes and alternate views. I
 
 The geometry may flatten a rendered mesh against the floor or wall by at most 0.5 cm, standing in for soft tissue. Tests also keep hands out of the thighs and trunk and stop planted hands and the kneeling knee from sliding. They do not check the upper arm meeting the trunk near the shoulder or the chin meeting the top of the chest, where the simple meshes overlap by up to about 7 cm.
 
-The daily-routine page (`#daily-routine`) lists one person's own warm-up and stretch moves. Its short instructions are not sourced, animated or professionally reviewed. Only the six moves that reuse an existing lesson carry that lesson's sources and review status.
+The daily-routine page (`#daily-routine`) lists one person's own warm-up and stretch moves. Its short instructions are not sourced or professionally reviewed, and only some written moves have a 3D demonstration. Only the six moves that reuse an existing lesson carry that lesson's sources and review status.
+
+## Daily-routine 3D moves
+
+Written routine moves get 3D from a registry in `src/routine-moves/`. Arm circles, standing forward fold and bent-knee windshield wipers are the first three. To add a move, write a pose function `(progress) => Pose` in the section file for its group (`standing-dynamic.ts`, `standing-stretches.ts` or `mat.ts`, plus any helper file in that folder) and append `{ key, duration, pose, views, still? }`. The key is the move's name lowercased, with each run of other characters replaced by a hyphen. The gallery then builds the lesson text from the written cues and loads the scene lazily. `pnpm previews` renders `public/previews/routine-<key>.png`. The header of `registry.ts` gives the steps.
+
+Routine moves use scene ids of 100 or more, which select the instructor's hint-driven path in place of the per-exercise rules. Each frame names a hand mode for each side (`hang`, `floor`, `wrap` or `open`) and a foot mode (`flat`, `kneel`, `free` or `toes`). Where possible the modes reuse the catalogue's hanging-hand, kneeling-foot, swinging-foot and heel-raise formulas. `rig.ts` defines each mode. A pose may also hold a kettlebell or a plate (`held`). The scene draws it, and the camera framing includes it.
+
+`src/routine-moves/moves.test.ts` runs the checks in `harness.ts` on every registered move:
+
+- Hints on every frame.
+- Limb lengths within 0.5 cm across 101 samples.
+- Knees bending forward and no further than 155 degrees. Elbows no further than 150 degrees.
+- No tracked point moving more than 2 cm in 0.001 of the loop.
+- Loop closure within 1 cm.
+- Rendered meshes above the floor, flattened by no more than 0.5 cm.
+- Declared contacts touching the floor: `floor` hands within 0.5 cm. `flat` and `toes` feet within 1 cm. `kneel` feet within 1 cm while the ankle is low. A `flat` sole must bear weight from heel to forefoot.
+- Hands out of the thighs and trunk.
+- Thumbs on the radial side for the anatomical side the pose implies. With the elbow bent, the forearm may turn no more than 100 degrees from mid position.
+- Hands and shoes turning no more than 10 degrees per 0.002 of the loop.
+
+These are engineering checks. They do not test contact between the legs, the head against the arms, or a held prop against the body. The routine moves are not sourced or professionally reviewed.

@@ -97,7 +97,12 @@ try {
     await page.getByRole('heading',{level:1,name:'Daily routine'}).waitFor();
     assert.deepEqual(await page.getByRole('heading',{level:2}).allTextContents(), ['Standing dynamic','Standing stretches and lunges','Mat']);
     assert.equal(await page.locator('meta[name="robots"][content^="noindex"]').count(), 1);
-    assert.equal(await page.getByRole('button',{name:/^Play preview of/}).count(), 6, 'Only moves with 3D get a play button');
+    // The six reused lessons and every registered routine move (at least the three samples) have 3D.
+    const playable = await page.getByRole('button',{name:/^Play preview of/}).count();
+    const cards = await page.locator('section ul > li').count();
+    assert.equal(playable, cards - await page.getByText('3D demonstration coming').count(), 'Only moves with 3D get a play button');
+    assert.ok(playable >= 9, `Only ${playable} moves have 3D`);
+    assert.equal(await page.locator('img[src="/previews/routine-arm-circles.png"]').count(), 1);
     const canvases = page.locator('canvas');
     // One live preview at a time, and its button turns into pause.
     await page.getByRole('button',{name:'Play preview of Bird dog',exact:true}).click();
@@ -126,11 +131,12 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({state:'detached'});
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Bird dog');
-    // A move without 3D still opens with its info.
+    // A routine move with its own 3D opens a working modal too.
     await page.getByRole('button',{name:'Wrist circles',exact:true}).click();
     const written = page.getByRole('dialog',{name:'Wrist circles'});
     await written.waitFor();
-    assert.equal(await written.getByRole('button',{name:'Play',exact:true}).isDisabled(), true);
+    await written.locator('canvas').waitFor();
+    assert.equal(await written.getByRole('button',{name:/^(Play|Pause)$/}).isDisabled(), false);
     await written.getByRole('button',{name:'Info'}).click();
     await written.getByRole('heading',{name:'Steps'}).waitFor();
     await page.keyboard.press('Escape');

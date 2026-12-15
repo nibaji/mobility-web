@@ -42,6 +42,7 @@ CI publishes the `test-results/` report, including rendered WebGL poses, the off
 | `src/instruction/GuidedStudio.tsx` and `src/playback/engine.ts` | Unified lesson and shared renderer-independent playback |
 | `public/theme.js` | Theme applied before the first paint |
 | `src/offline.ts` and `scripts/sw.template.js` | Service-worker registration, updates and offline shell |
+| `src/routine-moves/` | 3D poses and quality checks for the hidden daily-routine page (see [exercise validation](EXERCISE_VALIDATION.md#daily-routine-3d-moves)) |
 | `qa/` | Catalogue preview generation and Chromium verification |
 | `wrangler.jsonc` and `public/_headers` | Cloudflare Static Assets, routing and headers |
 

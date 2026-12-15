@@ -1,9 +1,9 @@
 import {
-  AmbientLight, BoxGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial,
+  AmbientLight, BoxGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Matrix4, Mesh, MeshStandardMaterial,
   PlaneGeometry, Scene, Vector3,
 } from 'three';
 import { createCameraFit } from '../three/camera.ts';
-import { addFloor, addMat } from '../three/equipment.ts';
+import { addFloor, addHeldProp, addMat, heldSize } from '../three/equipment.ts';
 import { addGuides } from '../three/guides.ts';
 import { buildInstructor, foreheadRest } from '../three/instructor.ts';
 import { openViewport } from '../three/viewport.ts';
@@ -18,7 +18,7 @@ const up = new Vector3(0, 1, 0);
 const wall = wallDepth / 100;
 const wandLength = .72;
 
-function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
+function placeEquipment(scene: Scene, pose: Pose, id: number) {
   const support = new MeshStandardMaterial({ color: 0x638679, roughness: .8 });
   const wood = new MeshStandardMaterial({ color: 0xa06f51, roughness: .74 });
 
@@ -80,14 +80,39 @@ function placeEquipment(scene: Scene, pose: Pose, id: MovementId) {
   }
 }
 
-function frameBounds(id: MovementId, stand: Pose) {
+// Places a held kettlebell or plate on each frame. Its across axis follows the shoulder line.
+function placeHeld(scene: Scene, setup: Pose) {
+  if (!setup.held) return;
+  const prop = addHeldProp(scene, setup.held.kind);
+  const x = new Vector3(), y = new Vector3(), z = new Vector3();
+  return (next: Pose) => {
+    prop.visible = Boolean(next.held);
+    if (!next.held) return;
+    y.set(...next.held.normal).normalize();
+    x.copy(toWorld(next.halves[1].arm[0])).sub(toWorld(next.halves[0].arm[0]));
+    x.addScaledVector(y, -x.dot(y));
+    if (x.lengthSq() < 1e-8) x.set(1, 0, 0).addScaledVector(y, -y.x);
+    x.normalize();
+    z.crossVectors(x, y);
+    prop.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+    prop.position.copy(toWorld(next.held.center));
+  };
+}
+
+function frameBounds(poseAt: (progress: number) => Pose, stand: Pose) {
   const min = new Vector3(Infinity, 0, Infinity);
   const max = new Vector3(-Infinity, 0, -Infinity);
   for (let i = 0; i <= 32; i++) {
-    const p = exercisePose(id, i / 32);
+    const p = poseAt(i / 32);
     for (const point of [p.crown, ...p.spine, ...p.halves.flatMap(({ arm, leg, foot }) => [...arm, ...leg, foot])]) {
       min.min(toWorld(point));
       max.max(toWorld(point));
+    }
+    if (p.held) {
+      const reach = p.held.kind === 'plate' ? heldSize.plate.radius : heldSize.kettlebell.reach;
+      const center = toWorld(p.held.center);
+      min.min(center.clone().subScalar(reach));
+      max.max(center.clone().addScalar(reach));
     }
   }
   min.x -= .125;
@@ -113,12 +138,20 @@ function frameBounds(id: MovementId, stand: Pose) {
 }
 
 export function createCatalogueScene(id: MovementId) {
-  const setup = exercisePose(id, 0);
-  const { min, max, center, corners } = frameBounds(id, setup);
+  return createPoseScene((progress) => exercisePose(id, progress), id);
+}
+
+// Builds a scene from any pose function. Catalogue exercises pass their own id (1-21) so the
+// instructor keeps its per-exercise hand and foot rules; routine moves pass an id of 100 or more
+// and are drawn from the pose's hand and foot hints instead.
+export function createPoseScene(poseAt: (progress: number) => Pose, id: number) {
+  const setup = poseAt(0);
+  const { min, max, center, corners } = frameBounds(poseAt, setup);
   const scene = new Scene();
   const floor = setup.floor ? addMat(scene, { minX: min.x - .04, maxX: max.x + .04, thickness: .014,
     halfWidth: Math.max(Math.abs(min.z), Math.abs(max.z)) + .045 }) : addFloor(scene);
   const equipment = placeEquipment(scene, setup, id);
+  const held = placeHeld(scene, setup);
   const instructor = buildInstructor();
   instructor.root.traverse((object) => {
     if (object instanceof Mesh) object.castShadow = true;
@@ -147,9 +180,10 @@ export function createCatalogueScene(id: MovementId) {
       const poseChanged = frame.progress !== previous?.progress;
       const guidesChanged = !previous || previous.guide !== frame.guide || Boolean(frame.guide && poseChanged);
       if (poseChanged) {
-        pose = exercisePose(id, frame.progress);
+        pose = poseAt(frame.progress);
         instructor.applyCatalogue(pose, id, pose.prop === 'wall' ? wall : undefined);
         equipment?.(pose);
+        held?.(pose);
       }
       if (guidesChanged) {
         const contacts = frame.guide === 'contacts' ? pose.contacts.map(toWorld) : [];

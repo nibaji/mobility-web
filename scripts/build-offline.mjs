@@ -16,7 +16,7 @@ const files = ['index.html','theme.js','manifest.webmanifest','icon-192.png','ic
   ...readdirSync(new URL('previews/',dist)).sort().map(name => 'previews/' + name)];
 const hash = createHash('sha256');
 for (const name of files) hash.update(name).update(readFileSync(new URL(name,dist)));
-// Precache the app shell and both 3D scene entry points for all lesson routes.
+// Precache the app shell and the 3D scene entry points for all lesson routes and routine moves.
 const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8'));
 const shellAssets = new Set();
 const visited = new Set();
@@ -30,6 +30,7 @@ function addStaticAssets(key) {
 Object.keys(manifest).filter(key => manifest[key].isEntry).forEach(addStaticAssets);
 addStaticAssets('src/bridge/three-scene.ts');
 addStaticAssets('src/exercises/three-scene.ts');
+addStaticAssets('src/routine-moves/three-scene.ts');
 const inputs = { cacheName: `mobility-shell-${id}-${hash.digest('hex').slice(0,12)}`, files: files.filter(name => !name.startsWith('assets/') || shellAssets.has(name)).map(name => '/' + name),
   lazyFiles: files.filter(name => name.startsWith('assets/') && !shellAssets.has(name)).map(name => '/' + name), };
 const template = await readFile(new URL('./sw.template.js',import.meta.url),'utf8');

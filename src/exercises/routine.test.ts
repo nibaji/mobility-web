@@ -40,12 +40,28 @@ test('the routine page is not a lesson, and the library never links to it', asyn
   assert.ok(!/routine|daily/i.test(library), 'The library must not link to the routine page');
 });
 
-test('every routine entry resolves, and exactly the six reused lessons have 3D so far', async () => {
+test('every routine entry resolves, and 3D comes from a reused lesson or a registered routine move', async () => {
   const { routineGroups } = await import('../routine-items.ts');
+  const { moves } = await import('../routine-moves/registry.ts');
+  const { activeStep } = await import('../instruction/guided-definition.ts');
   const entries = routineGroups.flatMap(({ entries }) => entries);
   assert.equal(new Set(entries.map(({ key }) => key)).size, entries.length, 'Entry keys must be unique');
   for (const entry of entries) {
     assert.ok(entry.purpose && entry.targets && entry.steps.length > 0, `${entry.name} lacks info`);
-    assert.equal(Boolean(entry.three), entry.lesson !== undefined, `${entry.name}: 3D only through a lesson for now`);
+    assert.equal(Boolean(entry.three), entry.lesson !== undefined || entry.key in moves, `${entry.name}: 3D only through a lesson or a registered move`);
+    if (entry.lesson !== undefined || !entry.three) continue;
+    const { instruction, presets } = entry.three;
+    assert.equal(entry.preview, `/previews/routine-${entry.key}.png`);
+    assert.equal(instruction.conventionalName, entry.name);
+    assert.equal(instruction.duration, moves[entry.key].duration);
+    assert.equal(presets, moves[entry.key].views);
+    assert.deepEqual(instruction.steps.map(({ cues }) => cues[0]), entry.steps);
+    assert.equal(instruction.safety, entry.caution ?? 'Stay in a comfortable range. Stop if you feel pain.');
+    for (const [index, step] of instruction.steps.entries()) assert.equal(activeStep(instruction, step.pose / instruction.duration), index);
   }
+  // The three sample moves have 3D; other registered moves join them without editing this test.
+  const written = new Set(entries.filter((entry) => entry.lesson === undefined && entry.three).map(({ key }) => key));
+  for (const key of ['arm-circles', 'standing-forward-fold', 'windshield-wipers-bent-knees']) assert.ok(written.has(key), `${key} lacks 3D`);
+  assert.equal(written.size, Object.keys(moves).length, 'Every registered move reaches the gallery');
+  assert.equal(entries.filter((entry) => entry.lesson !== undefined).length, 6);
 });

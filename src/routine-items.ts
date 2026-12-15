@@ -5,6 +5,9 @@ import type { GuidedInstruction } from './instruction/guided-definition';
 import type { ViewportLoader } from './instruction/GuidedViewport';
 import { presetsFor } from './exercises/camera-presets.ts';
 import { routine } from './routine.ts';
+import type { RoutineItem } from './routine.ts';
+import { moves, routinePose } from './routine-moves/registry.ts';
+import type { RoutineMove } from './routine-moves/registry.ts';
 import type { ViewPreset } from './three/view';
 
 // What the gallery needs to show a movement in 3D.
@@ -49,6 +52,32 @@ function lessonThree(id: number): RoutineThree {
   return three;
 }
 
+// A written move with a registered pose plays its steps evenly through one loop of the move.
+function moveThree(item: Extract<RoutineItem, { name: string }>, move: RoutineMove): RoutineThree {
+  const { duration } = move;
+  const span = duration / item.cues.length;
+  const steps = item.cues.map((cue, index) => ({
+    label: `Step ${index + 1}`, start: index ? index * span : 0, pose: index * span + span / 2, cues: [cue],
+  }));
+  const setup = routinePose(move, 0);
+  const equipment = [setup.floor && 'Mat', setup.held && (setup.held.kind === 'plate' ? 'Weight plate' : 'Kettlebell')]
+    .filter(Boolean).join(', ') || 'None';
+  const instruction: GuidedInstruction = {
+    conventionalName: item.name, purpose: item.purpose, equipment,
+    safety: item.caution ?? 'Stay in a comfortable range. Stop if you feel pain.',
+    reviewStatus: 'provisional', duration, steps,
+    checkpoints: [{ label: 'Starting position', time: 0 }, ...steps.map(({ label, pose }) => ({ label, time: pose })),
+      { label: 'Finish', time: duration }],
+    details: [{ label: 'What it targets', text: item.targets }],
+    dosage: 'The playback pace is for instruction. Keep every repetition slow and comfortable.',
+    references: [],
+  };
+  return { instruction, presets: move.views, guides, load: async () => {
+    const { openRoutineScene } = await import('./routine-moves/three-scene');
+    return (canvas, fail) => openRoutineScene(move, canvas, fail);
+  } };
+}
+
 export const routineGroups: readonly RoutineGroup[] = routine.map(({ name, items }) => ({
   name,
   entries: items.map((item): RoutineEntry => {
@@ -62,7 +91,9 @@ export const routineGroups: readonly RoutineGroup[] = routine.map(({ name, items
         caution: three.instruction.safety,
       };
     }
-    return { key: item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: item.name, purpose: item.purpose,
-      targets: item.targets, steps: item.cues, caution: item.caution };
+    const key = item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const move = moves[key];
+    return { key, name: item.name, purpose: item.purpose, targets: item.targets, steps: item.cues, caution: item.caution,
+      ...move && { preview: `/previews/routine-${key}.png`, three: moveThree(item, move) } };
   }),
 }));
