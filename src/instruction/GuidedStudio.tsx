@@ -62,7 +62,7 @@ function DemoControls({ engine, duration, ready }: { engine: PlaybackEngine; dur
   </div>;
 }
 
-function OrbitHandle({ adjust }: { adjust: (yaw: number, pitch: number, scale: number) => void }) {
+export function OrbitHandle({ adjust, className }: { adjust: (yaw: number, pitch: number, scale: number) => void; className?: string }) {
   const drag = useRef<{ id: number; x: number; y: number }>();
 
   useEffect(() => {
@@ -91,7 +91,7 @@ function OrbitHandle({ adjust }: { adjust: (yaw: number, pitch: number, scale: n
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* The pointer already ended. */ }
   }
 
-  return <button type="button" className={styles.orbit} tabIndex={-1} aria-label="Drag to rotate the 3D view" onPointerDown={start}>
+  return <button type="button" className={className ?? styles.orbit} tabIndex={-1} aria-label="Drag to rotate the 3D view" onPointerDown={start}>
     <Icon name="orbit" />
     <span>3D</span>
   </button>;

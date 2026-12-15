@@ -17,6 +17,9 @@ const paths: Record<string, ReactNode> = {
   orbit: rotationMark(),
   right: <path d="M4 12h15m-6-6 6 6-6 6"/>,
   left: <path d="M20 12H5m6 6-6-6 6-6"/>,
+  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v6" strokeWidth="2.2"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></>,
+  reset: <><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></>,
+  close: <path d="M6 6l12 12M18 6 6 18"/>,
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {
