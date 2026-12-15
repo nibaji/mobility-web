@@ -42,14 +42,28 @@ function Card({ entry, live, onPlay, onStop, onOpen }: {
     engine?.seek(0);
   }, [engine, live]);
 
+  // A slow first load can stall frames long enough for the engine to treat it as an interruption and pause.
+  // The user pressed play, so start the loop again once the scene is ready.
+  const wanted = useRef(false);
+  useEffect(() => { if (!live) wanted.current = false; }, [live]);
+  const onReady = useCallback(() => {
+    if (wanted.current && engine && engine.read().status !== 'playing') engine.playLoop();
+  }, [engine]);
+
   function toggle() {
     if (!engine) return;
     setMessage('');
     if (!live) {
+      wanted.current = true;
       onPlay(entry.key);
       engine.playLoop();
-    } else if (playing) engine.pause();
-    else engine.playLoop();
+    } else if (playing) {
+      wanted.current = false;
+      engine.pause();
+    } else {
+      wanted.current = true;
+      engine.playLoop();
+    }
   }
 
   const failed = useCallback(() => {
@@ -62,7 +76,7 @@ function Card({ entry, live, onPlay, onStop, onOpen }: {
     <div className={styles.stage}>
       {live && three && view && engine
         ? <GuidedViewport engine={engine} title={entry.name} view={view} load={three.load} adjust={noop} reset={noop}
-          onReady={noop} onFailure={failed} />
+          onReady={onReady} onFailure={failed} />
         : entry.preview
           ? <img src={entry.preview} width={320} height={180} alt="" loading="lazy" decoding="async" />
           : <span className={styles.soon}>3D demonstration coming</span>}
