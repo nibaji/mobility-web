@@ -136,7 +136,8 @@ try {
     const written = page.getByRole('dialog',{name:'Wrist circles'});
     await written.waitFor();
     await written.locator('canvas').waitFor();
-    assert.equal(await written.getByRole('button',{name:/^(Play|Pause)$/}).isDisabled(), false);
+    await written.getByRole('button',{name:'Pause',exact:true}).waitFor();
+    assert.equal(await written.getByRole('button',{name:'Pause',exact:true}).isDisabled(), false);
     await written.getByRole('button',{name:'Info'}).click();
     await written.getByRole('heading',{name:'Steps'}).waitFor();
     await page.keyboard.press('Escape');
