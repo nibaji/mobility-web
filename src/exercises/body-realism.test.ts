@@ -267,3 +267,20 @@ test('the head faces at right angles to its crown while looking up and down', ()
     }
   }
 });
+
+test('the sleeve ends in a rounded shoulder cap, not a cone', async () => {
+  const { sleeveProfile } = await import('../three/geometry.ts');
+  for (const tip of [-.16, -.12]) {
+    const profile = sleeveProfile(tip);
+    const full = profile.find(([offset]) => offset === -.04)!;
+    const widthAt = (share: number) => {
+      const target = tip + (-.04 - tip) * share;
+      const [lower, upper] = profile.filter(([offset]) => offset <= target).slice(-1).concat(profile.filter(([offset]) => offset >= target).slice(0, 1));
+      return lower[0] === upper[0] ? lower[1] : lower[1] + (upper[1] - lower[1]) * (target - lower[0]) / (upper[0] - lower[0]);
+    };
+    // A cone would be 25% wide a quarter of the way along; a rounded cap is already about 70%.
+    assert.ok(widthAt(.25) > .6 * full[1], `tip ${tip}: cap is only ${(widthAt(.25) / full[1] * 100).toFixed(0)}% wide a quarter of the way in`);
+    assert.ok(profile.every(([, width, depth], i) => i === 0 || width > 0 && depth > 0));
+    for (let i = 1; i < profile.length; i++) assert.ok(profile[i][0] > profile[i - 1][0]);
+  }
+});

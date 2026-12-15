@@ -1,6 +1,6 @@
 import { Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3 } from 'three';
 import type { Material } from 'three';
-import { limbSections, loftGeometry, sagittalSections, sectionResolution, writeSections } from './geometry.ts';
+import { limbSections, loftGeometry, sagittalSections, sectionResolution, sleeveProfile, writeSections } from './geometry.ts';
 import type { Profile, Section } from './geometry.ts';
 import type { Pose, Vec } from '../exercises/rig.ts';
 import { instructorMaterials } from './materials.ts';
@@ -85,7 +85,7 @@ export function buildInstructor() {
   const sides = [-1, 1].map((sign) => {
     const arm = loft(root, 'arm', materials.skin, upperArm.length + 1 + forearm.length);
     const leg = loft(root, 'leg', materials.leggings, upperLeg.length + 1 + lowerLeg.length);
-    const sleeve = loft(root, 'sleeve', materials.shirt, 5);
+    const sleeve = loft(root, 'sleeve', materials.shirt, sleeveProfile(-.16).length);
     const shoe = new Group();
     const hand = new Group();
     root.add(shoe, hand);
@@ -136,8 +136,7 @@ export function buildInstructor() {
         ...limbSections([[1, .028, .028]], shoulder, elbow),
         ...limbSections(forearm, elbow, wrist),
       ]);
-      writeSections(sleeve.geometry, limbSections([[-.16, 0, 0], [-.04, .050, .052],
-        [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]], shoulder, elbow));
+      writeSections(sleeve.geometry, limbSections(sleeveProfile(-.16), shoulder, elbow));
       shoe.position.set(ankle.x, 0, ankle.z);
       hand.position.set(wrist.x, 0, wrist.z);
     });
@@ -237,8 +236,7 @@ export function buildInstructor() {
         ...limbSections([[0, exercise === 8 ? .044 : .028, .034]], elbow, wrist),
         ...limbSections(exercise === 8 ? supportedForearm : forearm, elbow, wrist),
       ], 0, wall);
-      writeSections(sleeve.geometry, limbSections([[-.12, 0, 0], [-.04, .050, .052],
-        [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]], shoulder, elbow), 0, wall);
+      writeSections(sleeve.geometry, limbSections(sleeveProfile(-.12), shoulder, elbow), 0, wall);
 
       // The first half is the figure's right side, except when it lies on its back.
       const right = (i === 0) !== supine;

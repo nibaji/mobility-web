@@ -66,6 +66,15 @@ export function sagittalSections(profile: Profile, origin: Vector3, angle: numbe
   }));
 }
 
+// A shirt sleeve whose shoulder end is a rounded cap rather than a cone, so the shoulder does not look squared off.
+// `tip` is the inner end as a fraction of the upper arm; the cap reaches full size at -0.04.
+export function sleeveProfile(tip: number): [number, number, number][] {
+  const full = -.04;
+  const round = [.15, .4, .7].map((share) => [tip + (full - tip) * share, Math.sqrt(1 - (1 - share) ** 2)] as [number, number]);
+  return [[tip, 0, 0], ...round.map(([offset, scale]) => [offset, .050 * scale, .052 * scale] as [number, number, number]),
+    [full, .050, .052], [.17, .049, .048], [.32, .045, .043], [.34, .037, .037]];
+}
+
 export function limbSections(profile: Profile, from: Vector3, to: Vector3) {
   const delta = to.clone().sub(from);
   const direction = delta.clone().normalize();
