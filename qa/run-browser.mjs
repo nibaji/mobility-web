@@ -90,6 +90,18 @@ try {
     assert.match(await page.getByRole('button',{name:/^Appearance/}).getAttribute('aria-label'),/Dark$/);
     assert.equal(await page.getByRole('button',{name:'Reload to update'}).count(), 0);
     messages.push('PASS a single reload applies a new release and preserves appearance.');
+    await page.goto(`${base}/#library`);
+    await page.getByRole('heading',{name:'Neck mobility'}).waitFor();
+    assert.equal(await page.locator('a[href*="routine"]').count(), 0, 'The library links to the hidden routine page');
+    await page.goto(`${base}/#daily-routine`);
+    await page.getByRole('heading',{level:1,name:'Daily routine'}).waitFor();
+    assert.deepEqual(await page.getByRole('heading',{level:2}).allTextContents(), ['Standing dynamic','Standing stretches and lunges','Mat']);
+    assert.equal(await page.locator('meta[name="robots"][content^="noindex"]').count(), 1);
+    await page.locator('a[href="#exercise/09"]').click();
+    await page.getByRole('heading',{level:1,name:'Prone I, Y, T and W raises'}).waitFor();
+    await page.goto(`${base}/#library`);
+    assert.equal(await page.locator('meta[name="robots"]').count(), 0);
+    messages.push('PASS the hidden routine page opens by address only, asks search engines to skip it, and links to lessons.');
   } catch (error) {
     messages.push(`FAIL browser upgrade checks: ${error.message}`);
     if (page) await page.screenshot({path:resolve(reports,'browser-failure.png')}).catch(() => {});

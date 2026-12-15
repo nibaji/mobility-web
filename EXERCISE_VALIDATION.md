@@ -23,7 +23,7 @@ All modules remain **provisional**. The source references live with each exercis
 | 17 | Supported open-the-gate march | Animated alternative | Faces the support with both hands. Confirm intended lateral action and review hip rotation. |
 | 18 | Seated ankle circles | Animated | Review foot path in both directions and verify seated support. |
 | 19 | Supported heel and toe raises | Animated | Review the ball-of-foot and heel pivots, hip drift and both phases at a small scale. |
-| 20 | Opposite arm and leg reach | Animated alternative | Confirm CNTL abbreviation and review opposite-limb contacts and alignment. |
+| 20 | Bird dog | Animated alternative | Confirm CNTL abbreviation and review opposite-limb contacts and alignment. |
 | 21 | Prone W raise | Animated alternative | Confirm intended torso lift and shoulder rotation combination. |
 | 22 | Glute Bridge | Animated reference | Review range, dosage and agreement with [the bridge evidence notes](GLUTE_BRIDGE_EVIDENCE.md). |
 
@@ -46,3 +46,5 @@ Body checks read the rendered meshes for thumb side, kneeling, face-down and swi
 The Chromium suite saves WebGL captures for all 22 routes and alternate views. It verifies navigation, guide and camera controls, reduced-motion behaviour, WebGL failure and retry, and offline access after installation. The browser performance report identifies its rendering backend. These engineering checks do not establish clinical suitability. Physical-device operation and the nine unresolved chart interpretations require separate review.
 
 The geometry may flatten a rendered mesh against the floor or wall by at most 0.5 cm, standing in for soft tissue. Tests also keep hands out of the thighs and trunk and stop planted hands and the kneeling knee from sliding. They do not check the upper arm meeting the trunk near the shoulder or the chin meeting the top of the chest, where the simple meshes overlap by up to about 7 cm.
+
+The daily-routine page (`#daily-routine`) lists one person's own warm-up and stretch moves. Its short instructions are not sourced, animated or professionally reviewed. Only the six moves that reuse an existing lesson carry that lesson's sources and review status.

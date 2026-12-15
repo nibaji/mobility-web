@@ -4,7 +4,8 @@ import { BridgeStudio } from './bridge/BridgeStudio';
 import { ExerciseLesson } from './exercises/ExerciseLesson';
 import { exerciseGroups, exercises } from './catalogue';
 import type { Exercise } from './catalogue';
-import { exerciseHref, routeFromHash } from './navigation';
+import { exerciseHref, routeFromHash, routineHash } from './navigation';
+import { RoutinePage } from './RoutinePage';
 import { videoReferences } from './video-references';
 import { Icon } from './Icon';
 import styles from './app.module.css';
@@ -99,14 +100,16 @@ function App() {
   const hash = useSyncExternalStore(subscribeRoute, () => window.location.hash);
   const route = routeFromHash(hash);
   const exercise = route ? exercises.find(({ id }) => id === route.id) : undefined;
-  const exerciseId = exercise?.id;
-  const lastExerciseId = useRef(exerciseId);
+  const routinePage = hash === routineHash;
+  // The library keeps its scroll position while a lesson or the routine page is open.
+  const screen = routinePage ? 'routine' : exercise?.id;
+  const lastScreen = useRef(screen);
   const libraryScroll = useRef(0);
   const main = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState(loadTheme);
 
   function saveLibraryScroll() {
-    if (!routeFromHash(window.location.hash)) libraryScroll.current = window.scrollY;
+    if (!routeFromHash(window.location.hash) && window.location.hash !== routineHash) libraryScroll.current = window.scrollY;
   }
 
   useEffect(() => {
@@ -116,22 +119,22 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (exerciseId !== undefined) return;
+    if (screen !== undefined) return;
     window.addEventListener('scroll', saveLibraryScroll, { passive: true });
     return () => window.removeEventListener('scroll', saveLibraryScroll);
-  }, [exerciseId]);
+  }, [screen]);
 
   useLayoutEffect(() => {
-    if (exerciseId === lastExerciseId.current) return;
-    lastExerciseId.current = exerciseId;
-    if (exerciseId === undefined) {
+    if (screen === lastScreen.current) return;
+    lastScreen.current = screen;
+    if (screen === undefined) {
       window.scrollTo(0, libraryScroll.current);
     } else {
       window.scrollTo(0, 0);
     }
     const destination = main.current?.querySelector('h1') ?? main.current;
     destination?.focus({ preventScroll: true });
-  }, [exerciseId]);
+  }, [screen]);
 
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: dark)');
@@ -171,8 +174,9 @@ function App() {
         </button>
       </div>
     </header>
-    <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise ? undefined : 'Exercise library'}>
-      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} /> : <Library onLeave={saveLibraryScroll} />}
+    <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise || routinePage ? undefined : 'Exercise library'}>
+      {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} />
+        : routinePage ? <RoutinePage /> : <Library onLeave={saveLibraryScroll} />}
     </main>
     <footer className={styles.footer}>
       <p>General exercise instruction, not medical advice. Check with a clinician first if you have a recent injury or surgery, are pregnant, or have dizziness, numbness or a bone or joint condition.</p>

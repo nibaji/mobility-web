@@ -208,7 +208,7 @@ export const content: Record<MovementId, Content> = {
     views: ['side','front'], sources: [rocks], safety: balanceSafety,
   },
   20: {
-    name: 'Opposite arm and leg reach', alternative: 'Bird dog is shown as a conventional opposite-limb exercise. The abbreviation CNTL is unconfirmed.',
+    name: 'Bird dog', alternative: 'Bird dog, a conventional opposite-arm and opposite-leg exercise, is shown. The chart abbreviation CNTL is unconfirmed.',
     purpose: 'Learn to hold the trunk steady while opposite limbs move.', equipment: 'Mat.',
     setup: ['Start on hands and knees with your gaze down between your hands.', 'Put your hands beneath your shoulders and knees beneath your hips.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
     beats: [['Reach opposite limbs','Reach one arm forward and the opposite leg back as far as your hips stay level, without arching your lower back.',.25],['Return and switch','Place your hand and knee down, then reach with the other pair.',.75]],

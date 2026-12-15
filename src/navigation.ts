@@ -8,3 +8,6 @@ export function routeFromHash(hash: string): { id: number } | undefined {
 }
 
 export const exerciseHref = (id: number) => `#exercise/${String(id).padStart(2, '0')}`;
+
+// A page for a personal routine. Nothing links to it, so it opens only from its address.
+export const routineHash = '#daily-routine';

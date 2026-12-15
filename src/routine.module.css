@@ -1,0 +1,14 @@
+.page { display: grid; gap: var(--space-6); padding-top: var(--space-4); max-width: 48rem; }
+.page h1 { font: var(--font-3xl)/1.1 var(--serif); margin: 0; }
+.page h1:focus { outline: none; }
+.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--touch); color: var(--ink); text-decoration: none; font-weight: 600; }
+.note { margin: 0; color: var(--muted); }
+.section h2 { font-size: clamp(var(--font-2xl), 2.5vw, var(--font-3xl)); margin: 0 0 var(--space-3); }
+.section > ul { display: grid; gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
+.item { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: var(--space-3) var(--space-4); }
+.item h3 { margin: 0 0 var(--space-1); font-size: var(--font-md); }
+.item p { margin: 0 0 var(--space-2); color: var(--muted); }
+.item a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--ink); font-weight: 600; }
+.cues { margin: 0; padding-left: var(--space-5); color: var(--ink); }
+.cues li { margin: var(--space-1) 0; }
+.caution { margin: var(--space-2) 0 0; font-size: var(--font-sm); }
