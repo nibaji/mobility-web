@@ -36,7 +36,8 @@ export type HandMode = 'hang' | 'floor' | 'wrap' | 'open';
 //   toes:  ball of the foot down, heel lifted; `foot` is the toe point on the floor.
 export type FootMode = 'flat' | 'kneel' | 'free' | 'toes';
 // A prop held in the hands. `normal` is the plate's face direction, or the kettlebell's body-to-handle direction.
-export interface HeldProp { kind: 'kettlebell' | 'plate'; center: Vec; normal: Vec }
+// `radius` (cm) draws a smaller or larger plate than the default; it stays the same for the whole move.
+export interface HeldProp { kind: 'kettlebell' | 'plate'; center: Vec; normal: Vec; radius?: number }
 // Optional explicit hand orientation for one half on the generic path: the direction the fingers
 // point and the direction the palm faces. It replaces the HandMode orientation (wrist circles,
 // palms turned up, hands on the hips); the mode still seats a 'floor' hand.

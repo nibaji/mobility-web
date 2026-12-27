@@ -4,8 +4,8 @@ import type { Half, Pose, Vec } from '../exercises/rig.ts';
 import { rotateZ, routineViews } from './common.ts';
 import type { RoutineMove } from './registry.ts';
 import { butterfly, ninetyLiftOff, ninetySwitch } from './mat-seated.ts';
-import { childToCobra, kneelingSideBend, recliningHero } from './mat-kneeling.ts';
-import { crossBodyPull, figureFour, legRaisePull, straightWipers } from './mat-supine.ts';
+import { childToCobra, kneelingSideBend, recliningHero, wideKneeRocks } from './mat-kneeling.ts';
+import { figureFour, figureFourRotation, pullAndCrossOver, straightWipers } from './mat-supine.ts';
 
 // Lying on the back as in the catalogue's floor drills (src/exercises/floor.ts): joint centres
 // 9 cm above the mat, head toward +z, the hips at z = -28 and the shoulders at z = 23.
@@ -53,15 +53,18 @@ function windshieldWipers(p: number): Pose {
   return pose;
 }
 
+// Shows the width of the knees and the travel of the hips together.
+const frontHigh = { id: 'front-high', label: 'High front view', yaw: 55, elevation: 50 };
+
 export const mat: readonly RoutineMove[] = [
   { key: 'windshield-wipers-bent-knees', duration: 9000, pose: windshieldWipers, still: .25,
     views: [routineViews.fromFeet, routineViews.overhead, routineViews.side] },
-  { key: 'lying-leg-raise-and-knee-to-chest-pull', duration: 20000, pose: legRaisePull, still: .3,
-    views: [routineViews.side, routineViews.oblique, routineViews.overhead] },
-  { key: 'lying-cross-body-knee-pull', duration: 20000, pose: crossBodyPull, still: .28,
-    views: [routineViews.fromFeet, routineViews.overhead, routineViews.side] },
+  { key: 'lying-leg-raise-knee-pull-and-cross-over', duration: 28000, pose: pullAndCrossOver, still: .325,
+    views: [routineViews.oblique, routineViews.overhead, routineViews.side, routineViews.fromFeet] },
   { key: 'figure-four-stretch', duration: 20000, pose: figureFour, still: .3,
     views: [routineViews.oblique, routineViews.side, routineViews.fromFeet] },
+  { key: 'figure-four-hip-rotation', duration: 24000, pose: figureFourRotation, still: .16,
+    views: [routineViews.fromFeet, routineViews.overhead, routineViews.oblique] },
   { key: 'windshield-wipers-straight-legs', duration: 9000, pose: straightWipers, still: .25,
     views: [routineViews.fromFeet, routineViews.overhead, routineViews.side] },
   { key: 'butterfly-stretch', duration: 12000, pose: butterfly, still: .3,
@@ -76,4 +79,6 @@ export const mat: readonly RoutineMove[] = [
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
   { key: 'child-s-pose-to-cobra-flow', duration: 14000, pose: childToCobra, still: .5,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
+  { key: 'wide-knee-hip-rocks', duration: 9000, pose: wideKneeRocks, still: .25,
+    views: [frontHigh, routineViews.side, routineViews.overhead] },
 ];

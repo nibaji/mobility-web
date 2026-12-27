@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { exercises } from '../catalogue.ts';
 import { routeFromHash, routineHash } from '../navigation.ts';
 import { routine } from '../routine.ts';
+import { routineVideos } from '../routine-videos.ts';
 
 test('the routine has three groups and every written move has one to three cues', () => {
   assert.deepEqual(routine.map(({ name }) => name), ['Standing dynamic', 'Standing stretches and lunges', 'Mat']);
@@ -64,4 +65,12 @@ test('every routine entry resolves, and 3D comes from a reused lesson or a regis
   for (const key of ['arm-circles', 'standing-forward-fold', 'windshield-wipers-bent-knees']) assert.ok(written.has(key), `${key} lacks 3D`);
   assert.equal(written.size, Object.keys(moves).length, 'Every registered move reaches the gallery');
   assert.equal(entries.filter((entry) => entry.lesson !== undefined).length, 6);
+});
+
+test('videos belong to real moves, use https, and only the full neck roll is left without one', async () => {
+  const { routineGroups } = await import('../routine-items.ts');
+  const entries = routineGroups.flatMap(({ entries }) => entries);
+  for (const key of Object.keys(routineVideos)) assert.ok(entries.some((entry) => entry.key === key), `No move for video ${key}`);
+  for (const entry of entries) if (entry.video) assert.match(entry.video.url, /^https:\/\//);
+  assert.deepEqual(entries.filter((entry) => !entry.video).map((entry) => entry.key), ['neck-circles']);
 });

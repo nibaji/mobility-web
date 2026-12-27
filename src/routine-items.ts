@@ -1,4 +1,7 @@
 import { exercises } from './catalogue.ts';
+import { videoReferences } from './video-references.ts';
+import { routineVideos } from './routine-videos.ts';
+import type { RoutineVideo } from './routine-videos.ts';
 import { cameraPresets as bridgePresets } from './bridge/three-view.ts';
 import type { Overlay } from './instruction/definition';
 import type { GuidedInstruction } from './instruction/guided-definition';
@@ -26,6 +29,7 @@ export interface RoutineEntry {
   steps: readonly string[];
   caution?: string;
   lesson?: number;
+  video?: RoutineVideo;
   preview?: string;
   three?: RoutineThree;
 }
@@ -78,6 +82,13 @@ function moveThree(item: Extract<RoutineItem, { name: string }>, move: RoutineMo
   } };
 }
 
+function withVideo(entry: RoutineEntry): RoutineEntry {
+  const lesson = entry.lesson === undefined ? undefined : videoReferences[entry.lesson];
+  return { ...entry, video: lesson
+    ? { url: lesson.url, title: lesson.title, source: lesson.publisher, note: lesson.note }
+    : routineVideos[entry.key] };
+}
+
 export const routineGroups: readonly RoutineGroup[] = routine.map(({ name, items }) => ({
   name,
   entries: items.map((item): RoutineEntry => {
@@ -95,5 +106,5 @@ export const routineGroups: readonly RoutineGroup[] = routine.map(({ name, items
     const move = moves[key];
     return { key, name: item.name, purpose: item.purpose, targets: item.targets, steps: item.cues, caution: item.caution,
       ...move && { preview: `/previews/routine-${key}.png`, three: moveThree(item, move) } };
-  }),
+  }).map(withVideo),
 }));

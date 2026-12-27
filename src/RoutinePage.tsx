@@ -30,7 +30,7 @@ function Card({ entry, live, onPlay, onStop, onOpen }: {
 }) {
   const { three } = entry;
   const engine = useMemo(() => three && new PlaybackEngine(three.instruction.duration), [three]);
-  const view = useMemo(() => three && presetView(three.presets[0]), [three]);
+  const [camera, setCamera] = useState(() => three && presetView(three.presets[0]));
   const subscribe = useCallback((listener: () => void) => engine?.subscribe(listener) ?? noop, [engine]);
   const playing = useSyncExternalStore(subscribe, () => engine?.read().status === 'playing');
   const [message, setMessage] = useState('');
@@ -40,7 +40,13 @@ function Card({ entry, live, onPlay, onStop, onOpen }: {
     if (live) return;
     engine?.pause();
     engine?.seek(0);
-  }, [engine, live]);
+    if (three) setCamera(presetView(three.presets[0]));
+  }, [engine, live, three]);
+
+  const reset = useCallback(() => { if (three) setCamera(presetView(three.presets[0])); }, [three]);
+  const adjust = useCallback((yaw: number, pitch: number, scale: number) => {
+    setCamera((view) => view && adjustCamera(view, yaw, pitch, scale));
+  }, []);
 
   // A slow first load can stall frames long enough for the engine to treat it as an interruption and pause.
   // The user pressed play, so start the loop again once the scene is ready.
@@ -74,8 +80,8 @@ function Card({ entry, live, onPlay, onStop, onOpen }: {
 
   return <li className={styles.card}>
     <div className={styles.stage}>
-      {live && three && view && engine
-        ? <GuidedViewport engine={engine} title={entry.name} view={view} load={three.load} adjust={noop} reset={noop}
+      {live && three && camera && engine
+        ? <GuidedViewport engine={engine} title={entry.name} view={camera} load={three.load} adjust={adjust} reset={reset}
           onReady={onReady} onFailure={failed} />
         : entry.preview
           ? <img src={entry.preview} width={320} height={180} alt="" loading="lazy" decoding="async" />
@@ -83,6 +89,10 @@ function Card({ entry, live, onPlay, onStop, onOpen }: {
       {three && <button type="button" className={styles.cardPlay} aria-label={`${live && playing ? 'Pause' : 'Play'} preview of ${entry.name}`} onClick={toggle}>
         <Icon name={live && playing ? 'pause' : 'play'} />
       </button>}
+      {/* Turning a still card brings its 3D view up first, paused. */}
+      {three && <span onPointerDown={() => { if (!live) onPlay(entry.key); }}>
+        <OrbitHandle adjust={adjust} className={styles.orbit} />
+      </span>}
     </div>
     <button type="button" className={styles.open} onClick={() => onOpen(entry)}>
       <span>{entry.name}</span>
@@ -97,7 +107,6 @@ function Modal({ entry, onClose }: { entry: RoutineEntry; onClose: () => void })
   const [engine] = useState(() => three && new PlaybackEngine(three.instruction.duration));
   const [camera, setCamera] = useState(() => three && presetView(three.presets[0]));
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(three ? 'loading' : 'failed');
-  const [info, setInfo] = useState(false);
   const subscribe = useCallback((listener: () => void) => engine?.subscribe(listener) ?? noop, [engine]);
   const playing = useSyncExternalStore(subscribe, () => engine?.read().status === 'playing');
 
@@ -135,20 +144,18 @@ function Modal({ entry, onClose }: { entry: RoutineEntry; onClose: () => void })
           adjust={adjust} reset={reset} onReady={onReady} onFailure={onFailure} />}
         {ready && <OrbitHandle adjust={adjust} className={styles.orbit} />}
         <p className={ready ? styles.srOnly : styles.status} role="status">
-          {!three ? 'A 3D demonstration of this move has not been built yet. Open the info for the steps.'
+          {!three ? 'A 3D demonstration of this move has not been built yet. The steps are below.'
             : status === 'loading' ? 'Loading 3D demonstration…'
-              : status === 'failed' ? '3D is unavailable here. Open the info for the steps.' : '3D demonstration ready.'}
+              : status === 'failed' ? '3D is unavailable here. The steps are below.' : '3D demonstration ready.'}
         </p>
       </div>
       <div className={styles.controls}>
         <button type="button" className={styles.iconButton} disabled={!ready} aria-label={playing ? 'Pause' : 'Play'}
           onClick={() => playing ? engine?.pause() : engine?.playLoop()}><Icon name={playing ? 'pause' : 'play'} /></button>
         <button type="button" className={styles.iconButton} disabled={!ready} aria-label="Reset view" onClick={reset}><Icon name="reset" /></button>
-        <button type="button" className={styles.iconButton} aria-label="Info" aria-expanded={info} aria-controls="routine-info"
-          onClick={() => setInfo(!info)}><Icon name="info" /></button>
       </div>
       <p className={styles.help}>Drag, or hold the 3D handle and move a finger, to rotate. Scroll or pinch to zoom.</p>
-      <section id="routine-info" className={styles.info} hidden={!info} aria-label={`About ${entry.name}`}>
+      <section className={styles.info} aria-label={`About ${entry.name}`}>
         <h3>What it is for</h3>
         <p>{entry.purpose}</p>
         <h3>What it targets</h3>
@@ -156,6 +163,8 @@ function Modal({ entry, onClose }: { entry: RoutineEntry; onClose: () => void })
         <h3>Steps</h3>
         <ol>{entry.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         {entry.caution && <p className={styles.caution}>{entry.caution}</p>}
+        {entry.video && <p><a href={entry.video.url} target="_blank" rel="noopener noreferrer">Watch a video: {entry.video.title} ({entry.video.source}, opens in a new tab)</a></p>}
+        {entry.video?.note && <p className={styles.caution}>{entry.video.note}</p>}
         {entry.lesson !== undefined && <p><a href={exerciseHref(entry.lesson)}>Open the full guided lesson</a></p>}
       </section>
     </div>
@@ -188,7 +197,7 @@ export function RoutinePage() {
   return <div className={styles.page}>
     <nav aria-label="Routine navigation"><a className={styles.back} href="#library"><Icon name="left" /> Library</a></nav>
     <h1 tabIndex={-1}>Daily routine</h1>
-    <p className={styles.note}>Warm-up, stretch and mobility moves from one person’s daily routine, in three groups. Press play on a card for a 3D preview, or open a move for the 3D view, rotation and info. The short instructions are not sourced or reviewed, so keep every movement comfortable and stop if it hurts.</p>
+    <p className={styles.note}>Warm-up, stretch and mobility moves from one person’s daily routine, in three groups. Press play on a card for a 3D preview, or open a move for the 3D view, its description and a video. The short instructions are not sourced or reviewed, so keep every movement comfortable and stop if it hurts.</p>
     {routineGroups.map(({ name, entries }) => <section key={name} className={styles.section}>
       <h2>{name}</h2>
       <ul>{entries.map((entry) => <Card key={entry.key} entry={entry} live={liveKey === entry.key}

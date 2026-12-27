@@ -4,7 +4,7 @@ import type { Half, Pose, Side, Vec } from '../exercises/rig.ts';
 import { plantedFoot, routineViews, slerp, span, stance, standingHip } from './common.ts';
 import type { RoutineMove } from './registry.ts';
 import { deepSquatHipRotation, kettlebellSwing, plateAroundTheWorld, pryingSquat } from './sd-loaded.ts';
-import { ankleCircles, armsOutRotations, elbowCircles, hipCircles, neckCircles, wristCircles } from './sd-simple.ts';
+import { ankleCircles, oppositeArmCircles, elbowCircles, hipCircles, neckCircles, wristCircles } from './sd-simple.ts';
 
 // Arm circles: the arms rise out to the sides, circle forward three times from small to
 // larger, circle backward three times, then lower. Elbows stay straight and the trunk still.
@@ -51,8 +51,8 @@ export const standingDynamic: readonly RoutineMove[] = [
     views: [routineViews.oblique, routineViews.side, routineViews.front] },
   { key: 'elbow-circles', duration: 13000, pose: elbowCircles, still: .2,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
-  { key: 'arms-out-rotations-one-palm-up-and-one-down', duration: 12000, pose: armsOutRotations, still: .22,
-    views: [routineViews.front, routineViews.oblique, routineViews.side] },
+  { key: 'opposite-arm-circles', duration: 11000, pose: oppositeArmCircles, still: .2,
+    views: [routineViews.oblique, routineViews.side, routineViews.front] },
   { key: 'hip-circles', duration: 13000, pose: hipCircles, still: .1,
     views: [routineViews.oblique, routineViews.front, routineViews.side] },
   { key: 'neck-circles', duration: 14000, pose: neckCircles, still: .2,
@@ -65,6 +65,6 @@ export const standingDynamic: readonly RoutineMove[] = [
     views: [routineViews.front, routineViews.oblique, routineViews.side] },
   { key: 'prying-squat-with-weight-shifts', duration: 14000, pose: pryingSquat, still: .4,
     views: [routineViews.front, routineViews.oblique, routineViews.side] },
-  { key: 'plate-around-the-world', duration: 14000, pose: plateAroundTheWorld, still: .2,
+  { key: 'plate-around-the-world', duration: 12000, pose: plateAroundTheWorld, still: 0,
     views: [routineViews.oblique, routineViews.front, routineViews.side] },
 ];

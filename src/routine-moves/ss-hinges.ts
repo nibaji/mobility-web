@@ -60,70 +60,71 @@ export function toesInHinge(p: number): Pose {
 }
 
 // Single-leg airplane, on the right leg and then the left. Standing on one leg with the knee
-// soft, the figure hinges forward until the trunk is about 70 degrees from vertical while the
-// other leg lifts behind in line with it, arms out to the sides like wings. The chest turns
-// about 40 degrees toward the standing-leg side, returns, and the figure rises and puts the
-// foot down. The pelvis moves so the centre of mass stays over the middle of the standing foot.
-const plane = { lean: radians(70), turn: radians(40), legSpan: 82.6, freeKnee: radians(8) };
+// soft and the arms straight out in a T, the figure hinges forward until the trunk is about 75
+// degrees from vertical while the other leg lifts behind in line with it. The pelvis, chest,
+// arms and lifted leg then turn as one unit about the standing hip: open toward the lifted-leg
+// side until the hips are nearly stacked, back down past square to slightly closed, and square
+// again. The figure rises and puts the foot down. The standing hip moves so the centre of mass
+// stays over the middle of the standing foot, which never turns.
+const plane = { lean: radians(75), open: radians(70), close: radians(12), legSpan: 82.6, freeKnee: radians(6) };
 
 function airplaneSide(stand: Side, u: number): Pose {
-  const shiftOver = span(u, 0, .1) * (1 - span(u, .9, 1));
-  const lift = span(u, .06, .16) * (1 - span(u, .84, .94));
-  const hinge = span(u, .12, .36) * (1 - span(u, .7, .9));
-  const turn = span(u, .42, .52) * (1 - span(u, .6, .7));
+  const shiftOver = span(u, 0, .08) * (1 - span(u, .92, 1));
+  const lift = span(u, .04, .13) * (1 - span(u, .88, .97));
+  const wings = span(u, .01, .15) * (1 - span(u, .85, .99));
+  const hinge = span(u, .08, .265) * (1 - span(u, .715, .9));
+  const open = span(u, .275, .43) * (1 - span(u, .46, .64));
+  const close = span(u, .46, .64) * (1 - span(u, .65, .71));
   const lean = plane.lean * hinge;
   const axis: Vec = [0, Math.cos(lean), Math.sin(lean)];
-  const chestFront0: Vec = [0, -Math.sin(lean), Math.cos(lean)];
-  // Turning toward the stance side: about the trunk axis, the chest front turns toward the stance side.
-  const angle = -stand * plane.turn * turn;
+  // Opening turns the front of the body toward the lifted-leg side, which raises that hip and shoulder.
+  const angle = -stand * (plane.open * open - plane.close * close);
+  // The one left-right axis shared by the hips, the shoulders and the arms.
   const lateral = rotate([1, 0, 0], axis, angle);
-  const front = rotate(chestFront0, axis, angle);
+  const front = rotate([0, -Math.sin(lean), Math.cos(lean)], axis, angle);
   const freeSide = -stand as Side;
-  const wings = span(u, .1, .3) * (1 - span(u, .74, .9));
   const index = (side: Side) => side < 0 ? 0 : 1;
   const make = ([dx, , dz]: Vec): Pose => {
     const stanceFoot = plantedFoot(stand);
     const freeFoot = plantedFoot(freeSide);
-    // Hip height follows the stance leg, which keeps a soft knee.
-    const stanceHipX = dx + stand * stance.hipHalfWidth;
-    const horizontal = Math.hypot(stanceHipX - stanceFoot.ankle[0], dz);
+    // The standing hip is the pivot: its height follows the stance leg, which keeps a soft knee.
+    const pivotX = dx + stand * stance.hipHalfWidth;
+    const horizontal = Math.hypot(dx, dz);
     const legSpan = stance.legSpan + (plane.legSpan - stance.legSpan) * shiftOver;
-    const hip: Vec = [dx, stance.ankleHeight + Math.sqrt(legSpan ** 2 - horizontal ** 2), dz];
-    const spine = sagittalSpine(hip, lean, 0);
+    const pivot: Vec = [pivotX, stance.ankleHeight + Math.sqrt(legSpan ** 2 - horizontal ** 2), dz];
+    const pelvis = add(pivot, scale(lateral, freeSide * stance.hipHalfWidth));
+    const spine = sagittalSpine(pelvis, lean, 0);
     const chest = spine.at(-1)!;
-    const pose = body((side: Side): Half => {
+    return body((side: Side): Half => {
       const shoulder = add(chest, scale(lateral, side * stance.shoulderHalfWidth));
-      const hang = hangingArm(shoulder, side);
-      // Wings: out to the side, a little back toward the hips, elbows soft.
       const out = scale(lateral, side);
-      const wing = linked(shoulder, add(out, scale(axis, -.18)), add(out, add(scale(axis, -.12), scale(front, -.08))),
-        lengths.upper, lengths.fore);
-      const arm = blendLimb(hang, wing, wings, shoulder);
-      const joint = add(hip, [side * stance.hipHalfWidth, 0, 0]);
+      const wing = linked(shoulder, out, out, lengths.upper, lengths.fore);
+      const arm = blendLimb(hangingArm(shoulder, side), wing, wings, shoulder);
+      const joint = add(pelvis, scale(lateral, side * stance.hipHalfWidth));
       if (side === stand) {
         return { arm, leg: reach(joint, stanceFoot.ankle, forward, lengths.thigh, lengths.shin), foot: stanceFoot.foot };
       }
-      // The free leg first bends a little to lift the foot, then swings back in line with the trunk.
+      // The free leg first bends a little to lift the foot, then swings back in line with the
+      // trunk and turns with the pelvis: its knee bends about the pelvis's own axis.
       const planted = reach(joint, freeFoot.ankle, forward, lengths.thigh, lengths.shin);
-      const thighDir: Vec = [0, -Math.cos(lean), -Math.sin(lean)];
+      const thighDir = scale(axis, -1);
       const kneeBend = radians(25) * lift * (1 - hinge) + plane.freeKnee * hinge;
-      const shinDir = rotate(thighDir, [1, 0, 0], kneeBend);
-      const air = linked(joint, thighDir, shinDir, lengths.thigh, lengths.shin);
+      const air = linked(joint, thighDir, rotate(thighDir, lateral, kneeBend), lengths.thigh, lengths.shin);
       const leg = lift > 0 ? blendLimb(planted, air, lift, joint) : planted;
       return { arm, leg, foot: along(leg[2], [0, -.17, 1], stance.footLength) };
     }, spine, axis, front, [[stanceFoot.ankle[0], 0, 4]], [0, 0, 0]);
-    return pose;
   };
   const target = plantedFoot(stand).ankle;
   const pose = balance(make, [(target[0] - stand) * shiftOver, .4 + 3.6 * shiftOver]);
-  // Free foot: level and forward on the floor, relaxing to a right angle with the shin as it lifts.
+  // Free foot: level and forward on the floor; lifted, its toes point where the pelvis faces.
   const free = pose.halves[index(freeSide)].leg;
   const shin = unit(sub(free[2], free[1]));
-  const natural = unit(add(unit(across([0, -1, 0], shin)), scale(shin, .27)));
+  const natural = unit(add(unit(across(front, shin)), scale(shin, .27)));
   const footAim = slerp([0, 0, 1], natural, lift);
   pose.feet = stand < 0 ? ['flat', lift > 0 ? 'free' : 'flat'] : [lift > 0 ? 'free' : 'flat', 'flat'];
   pose.footAims = stand < 0 ? [undefined, footAim] : [footAim, undefined];
-  // Hands: palms toward the thighs while hanging, palms toward the floor as wings.
+  // Hands in line with the forearms: palms toward the thighs while hanging, and facing the way the
+  // chest faces in the T, so they face the floor when the hinged trunk is square.
   pose.hands = ['hang', 'hang'];
   pose.handAims = pose.halves.map(({ arm }, i): HandAim => {
     const side: Side = i === 0 ? -1 : 1;

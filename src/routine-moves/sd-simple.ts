@@ -1,5 +1,5 @@
 // Standing dynamic moves without equipment (registered in standing-dynamic.ts): wrist, elbow,
-// hip, neck and ankle circles and arms-out rotations. Centimetres, y up, the figure faces +z.
+// opposite arm, hip, neck and ankle circles. Centimetres, y up, the figure faces +z.
 import { add, along, forward, lengths, linked, scale, sub, unit, up } from '../exercises/rig.ts';
 import type { Limb, Pose, Side, Vec } from '../exercises/rig.ts';
 import { slerp, span, stance, standingHip } from './common.ts';
@@ -124,44 +124,52 @@ function elbowCircles(p: number): Pose {
   });
 }
 
-// Arms-out rotations: the arms rise out to the sides; one arm turns out at the shoulder until the
-// palm faces up while the other turns in until the palm faces back, then they swap, twice through.
-// The elbows stay straight, so the turn shows in the hands and the creases of the elbows.
-export const rotationRange = { out: 150 * deg, in: -65 * deg };
-export function armTurn(p: number, side: Side) {
-  const raised = span(p, 0, .1) * (1 - span(p, .9, 1));
-  const phase = 2 * Math.PI * 2 * ramped(p, .1, .9, .08);
-  const t = Math.min(1, Math.max(0, (p - .1) / .8));
-  const amount = span(t, 0, .1) * (1 - span(t, .9, 1));
-  const middle = (rotationRange.out + rotationRange.in) / 2, swing = (rotationRange.out - rotationRange.in) / 2;
-  // The right arm (side -1) turns out first.
-  return { raised, turn: amount * (middle - side * swing * Math.sin(phase)) };
+// Opposite arm circles: long arms swing in big circles beside the body, one forward and over like
+// front crawl while the other goes backward and over like backstroke. The second arm sets off a
+// quarter turn after the first, so the hands pass opposite each other: when one is high in front the
+// other is low behind. After two turns both come to rest at the sides and swap directions.
+export const oppositeCircle = {
+  turns: 2,
+  /** Loop share of one direction's circling per arm, and the second arm's delay (a quarter turn at full speed). */
+  length: .425, delay: .425 / 2 * (1 - .1) / 4, ease: .1,
+  /** Sideways angle of the arm: narrow in front, wider behind, where a shoulder only extends about 50 degrees. */
+  front: .14, behind: 38 * deg,
+};
+
+/** Arm angle in radians from hanging: positive forward and up. The forward arm of each half of the loop sets off first. */
+export function oppositeAngle(p: number, side: Side) {
+  const { turns, length, delay, ease } = oppositeCircle;
+  const second = p >= .5, start = second ? .515 : .015;
+  const ahead = (side < 0) !== second;
+  const from = start + (ahead ? 0 : delay);
+  return (ahead ? 1 : -1) * 2 * Math.PI * turns * ramped(p, from, from + length, ease);
 }
 
-function armsOutRotations(p: number): Pose {
+/** Direction of a long arm at `angle`, swinging wide of the body as it passes behind. */
+function swingDirection(side: Side, angle: number): Vec {
+  const behind = Math.max(0, -Math.sin(angle)) ** 2;
+  const out = oppositeCircle.front + (oppositeCircle.behind - oppositeCircle.front) * behind;
+  return [side * Math.sin(out), -Math.cos(angle) * Math.cos(out), Math.sin(angle) * Math.cos(out)];
+}
+
+function oppositeArmCircles(p: number): Pose {
   const hip: Vec = [0, standingHip, 0];
   return assemble({
-    spine: level(hip), chest: upright, head: up, hands: ['open', 'open'], feet: ['flat', 'flat'],
+    spine: level(hip), chest: upright, head: up, hands: ['hang', 'hang'], feet: ['flat', 'flat'],
     legs: plantedLegs(hip, upright),
     arms: (side, shoulder) => {
-      const { raised, turn } = armTurn(p, side);
-      const upper = add(unit([side, 0, .16]), [0, .02, 0]);
-      // The elbow stays soft (about 15 degrees), bending toward the palm, so the forearm lifts as
-      // the palm turns up and drops back as it turns down: the shoulder's turn shows in the arm.
-      const fore = add(scale(unit(upper), Math.cos(15 * deg)), scale(palmFacing(turn), Math.sin(15 * deg)));
-      return linked(shoulder, slerp([side * .1, -1, 0], upper, raised),
-        slerp([side * .17, -1, .06], fore, raised), lengths.upper, lengths.fore);
+      const angle = oppositeAngle(p, side);
+      // The shoulder blade lifts the shoulder 2 cm as the arm goes overhead.
+      const raised = add(shoulder, [0, 1 - Math.cos(angle), 0]);
+      return linked(raised, swingDirection(side, angle), swingDirection(side, angle + 5 * deg), lengths.upper, lengths.fore);
     },
+    // The palm faces in toward the body all the way round.
     handAims: (side, arm) => {
-      const { raised, turn } = armTurn(p, side);
       const fingers = unit(sub(arm[2], arm[1]));
-      return { fingers, palm: across(slerp([-side, 0, 0], palmFacing(turn), raised), fingers) };
+      return { fingers, palm: across([-side, 0, 0], fingers) };
     },
   });
 }
-
-/** Turning out carries the palm of an arm held out to the side from down through forward to up; turning in, back. */
-const palmFacing = (turn: number): Vec => add(scale([0, -1, 0], Math.cos(turn)), scale(forward, Math.sin(turn)));
 
 // Hip circles: feet shoulder-width and flat, hands on the hips, knees soft. The pelvis draws a
 // level circle three times one way and three times the other; the chest stays nearly still over
@@ -274,4 +282,4 @@ function ankleAim(side: Side, leg: Limb, lift: number, circle: { angle: number; 
   return unit(add(add(scale(base, 1), scale(across(scale(lower, -1), base), Math.tan(flex))), scale(across(medial, base), Math.tan(roll))));
 }
 
-export { wristCircles, elbowCircles, armsOutRotations, hipCircles, neckCircles };
+export { wristCircles, elbowCircles, oppositeArmCircles, hipCircles, neckCircles };

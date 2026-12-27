@@ -3,7 +3,6 @@
 // world. Centimetres, y up, the standing figure faces +z, `halves[0]` (side -1) is its right.
 import { add, along, forward, lengths, linked, midpoint, reach, scale, sub, unit, up } from '../exercises/rig.ts';
 import type { HandAim, Limb, Pose, Side, Vec } from '../exercises/rig.ts';
-import { heldSize } from '../three/equipment.ts';
 import { slerp as slerpDir, span, stance } from './common.ts';
 import { across, assemble, at, foot, frame, plantedLeg, rotate } from './sd-kit.ts';
 import type { Frame } from './sd-kit.ts';
@@ -129,20 +128,65 @@ function prayer(side: Side, shoulder: Vec, chest: Vec, f: Frame): { arm: Limb; a
   return { arm, aim: { fingers, palm: across([-side, 0, 0], fingers) } };
 }
 
-// Deep squat hip rotation: sink into the deep squat with the hands together at the chest, let both
-// knees tip gently toward each other and back out twice, then stand.
-export const hipRotation = { inward: 14 * deg };
+// Deep squat hip rotation: in a deep squat with the feet wide and turned out, one hip at a time turns
+// inward until that knee rests on the floor in front of the midline, then the knee comes back up
+// over the foot; first the left, then the right. The other foot stays flat. The knee can only reach
+// the floor with the shin almost level, further than an ankle tips, so the foot of the moving leg
+// rolls onto its inner edge, which stays where it was planted. The pelvis turns a little toward the
+// other side and moves forward and slightly up to follow the knee; the hands counterbalance in front.
+export const hipDrop = {
+  footX: 27, toeOut: 24 * deg, hip: [0, 28, -15] as Vec, lean: 34 * deg,
+  /** Pelvis travel with the knee down: away from the moving side, up and forward. */
+  travel: [5, 4.5, 9] as Vec, yaw: 20 * deg, upright: 10 * deg,
+  /** Turn of the knee about the hip-ankle line that brings it to the floor, and the roll of the foot. */
+  turn: 71 * deg, roll: 58 * deg,
+  /** Half the width of the sole at its inner edge, about which the foot rolls. */
+  edge: 4.6,
+};
+
+/** How far each knee is lowered, 0..1, as [right, left]. Only one leaves its place at a time. */
+export const kneeDrop = (p: number): [number, number] => [
+  span(p, .5, .63) * (1 - span(p, .7, .83)), span(p, .16, .29) * (1 - span(p, .36, .49))];
+
 export function deepSquatHipRotation(p: number): Pose {
-  const depth = span(p, 0, .16) * (1 - span(p, .86, 1));
-  const tip = (t: number) => Math.sin(Math.PI * t) ** 2;
-  const rock = p > .2 && p < .82 ? tip(ramped(p, .2, .82, .1) * 2) : 0;
-  const body = squatBody({ depth, knees: hipRotation.inward * rock, sink: 1.5 * rock });
-  return assemble({
-    spine: body.spine, chest: body.frame, head: headOn(body.frame, 28 * deg * depth), hands: ['wrap', 'wrap'], feet: ['flat', 'flat'],
-    legs: body.legs,
-    arms: (side, shoulder) => prayer(side, shoulder, body.chest, body.frame).arm,
-    handAims: (side, arm) => prayer(side, arm[0], body.chest, body.frame).aim,
+  const depth = span(p, 0, .14) * (1 - span(p, .86, 1));
+  const drops = kneeDrop(p);
+  const toward = drops[1] - drops[0], amount = Math.abs(toward);
+  const back = span(depth, 0, .8), down = span(depth, .1, 1);
+  const hip = add([0, 88 + (hipDrop.hip[1] - 88) * down, hipDrop.hip[2] * back],
+    [-toward * hipDrop.travel[0], amount * hipDrop.travel[1], amount * hipDrop.travel[2]]);
+  const lean = hipDrop.lean * span(depth, 0, .9) - hipDrop.upright * amount;
+  const pelvis = frame(up, rotate(forward, up, -toward * hipDrop.yaw));
+  const chestAhead = rotate(forward, up, -toward * hipDrop.yaw * .6);
+  const axis = unit(add(scale(up, Math.cos(lean)), scale(chestAhead, Math.sin(lean))));
+  const chest = along(hip, axis, lengths.trunk);
+  const f = frame(axis, chestAhead);
+  const legs = ([-1, 1] as const).map((side, i) => {
+    const planted = foot(side, hipDrop.footX, hipDrop.toeOut);
+    const heading = unit([planted.toe[0] - planted.ankle[0], 0, planted.toe[2] - planted.ankle[2]]);
+    const medial: Vec = [-side * heading[2], 0, side * heading[0]];
+    const roll = hipDrop.roll * drops[i];
+    // The ankle swings over the inner edge of the sole, which stays on the floor.
+    const { ankleHeight } = stance;
+    const inward = hipDrop.edge * (1 - Math.cos(roll)) + ankleHeight * Math.sin(roll);
+    const height = ankleHeight * Math.cos(roll) + hipDrop.edge * Math.sin(roll);
+    const ankle = add([planted.ankle[0], height, planted.ankle[2]], scale(medial, inward));
+    const hipJoint = at(hip, pelvis, [side * stance.hipHalfWidth, 0, 0]);
+    const bend = rotate(heading, sub(ankle, hipJoint), side * hipDrop.turn * drops[i]);
+    const sole = add(scale(up, -Math.cos(roll)), scale(medial, -Math.sin(roll)));
+    return { leg: reach(hipJoint, ankle, bend, lengths.thigh, lengths.shin), foot: along(ankle, heading, stance.footLength), heading, sole };
   });
+  const moving = drops.map((drop) => drop > 0);
+  const pose = assemble({
+    spine: [hip, midpoint(hip, chest), chest], chest: f, head: headOn(f, 26 * deg * depth), hands: ['wrap', 'wrap'],
+    feet: [moving[0] ? 'free' : 'flat', moving[1] ? 'free' : 'flat'],
+    legs: (side) => legs[side < 0 ? 0 : 1],
+    arms: (side, shoulder) => prayer(side, shoulder, chest, f).arm,
+    handAims: (side, arm) => prayer(side, arm[0], chest, f).aim,
+    footAims: [moving[0] ? legs[0].heading : undefined, moving[1] ? legs[1].heading : undefined],
+  });
+  pose.soleAims = [moving[0] ? legs[0].sole : undefined, moving[1] ? legs[1].sole : undefined];
+  return pose;
 }
 
 // Prying squat with weight shifts: in the deep squat the elbows press against the insides of the
@@ -188,41 +232,69 @@ function pryArm(side: Side, shoulder: Vec, chest: Vec, f: Frame, leg: Limb, amou
 }
 
 // ---------------------------------------------------------------------------------------------
-// Plate around the world: the plate is held at its sides in front of the chest, pressed out and
-// up, then circled slowly in front of the body (over the head, out to one side, down in front of
-// the hips, out to the other side and back up), once each way, and returned to the chest. Hips and
-// feet stay still; the trunk leans a few degrees away from the plate to balance it.
-export const plateCircle = { centre: [0, 128, 44] as Vec, radius: 20, grip: heldSize.plate.radius * 100 + 1.8, wristBack: 4.5 };
+// Plate around the world: a halo. A small plate held at its sides circles close around the head,
+// from in front of the face past one ear, behind the neck and past the other ear, once each way.
+// The plate tips as it goes: it faces forward in front, lies over beside the head with the hand
+// nearer the head higher, and hangs behind the neck with the elbows up. Hips, trunk and head stay still.
+//
+// The path is a short Fourier series in the angle t around the head (0 in front, a quarter turn at
+// the figure's left), in centimetres from the point between the shoulders. The coefficients came
+// from a search that kept the plate, hands and forearms clear of the head, neck and shoulders and
+// the elbows and wrists within range. The left arm mirrors the right arm at -t.
+export const halo = {
+  /** A 24 cm plate, about 2.5 kg. A 45 cm plate cannot pass the head and shoulders on these arms. */
+  radius: 12, grip: 13.8, wristBack: 4.5,
+  // TABLE
+  /** Plate centre: x as [sin t, sin 3t]; y and z as [1, cos t, cos 2t]. */
+  x: [11.965, -5.936], y: [16.218, 5.156, -5.821], z: [2.529, 28.229, 5.501],
+  /** Plate attitude in radians: pitch as [1, cos t, cos 2t]; yaw and roll as [sin t, sin 2t]. */
+  pitch: [2.553, -1.653, -.246], yaw: [-.648, -.052], roll: [-.619, -.538],
+  /** Direction the right elbow points, as [1, cos t, sin t, cos 2t, sin 2t] for x, y and z. */
+  elbow: [[-1.746, 1.412, -2.263, -2.525, -.664],
+    [.631, -7.172, 2.943, 3.162, .727],
+    [.078, -1.592, -1.703, -1.502, .49]],
+  /** Lift of the right shoulder as [1, cos t, sin t]. */
+  lift: [.344, -.067, .359],
+  // END
+};
 
-export function platePath(p: number) {
-  const out = span(p, 0, .1) * (1 - span(p, .9, 1));
-  const way = p < .5 ? 1 : -1;
-  const angle = way * 2 * Math.PI * (p < .5 ? ramped(p, .1, .49, .12) : ramped(p, .51, .9, .12));
-  const onCircle = add(plateCircle.centre, [plateCircle.radius * Math.sin(angle), plateCircle.radius * Math.cos(angle), 0]);
-  return { out, onCircle, angle };
+const series = (weights: readonly number[], terms: readonly number[]) => weights.reduce((sum, weight, i) => sum + weight * terms[i], 0);
+
+/** Angle around the head: once toward the figure's left first, then once the other way. */
+export const haloAngle = (p: number) => 2 * Math.PI * (p < .5 ? ramped(p, .01, .49, .1) : -ramped(p, .51, .99, .1));
+
+/** Plate centre (from the chest point), the direction from the right hand to the left, and the face the fingers point along. */
+export function haloPlate(t: number) {
+  const even = [1, Math.cos(t), Math.cos(2 * t)], odd = [Math.sin(t), Math.sin(2 * t)];
+  const centre: Vec = [series(halo.x, [Math.sin(t), Math.sin(3 * t)]), series(halo.y, even), series(halo.z, even)];
+  const pitch = series(halo.pitch, even), yaw = series(halo.yaw, odd), roll = series(halo.roll, odd);
+  const lateral = rotate([Math.cos(roll), Math.sin(roll), 0], up, yaw);
+  const normal = across(rotate([0, Math.sin(pitch), Math.cos(pitch)], up, yaw), lateral);
+  return { centre, lateral, normal };
 }
 
 export function plateAroundTheWorld(p: number): Pose {
-  const { out, onCircle } = platePath(p);
+  const t = haloAngle(p);
   const hip: Vec = [0, stance.ankleHeight + 82.6, 0];
-  const atChest = add(hip, [0, lengths.trunk - 18, 27]);
-  const centre = add(atChest, scale(sub(onCircle, atChest), out));
-  const tilt = -.1 * (centre[0] / plateCircle.radius) * deg * 30;
-  const body = trunk(hip, 2 * deg * out, tilt);
-  const wrist = (side: Side): Vec => add(centre, [side * plateCircle.grip, 0, -plateCircle.wristBack]);
+  const body = trunk(hip, 0);
+  const { centre, lateral, normal } = haloPlate(t);
+  const plate = add(body.chest, centre);
   const pose = assemble({
     spine: body.spine, chest: body.frame, head: up, hands: ['wrap', 'wrap'], feet: ['flat', 'flat'],
     legs: (side) => {
       const { ankle, toe } = foot(side, 13, .15);
       return { leg: plantedLeg(at(hip, frame(up, forward), [side * stance.hipHalfWidth, 0, 0]), ankle, toe), foot: toe };
     },
-    arms: (side, shoulder) => reach(shoulder, wrist(side), [side, -1.2, -.4], lengths.upper, lengths.fore),
-    handAims: (side, arm) => {
-      const fingers = unit(add(sub(arm[2], arm[1]), [0, 0, .4]));
-      return { fingers, palm: across([-side, 0, 0], fingers) };
+    arms: (side, shoulder) => {
+      const own = -side * t;
+      const terms = [1, Math.cos(own), Math.sin(own), Math.cos(2 * own), Math.sin(2 * own)];
+      const [x, y, z] = halo.elbow.map((weights) => series(weights, terms));
+      const wrist = add(plate, add(scale(lateral, side * halo.grip), scale(normal, -halo.wristBack)));
+      return reach(add(shoulder, [0, series(halo.lift, terms), 0]), wrist, [-side * x, y, z], lengths.upper, lengths.fore);
     },
+    // The plate's edge lies in the palms, and the fingers point across it.
+    handAims: (side) => ({ fingers: normal, palm: scale(lateral, -side) }),
   });
-  pose.held = { kind: 'plate', center: centre, normal: forward };
+  pose.held = { kind: 'plate', center: plate, normal, radius: halo.radius };
   return pose;
 }
-

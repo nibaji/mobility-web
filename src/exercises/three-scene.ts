@@ -10,7 +10,7 @@ import { openViewport } from '../three/viewport.ts';
 import type { SceneFrame } from '../three/viewport.ts';
 import { exercisePose } from './movement.ts';
 import type { MovementId } from './movement.ts';
-import type { Pose, Vec } from './rig.ts';
+import type { HeldProp, Pose, Vec } from './rig.ts';
 import { wallDepth } from './upright.ts';
 
 const toWorld = (point: Vec) => new Vector3(...point).multiplyScalar(.01);
@@ -80,10 +80,12 @@ function placeEquipment(scene: Scene, pose: Pose, id: number) {
   }
 }
 
+const plateRadius = (held: HeldProp) => held.radius === undefined ? heldSize.plate.radius : held.radius / 100;
+
 // Places a held kettlebell or plate on each frame. Its across axis follows the shoulder line.
 function placeHeld(scene: Scene, setup: Pose) {
   if (!setup.held) return;
-  const prop = addHeldProp(scene, setup.held.kind);
+  const prop = addHeldProp(scene, setup.held.kind, plateRadius(setup.held));
   const x = new Vector3(), y = new Vector3(), z = new Vector3();
   return (next: Pose) => {
     prop.visible = Boolean(next.held);
@@ -109,7 +111,7 @@ function frameBounds(poseAt: (progress: number) => Pose, stand: Pose) {
       max.max(toWorld(point));
     }
     if (p.held) {
-      const reach = p.held.kind === 'plate' ? heldSize.plate.radius : heldSize.kettlebell.reach;
+      const reach = p.held.kind === 'plate' ? plateRadius(p.held) : heldSize.kettlebell.reach;
       const center = toWorld(p.held.center);
       min.min(center.clone().subScalar(reach));
       max.max(center.clone().addScalar(reach));

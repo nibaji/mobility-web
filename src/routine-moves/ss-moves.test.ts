@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { sub, unit } from '../exercises/rig.ts';
 import type { Pose, Vec } from '../exercises/rig.ts';
 import { moves, routinePose } from './registry.ts';
-import { bendAngle, centreOfMass, dot } from './ss-kit.ts';
+import { bendAngle, centreOfMass, cross, dot } from './ss-kit.ts';
 import { kneelKnee } from './ss-lunges.ts';
 import { openMove } from './ss-measure.ts';
 
@@ -92,19 +92,27 @@ function lunge(q: Pose, front: -1 | 1) {
   return { front: q.halves[index(front)].leg, back: q.halves[index(-front as -1 | 1)].leg, backFoot: q.feet![index(-front as -1 | 1)] };
 }
 
-test('low lunge: back knee on the mat, front shin near vertical, back hip extended, trunk upright', () => {
+test('low lunge: back knee stays off the floor, front shin near vertical, hips sink forward, trunk upright', () => {
+  const key = 'low-lunge-hip-flexor-stretch';
   for (const [p, front] of [[.25, -1], [.75, 1]] as const) {
-    const q = pose('low-lunge-hip-flexor-stretch', p);
+    const q = pose(key, p);
     const legs = lunge(q, front);
-    assert.ok(Math.abs(legs.back[1][1] - kneelKnee) < .3, `back knee on the mat at ${p}`);
+    // A long back leg on the ball of the foot, heel high.
     assert.equal(legs.backFoot, 'toes');
+    assert.ok(legs.back[2][1] > 10, `back heel up at ${p}`);
+    assert.ok(bendAngle(legs.back) < 30, `back leg long (${bendAngle(legs.back).toFixed(0)} degrees of knee bend) at ${p}`);
+    assert.ok(legs.front[2][2] - legs.back[2][2] > 90, `long stride at ${p}`);
     const shin = tipForward(legs.front[2], legs.front[1]);
-    assert.ok(Math.abs(shin) < 15, `front shin ${shin.toFixed(0)} degrees from vertical at ${p}`);
-    const thigh = tipForward(legs.back[1], legs.back[0]);
-    assert.ok(thigh > 12 && thigh < 30, `back thigh ${thigh.toFixed(0)} degrees forward of vertical at ${p}`);
+    assert.ok(Math.abs(shin) < 12, `front shin ${shin.toFixed(0)} degrees from vertical at ${p}`);
     assert.ok(angle(sub(q.spine.at(-1)!, q.spine[0]), up) < 8, `trunk upright at ${p}`);
-    // A long stride: the kneeling knee about a leg's length behind the front ankle.
-    assert.ok(legs.front[2][2] - legs.back[1][2] > 45, `stride at ${p}`);
+    // The pelvis tucks (top tips back) and sinks forward and down from the landed lunge.
+    assert.ok(q.spine.at(-1)![2] < q.spine[0][2] - 2, `pelvis tucked at ${p}`);
+    const landed = pose(key, p - .115).spine[0];
+    assert.ok(q.spine[0][2] - landed[2] > 5 && landed[1] - q.spine[0][1] > 4, `hips sink forward and down at ${p}`);
+  }
+  // The figure never kneels: neither knee comes near the floor at any point of the loop.
+  for (let i = 0; i <= 200; i++) {
+    for (const { leg } of pose(key, i / 200).halves) assert.ok(leg[1][1] > kneelKnee + 12, `knee ${leg[1][1].toFixed(1)} cm high at ${i / 200}`);
   }
 });
 
@@ -167,19 +175,69 @@ test('toes-in hamstring hinge: flat back hinge with soft knees, weight over the 
   assert.ok(com[2] > -3 && com[2] < 10, `centre of mass over the feet (z ${com[2].toFixed(1)})`);
 });
 
-test('single-leg airplane: balanced over the standing foot, free leg long behind, chest turns', () => {
-  for (const [p, stand] of [[.25, -1], [.75, 1]] as const) {
-    const q = pose('single-leg-airplane', p);
-    const stanceLeg = q.halves[index(stand)].leg;
-    const freeLeg = q.halves[index(-stand as -1 | 1)].leg;
-    const com = centreOfMass(q);
-    assert.ok(Math.abs(com[0] - stanceLeg[2][0]) < 3, `centre of mass over the standing foot sideways at ${p}`);
-    assert.ok(com[2] > stanceLeg[2][2] - 3 && com[2] < stanceLeg[2][2] + 12, `centre of mass over the standing foot at ${p}`);
-    assert.ok(bendAngle(stanceLeg) > 10 && bendAngle(stanceLeg) < 35, `standing knee soft at ${p}`);
-    assert.ok(bendAngle(freeLeg) < 15 && freeLeg[2][2] < -50 && freeLeg[2][1] > 40, `free leg long behind at ${p}`);
-    assert.equal(q.feet![index(-stand as -1 | 1)], 'free');
-    // The shoulder line turns open toward the standing-leg side.
-    const line = sub(q.halves[1].arm[0], q.halves[0].arm[0]);
-    assert.ok(angle(line, [1, 0, 0]) > 25, `chest turned at ${p}`);
+/** Signed degrees a left-right `line` has rolled about the trunk `axis` from level, positive when its +x end rises. */
+function roll(line: Vec, axis: Vec) {
+  const level: Vec = [1, 0, 0]; // The trunk leans straight forward, so +x is always across it.
+  const raised = cross(axis, level);
+  return degrees(Math.atan2(dot(line, raised), dot(line, level)));
+}
+
+test('single-leg airplane: pelvis and chest turn together about the standing hip, open then slightly closed', () => {
+  const key = 'single-leg-airplane';
+  for (const [start, stand] of [[0, -1], [.5, 1]] as const) {
+    const free = index(-stand as -1 | 1);
+    const turns: number[] = [];
+    const planted = pose(key, start).halves[index(stand)];
+    for (let i = 0; i <= 100; i++) {
+      const p = start + i / 200 * .9999;
+      const q = pose(key, p);
+      const axis = unit(sub(q.spine.at(-1)!, q.spine[0]));
+      const hips = roll(sub(q.halves[1].leg[0], q.halves[0].leg[0]), axis);
+      const shoulders = roll(sub(q.halves[1].arm[0], q.halves[0].arm[0]), axis);
+      assert.ok(Math.abs(hips - shoulders) < 3, `hips ${hips.toFixed(0)} and shoulders ${shoulders.toFixed(0)} degrees turn together at ${p}`);
+      // Positive when the lifted-leg side of the pelvis is the higher one.
+      turns.push(-stand * hips);
+      // The standing foot stays planted and does not turn.
+      const leg = q.halves[index(stand)];
+      assert.ok(Math.hypot(...sub(leg.leg[2], planted.leg[2])) < .01 && Math.hypot(...sub(leg.foot, planted.foot)) < .01, `standing foot still at ${p}`);
+      assert.equal(q.feet![index(stand)], 'flat');
+    }
+    const [open, closed] = [Math.max(...turns), Math.min(...turns)];
+    assert.ok(open > 60 && open < 90, `hips open ${open.toFixed(0)} degrees toward the lifted leg`);
+    assert.ok(closed < -5 && closed > -25, `hips close ${closed.toFixed(0)} degrees past square`);
+    assert.ok(turns.indexOf(open) < turns.indexOf(closed), 'opens before it closes');
+
+    // Square, open and closed: balance, long free leg in line with the trunk, and the T.
+    for (const u of [.27, .445, .645]) {
+      const p = start + u / 2;
+      const q = pose(key, p);
+      const axis = unit(sub(q.spine.at(-1)!, q.spine[0]));
+      const stanceLeg = q.halves[index(stand)].leg;
+      const freeLeg = q.halves[free].leg;
+      const com = centreOfMass(q);
+      assert.ok(Math.abs(com[0] - stanceLeg[2][0]) < 3, `centre of mass over the standing foot sideways at ${p}`);
+      assert.ok(com[2] > stanceLeg[2][2] - 3 && com[2] < stanceLeg[2][2] + 12, `centre of mass over the standing foot at ${p}`);
+      assert.ok(bendAngle(stanceLeg) > 10 && bendAngle(stanceLeg) < 35, `standing knee soft at ${p}`);
+      assert.equal(q.feet![free], 'free');
+      assert.ok(bendAngle(freeLeg) < 15, `free leg long at ${p}`);
+      assert.ok(angle(sub(freeLeg[0], freeLeg[2]), axis) < 8, `free leg in line with the trunk at ${p}`);
+      for (const side of [-1, 1] as const) {
+        const { arm } = q.halves[index(side)];
+        const out = sub(arm[0], q.halves[index(-side as -1 | 1)].arm[0]);
+        assert.ok(bendAngle(arm) < 8, `arm straight at ${p}`);
+        assert.ok(angle(sub(arm[2], arm[0]), out) < 4, `arm in line with the shoulders at ${p}`);
+        assert.ok(Math.abs(angle(sub(arm[2], arm[0]), axis) - 90) < 4, `arm square to the trunk at ${p}`);
+        const aim = q.handAims![index(side)]!;
+        assert.ok(angle(aim.fingers, sub(arm[2], arm[1])) < 5, `hand in line with the forearm at ${p}`);
+        assert.ok(angle(aim.palm, q.face) < 5, `palm faces the way the chest faces at ${p}`);
+      }
+    }
+    // Square, the palms face the floor. Open, one hand points up and the other down.
+    const square = pose(key, start + .135);
+    for (const aim of square.handAims!) assert.ok(angle(aim!.palm, [0, -1, 0]) < 20, 'palms down when square');
+    const opened = pose(key, start + .2225);
+    const hand = (i: number) => sub(opened.halves[i].arm[2], opened.halves[i].arm[0]);
+    assert.ok(angle(hand(free), up) < 30, 'lifted-side hand points to the ceiling');
+    assert.ok(angle(hand(1 - free), [0, -1, 0]) < 30, 'standing-side hand points to the floor');
   }
 });

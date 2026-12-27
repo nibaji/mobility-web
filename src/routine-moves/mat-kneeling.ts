@@ -185,3 +185,35 @@ export function childToCobra(p: number): Pose {
     return { arm, hand: 'floor', aim: { fingers: [side * .08, 0, 1], palm: [0, -1, 0] } };
   }, hip);
 }
+
+// 11. Wide-knee hip rocks. From a child's pose with the knees 60 cm apart, the shins angled in and
+// the arms forward, the hips glide forward over and past the line of the knees and back toward the
+// heels, twice a loop. The spine stays one straight line, so the hip joints do the moving. The
+// knees, shins and hands stay planted.
+const wideKnee = 30;
+const wideHip = 10;
+const wideShin: Vec = unit([-.42, .08, -.9]);
+const wideReach = Math.sqrt(lengths.thigh ** 2 - (wideKnee - wideHip) ** 2);
+export const wideHands = (side: Side): Vec => [side * 16, 2, 68];
+
+export function wideKneeRocks(p: number): Pose {
+  const u = (1 - Math.cos(4 * Math.PI * p)) / 2; // 0 near the heels, 1 forward of the knees.
+  const thigh = radians(33 + 105 * u); // Seen from the side, from pointing straight back about the knee.
+  const legs = ([-1, 1] as const).map((side): Limb => {
+    const joint: Vec = [wideKnee * side, knee.height, 0];
+    const hip: Vec = [wideHip * side, knee.height + wideReach * Math.sin(thigh), -wideReach * Math.cos(thigh)];
+    return [hip, joint, along(joint, [wideShin[0] * side, wideShin[1], wideShin[2]], lengths.shin)];
+  }) as [Limb, Limb];
+  const hips: [Vec, Vec] = [legs[0][0], legs[1][0]];
+  const pitch = radians(-5 + 29 * u);
+  const spine = arcSpine(mix(hips[0], hips[1], .5), [0, Math.sin(pitch), Math.cos(pitch)], [0, 1, 0], 0);
+  const headPitch = pitch + radians(4);
+  const head: Vec = [0, Math.sin(headPitch), Math.cos(headPitch)];
+  const pose = kneelingPose(spine, hips, head, unit(cross([1, 0, 0], head)), (side, shoulder) => {
+    const arm = reach(shoulder, wideHands(side), turn([side * .6, .8, -.2], [side * .5, 0, -1], u), lengths.upper, lengths.fore);
+    return { arm, hand: 'floor', aim: { fingers: [side * .08, 0, 1], palm: [0, -1, 0] } };
+  }, mix(hips[0], hips[1], .5), ['kneel', 'kneel'], legs);
+  pose.contacts = [...legs.map((leg): Vec => [leg[1][0], 0, leg[1][2]]), ...([-1, 1] as const).map((side): Vec => [wideHands(side)[0], 0, wideHands(side)[2]])];
+  pose.footAims = [[wideShin[0], 0, -wideShin[2]], [-wideShin[0], 0, -wideShin[2]]];
+  return pose;
+}

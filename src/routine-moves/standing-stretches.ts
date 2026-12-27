@@ -70,6 +70,6 @@ export const standingStretches: readonly RoutineMove[] = [
     views: [routineViews.oblique, routineViews.side, routineViews.front] },
   { key: 'toes-in-hamstring-hinge', duration: 9000, pose: toesInHinge, still: .5,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
-  { key: 'single-leg-airplane', duration: 18000, pose: singleLegAirplane, still: .25,
+  { key: 'single-leg-airplane', duration: 28000, pose: singleLegAirplane, still: .22,
     views: [routineViews.oblique, routineViews.side, routineViews.front] },
 ];

@@ -35,7 +35,7 @@ export function addFloor(scene: Scene, height = 0) {
 // handle rises from the bell along `normal`; the plate's faces point along `normal`.
 export const heldSize = { kettlebell: { radius: .09, handle: .055, reach: .09 * .65 + .055 }, plate: { radius: .225, thickness: .025 } };
 
-export function addHeldProp(scene: Scene, kind: 'kettlebell' | 'plate') {
+export function addHeldProp(scene: Scene, kind: 'kettlebell' | 'plate', plateRadius = heldSize.plate.radius) {
   const metal = new MeshStandardMaterial({ color: kind === 'plate' ? 0x3b4247 : 0x2f3538, roughness: .55, metalness: .25 });
   const group = new Group();
   group.name = `held ${kind}`;
@@ -49,8 +49,8 @@ export function addHeldProp(scene: Scene, kind: 'kettlebell' | 'plate') {
     ring.position.y = radius * .65;
     group.add(bell, ring);
   } else {
-    const { radius, thickness } = heldSize.plate;
-    const plate = new Mesh(new CylinderGeometry(radius, radius, thickness, 48), metal);
+    const { thickness } = heldSize.plate;
+    const plate = new Mesh(new CylinderGeometry(plateRadius, plateRadius, thickness, 48), metal);
     plate.name = 'weight plate';
     group.add(plate);
   }

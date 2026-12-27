@@ -3,8 +3,8 @@
 // halves[0] (at -x) is the figure's right side.
 //
 // Each side starts standing. The front foot stays planted; the other leg steps back (a reverse
-// lunge) and lands on the ball of the foot. For the kneeling stretches the back knee then lowers
-// to the mat with the toes tucked under. The rig's 'kneel' foot (top of the foot on the mat)
+// lunge) and lands on the ball of the foot. Only the half-kneeling ankle stretch then lowers the
+// back knee to the mat, with the toes tucked under; the other two keep it lifted. The rig's 'kneel' foot (top of the foot on the mat)
 // cannot turn into a lifted or planted foot without the shoe flipping over, so the back foot
 // stays on its toes ('toes' hint) throughout.
 import { add, along, body, lengths, linked, reach, scale, sub, unit } from '../exercises/rig.ts';
@@ -70,6 +70,31 @@ function applyBackFoot(pose: Pose, back: Side, foot: ReturnType<typeof backFoot>
   if (foot.aim) pose.footAims = back < 0 ? [foot.aim, undefined] : [undefined, foot.aim];
 }
 
+/** An upright lunge with the hands on the hips: the front foot planted at z = 0, the back foot as given. */
+function uprightLunge(front: Side, pelvis: Vec, foot: ReturnType<typeof backFoot>, tuck: number): Pose {
+  const back = -front as Side;
+  const axis = unit([0, Math.cos(tuck), -Math.sin(tuck)]);
+  const chest = along(pelvis, axis, lengths.trunk);
+  const face = unit([0, -axis[2], axis[1]]);
+  const pose = body((side: Side): Half => {
+    const shoulder = add(chest, [side * stance.shoulderHalfWidth, 0, 0]);
+    // Hands on the hips: palms on the sides of the pelvis, fingers forward and down, elbows out and back.
+    const { wrist } = wristForPalm(add(pelvis, [side * 14.4, 9, 0]), [side, 0, 0], [0, -.1, 1]);
+    const arm = reach(shoulder, wrist, [side, -.2, -.8], lengths.upper, lengths.fore);
+    const hip = add(pelvis, [side * stance.hipHalfWidth, 0, 0]);
+    if (side === front) {
+      const ankle: Vec = [side * stance.hipHalfWidth, stance.ankleHeight, 0];
+      return { arm, leg: reach(hip, ankle, [0, 0, 1], lengths.thigh, lengths.shin), foot: [ankle[0], 3, 15] };
+    }
+    return { arm, leg: reach(hip, foot.ankle, [0, -.4, 1], lengths.thigh, lengths.shin), foot: foot.toes };
+  }, line(pelvis, chest), axis, face, [], pelvis);
+  pose.floor = true;
+  pose.hands = ['hang', 'hang'];
+  pose.handAims = [{ fingers: [0, -.1, 1], palm: [1, 0, 0] }, { fingers: [0, -.1, 1], palm: [-1, 0, 0] }];
+  applyBackFoot(pose, back, foot);
+  return pose;
+}
+
 interface Kneeling {
   front: Side;
   step: number;
@@ -105,25 +130,7 @@ export function kneelingLunge({ front, step, lower, glide, reachZ, tuck }: Kneel
   // Kneeling, the pelvis glides forward over the back knee.
   pelvis = add(pelvis, [0, lengths.thigh * (Math.cos(glide) - 1), lengths.thigh * Math.sin(glide)]);
   const foot = backFoot({ front, step, ball, theta: lerp(landTheta, tuckedTheta, lower), landTheta });
-  const axis = unit([0, Math.cos(tuck), -Math.sin(tuck)]);
-  const chest = along(pelvis, axis, lengths.trunk);
-  const face = unit([0, -axis[2], axis[1]]);
-  const pose = body((side: Side): Half => {
-    const shoulder = add(chest, [side * stance.shoulderHalfWidth, 0, 0]);
-    // Hands on the hips: palms on the sides of the pelvis, fingers forward and down, elbows out and back.
-    const { wrist } = wristForPalm(add(pelvis, [side * 14.4, 9, 0]), [side, 0, 0], [0, -.1, 1]);
-    const arm = reach(shoulder, wrist, [side, -.2, -.8], lengths.upper, lengths.fore);
-    const hip = add(pelvis, [side * stance.hipHalfWidth, 0, 0]);
-    if (side === front) {
-      const ankle: Vec = [side * stance.hipHalfWidth, stance.ankleHeight, 0];
-      return { arm, leg: reach(hip, ankle, [0, 0, 1], lengths.thigh, lengths.shin), foot: [ankle[0], 3, 15] };
-    }
-    return { arm, leg: reach(hip, foot.ankle, [0, -.4, 1], lengths.thigh, lengths.shin), foot: foot.toes };
-  }, line(pelvis, chest), axis, face, [], pelvis);
-  pose.floor = true;
-  pose.hands = ['hang', 'hang'];
-  pose.handAims = [{ fingers: [0, -.1, 1], palm: [1, 0, 0] }, { fingers: [0, -.1, 1], palm: [-1, 0, 0] }];
-  applyBackFoot(pose, back, foot);
+  const pose = uprightLunge(front, pelvis, foot, tuck);
   const backKnee = pose.halves[back < 0 ? 0 : 1].leg[1];
   pose.contacts = lower > .99 ? [[backKnee[0], 0, backKnee[2]]] : [];
   return pose;
@@ -137,22 +144,29 @@ function kneelingSide(front: Side, u: number, reachZ: number, glideAngle: number
   return kneelingLunge({ front, step, lower, glide: glideAngle * glide, reachZ, tuck: tuck * glide });
 }
 
-// Low lunge hip flexor stretch, right foot forward then left, with the back knee resting on the mat.
-// From standing the left leg steps back into a long lunge and the knee lowers to the mat, toes
-// tucked under. The pelvis tucks slightly (the trunk leans back about 4 degrees) and glides
-// forward over the back knee (back thigh about 18 degrees past vertical, so the hip extends);
-// the trunk stays upright with the hands on the hips. It holds, glides back, rises and steps in.
+// Low lunge hip flexor stretch, right foot forward then left, with the back knee off the floor.
+// From standing the left leg steps back into a long lunge on the ball of the foot, heel high. The
+// pelvis tucks slightly (the trunk leans back about 4 degrees) and sinks forward and down while the
+// front shin stays close to vertical and the back leg lengthens behind, its knee still lifted.
+// The trunk stays upright with the hands on the hips. It holds, eases back and steps in.
+const low = { ball: -102.5, theta: radians(44), start: [0, 63, -43] as Vec, sunk: [0, 56, -36] as Vec, tuck: radians(4) };
+
 export function lowLungeHipFlexor(p: number): Pose {
   const front: Side = p < .5 ? -1 : 1;
-  const pose = kneelingSide(front, p < .5 ? p * 2 : p * 2 - 1, 50, radians(18), radians(4));
+  const u = p < .5 ? p * 2 : p * 2 - 1;
+  const step = span(u, .01, .26) * (1 - span(u, .76, .99));
+  const sink = span(u, .28, .44) * (1 - span(u, .6, .74));
+  const foot = backFoot({ front, step, ball: low.ball, theta: low.theta, landTheta: low.theta });
+  const standing: Vec = [0, standingHip, 0];
+  const pelvis = add(add(standing, scale(sub(low.start, standing), step)), scale(sub(low.sunk, low.start), sink));
+  const pose = uprightLunge(front, pelvis, foot, low.tuck * sink);
   // Felt at the front of the back hip.
-  const backHip = pose.halves[front < 0 ? 1 : 0].leg[0];
-  pose.effort = add(backHip, [0, -4, 7]);
+  pose.effort = add(pose.halves[front < 0 ? 1 : 0].leg[0], [0, -4, 7]);
   return pose;
 }
 
-// Half-kneeling ankle stretch, right foot forward then left. As the low lunge, with the front foot
-// closer to the kneeling knee. Keeping the heel down, the knee travels forward over the toes as
+// Half-kneeling ankle stretch, right foot forward then left. The left leg steps back and its knee
+// lowers to the mat, toes tucked under. Keeping the front heel down, the knee travels forward over the toes as
 // the pelvis glides forward, holds and returns.
 export function halfKneelingAnkle(p: number): Pose {
   const front: Side = p < .5 ? -1 : 1;

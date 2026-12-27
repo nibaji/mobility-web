@@ -114,15 +114,15 @@ try {
     assert.equal(await canvases.count(), 1);
     await page.getByRole('button',{name:'Pause preview of Cat and Camel',exact:true}).click();
     await page.getByRole('button',{name:'Play preview of Cat and Camel',exact:true}).waitFor();
-    // Opening a move shows 3D in a modal with play, reset and info, and the info starts hidden.
+    // Opening a move shows 3D in a modal with play and reset, and its description with a video link.
     await page.getByRole('button',{name:'Bird dog',exact:true}).click();
     const dialog = page.getByRole('dialog',{name:'Bird dog'});
     await dialog.waitFor();
     await dialog.getByRole('application',{name:/Interactive 3D demonstration/}).waitFor();
     await dialog.getByRole('button',{name:'Pause',exact:true}).waitFor();
     assert.equal(await canvases.count(), 1, 'The card preview and the modal must not both hold a WebGL context');
-    assert.equal(await dialog.locator('#routine-info').isVisible(), false);
-    await dialog.getByRole('button',{name:'Info'}).click();
+    assert.equal(await dialog.getByRole('button',{name:'Info'}).count(), 0);
+    assert.match(await dialog.getByRole('link',{name:/^Watch a video:/}).getAttribute('href'), /^https:\/\//);
     await dialog.getByRole('heading',{name:'What it targets'}).waitFor();
     assert.equal(await dialog.getByRole('link',{name:'Open the full guided lesson'}).getAttribute('href'), '#exercise/20');
     await dialog.getByRole('button',{name:'Pause',exact:true}).click();
@@ -138,13 +138,12 @@ try {
     await written.locator('canvas').waitFor();
     await written.getByRole('button',{name:'Pause',exact:true}).waitFor();
     assert.equal(await written.getByRole('button',{name:'Pause',exact:true}).isDisabled(), false);
-    await written.getByRole('button',{name:'Info'}).click();
     await written.getByRole('heading',{name:'Steps'}).waitFor();
     await page.keyboard.press('Escape');
     await written.waitFor({state:'detached'});
     await page.goto(`${base}/#library`);
     assert.equal(await page.locator('meta[name="robots"]').count(), 0);
-    messages.push('PASS the hidden routine gallery previews one move at a time, opens 3D in a modal with play, reset and hidden info, and asks search engines to skip it.');
+    messages.push('PASS the hidden routine gallery previews one move at a time, opens 3D in a modal with play, reset, its description and a video link, and asks search engines to skip it.');
   } catch (error) {
     messages.push(`FAIL browser upgrade checks: ${error.message}`);
     if (page) await page.screenshot({path:resolve(reports,'browser-failure.png')}).catch(() => {});
