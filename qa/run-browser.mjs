@@ -92,8 +92,10 @@ try {
     messages.push('PASS a single reload applies a new release and preserves appearance.');
     await page.goto(`${base}/#library`);
     await page.getByRole('heading',{name:'Neck mobility'}).waitFor();
-    assert.equal(await page.locator('a[href*="routine"]').count(), 0, 'The library links to the hidden routine page');
+    assert.equal(await page.locator('a[href*="routine"], a[href*="powerlifting"]').count(), 0, 'The library links to a personal page');
+    // The old routine address still works, and lands on the plain one.
     await page.goto(`${base}/#daily-routine`);
+    await page.waitForURL(`${base}/routine`);
     await page.getByRole('heading',{level:1,name:'Daily routine'}).waitFor();
     assert.deepEqual(await page.getByRole('heading',{level:2}).allTextContents(), ['Standing dynamic','Standing stretches and lunges','Mat']);
     assert.equal(await page.locator('meta[name="robots"][content^="noindex"]').count(), 1);
@@ -124,7 +126,7 @@ try {
     assert.equal(await dialog.getByRole('button',{name:'Info'}).count(), 0);
     assert.match(await dialog.getByRole('link',{name:/^Watch a video:/}).getAttribute('href'), /^https:\/\//);
     await dialog.getByRole('heading',{name:'What it targets'}).waitFor();
-    assert.equal(await dialog.getByRole('link',{name:'Open the full guided lesson'}).getAttribute('href'), '#exercise/20');
+    assert.equal(await dialog.getByRole('link',{name:'Open the full guided lesson'}).getAttribute('href'), '/#exercise/20');
     await dialog.getByRole('button',{name:'Pause',exact:true}).click();
     await dialog.getByRole('button',{name:'Play',exact:true}).waitFor();
     await dialog.getByRole('button',{name:'Reset view'}).click();
@@ -141,6 +143,14 @@ try {
     await written.getByRole('heading',{name:'Steps'}).waitFor();
     await page.keyboard.press('Escape');
     await written.waitFor({state:'detached'});
+    // The powerlifting page opens on the tab its address names, and the tabs change both.
+    await page.goto(`${base}/powerlifting/bench`);
+    await page.getByRole('heading',{level:1,name:'Powerlifting'}).waitFor();
+    assert.equal(await page.getByRole('tab',{name:'Bench'}).getAttribute('aria-selected'), 'true');
+    await page.getByRole('button',{name:'Paused bench press',exact:true}).waitFor();
+    await page.getByRole('tab',{name:'Deadlift'}).click();
+    await page.getByRole('button',{name:'Conventional deadlift',exact:true}).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/powerlifting/deadlift');
     await page.goto(`${base}/#library`);
     assert.equal(await page.locator('meta[name="robots"]').count(), 0);
     messages.push('PASS the hidden routine gallery previews one move at a time, opens 3D in a modal with play, reset, its description and a video link, and asks search engines to skip it.');

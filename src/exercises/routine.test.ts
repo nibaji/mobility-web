@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exercises } from '../catalogue.ts';
-import { routeFromHash, routineHash } from '../navigation.ts';
+import { liftTabs, oldRoutineHash, pageFromPath, routeFromHash } from '../navigation.ts';
+import { powerlifting } from '../powerlifting.ts';
 import { routine } from '../routine.ts';
 import { routineVideos } from '../routine-videos.ts';
 
@@ -33,19 +34,34 @@ test('lessons the routine reuses exist, appear once, and keep the app’s own na
   assert.equal(exercises.find((exercise) => exercise.id === 20)!.instruction.conventionalName, 'Bird dog');
 });
 
-test('the routine page is not a lesson, and the library never links to it', async () => {
-  assert.equal(routeFromHash(routineHash), undefined);
+test('the routine and powerlifting pages have plain addresses', () => {
+  assert.deepEqual(pageFromPath('/routine'), { name: 'routine' });
+  assert.deepEqual(pageFromPath('/routine/'), { name: 'routine' });
+  assert.deepEqual(pageFromPath('/powerlifting'), { name: 'powerlifting', tab: 'squat' });
+  for (const tab of liftTabs) assert.deepEqual(pageFromPath(`/powerlifting/${tab}`), { name: 'powerlifting', tab });
+  for (const path of ['/', '/index.html', '/routine/squat', '/powerlifting/press', '/powerlifting/bench/more']) assert.equal(pageFromPath(path), undefined);
+  assert.equal(routeFromHash(oldRoutineHash), undefined);
+});
+
+test('each powerlifting tab starts with its lift, and every entry is written out once', () => {
+  assert.deepEqual(powerlifting.map(({ name }) => name.toLowerCase()), [...liftTabs]);
+  assert.deepEqual(powerlifting.map(({ items }) => 'name' in items[0] && items[0].name), ['Back squat', 'Paused bench press', 'Conventional deadlift']);
+  const names = [...routine, ...powerlifting].flatMap(({ items }) => items.flatMap((item) => 'name' in item ? [item.name.toLowerCase()] : []));
+  assert.equal(new Set(names).size, names.length);
+});
+
+test('the library never links to the personal pages', async () => {
   const { readFileSync } = await import('node:fs');
   const main = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
   const library = main.slice(main.indexOf('function Library'), main.indexOf('function ExerciseLink'));
-  assert.ok(!/routine|daily/i.test(library), 'The library must not link to the routine page');
+  assert.ok(!/routine|daily|powerlifting/i.test(library), 'The library must not link to the personal pages');
 });
 
 test('every routine entry resolves, and 3D comes from a reused lesson or a registered routine move', async () => {
-  const { routineGroups } = await import('../routine-items.ts');
+  const { routineGroups, powerliftingGroups } = await import('../routine-items.ts');
   const { moves } = await import('../routine-moves/registry.ts');
   const { activeStep } = await import('../instruction/guided-definition.ts');
-  const entries = routineGroups.flatMap(({ entries }) => entries);
+  const entries = [...routineGroups, ...powerliftingGroups].flatMap(({ entries }) => entries);
   assert.equal(new Set(entries.map(({ key }) => key)).size, entries.length, 'Entry keys must be unique');
   for (const entry of entries) {
     assert.ok(entry.purpose && entry.targets && entry.steps.length > 0, `${entry.name} lacks info`);
@@ -68,8 +84,8 @@ test('every routine entry resolves, and 3D comes from a reused lesson or a regis
 });
 
 test('videos belong to real moves, use https, and only the full neck roll is left without one', async () => {
-  const { routineGroups } = await import('../routine-items.ts');
-  const entries = routineGroups.flatMap(({ entries }) => entries);
+  const { routineGroups, powerliftingGroups } = await import('../routine-items.ts');
+  const entries = [...routineGroups, ...powerliftingGroups].flatMap(({ entries }) => entries);
   for (const key of Object.keys(routineVideos)) assert.ok(entries.some((entry) => entry.key === key), `No move for video ${key}`);
   for (const entry of entries) if (entry.video) assert.match(entry.video.url, /^https:\/\//);
   assert.deepEqual(entries.filter((entry) => !entry.video).map((entry) => entry.key), ['neck-circles']);

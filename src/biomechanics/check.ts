@@ -131,6 +131,7 @@ export function pointMasses(pose: Pose): { mass: number; at: Vector3 }[] {
       { mass: .1, at: hip.clone().lerp(knee, .433) }, { mass: .0465, at: knee.clone().lerp(ankle, .433) }, { mass: .0145, at: ankle.clone().lerp(v(foot), .4) });
   }
   if (pose.held) list.push({ mass: heldMass(pose.held), at: v(pose.held.center) });
+  for (const { kg, center } of pose.loads ?? []) list.push({ mass: kg / 70, at: v(center) });
   return list;
 }
 
@@ -153,6 +154,12 @@ export function groundPush(subject: Subject, p: number) {
     total += mass;
   });
   com.divideScalar(total);
+  // The ground has to push that much less wherever something else already pulls.
+  for (const { newtons, at, toward } of subject.pose(p).pulls ?? []) {
+    const pull = v(toward).sub(v(at)).normalize().multiplyScalar(newtons * 100 / 70);
+    force.sub(pull);
+    moment.sub(v(at).cross(pull));
+  }
   // The point on y = 0 about which the needed push has no tipping moment.
   const zmp: P2 = [moment.z / force.y, -moment.x / force.y];
   return { com, zmp, force: force.divideScalar(total) };
@@ -250,11 +257,23 @@ export function checkMovement(subject: Subject, { frames, onFrame }: CheckOption
   const secondIsRight = votes > 0;
   const { model, root, show } = subject.open();
   const scene = readScene(root, secondIsRight);
-  const props: { name: string; solid: Solid; top?: { y: number; x: P2; z: P2 }; kind: 'box' | 'held' | 'towel' }[] = [];
+  const props: { name: string; solid: Solid; top?: { y: number; x: P2; z: P2 }; kind: 'box' | 'held' | 'towel' | 'support' | 'grip' | 'solid'; hang?: { mesh: Mesh; reach: number } }[] = [];
   model.scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     for (let part: Object3D | null = object; part; part = part.parent) if (part === root) return;
     const { type, parameters } = object.geometry as { type: string; parameters: Record<string, number> };
+    const role = object.userData.gym as string | undefined;
+    if (role) {
+      if (role === 'drawn') return;
+      object.updateWorldMatrix(true, false);
+      const at = object.getWorldPosition(new Vector3()).multiplyScalar(100);
+      const flat = role === 'support' && type === 'BoxGeometry' && Math.abs(object.rotation.x) < .01;
+      props.push({ name: object.name, solid: primitive(object)!, kind: role === 'support' ? 'support' : role === 'solid' ? 'solid' : 'grip',
+        hang: role === 'hang' ? { mesh: object, reach: parameters.radiusTop * 100 + 2.5 } : undefined,
+        top: flat ? { y: at.y + parameters.height * 50, x: [at.x - parameters.width * 50, at.x + parameters.width * 50], z: [at.z - parameters.depth * 50, at.z + parameters.depth * 50] } : undefined });
+      Object.defineProperty(props.at(-1)!, 'solid', { get: () => primitive(object)! });
+      return;
+    }
     const held = Boolean(object.parent?.name.startsWith('held ')) || object.name === 'dowel';
     if (type !== 'BoxGeometry' && !held) return;
     object.updateWorldMatrix(true, false);
@@ -302,6 +321,13 @@ export function checkMovement(subject: Subject, { frames, onFrame }: CheckOption
             holds = y < top.y + 1.2 && y > top.y - 4 && x > top.x[0] && x < top.x[1] && z > top.z[0] && z < top.z[1];
             if (holds && top.y > 60 && name.endsWith('hand')) railHands.add(name.split(' ')[0]);
           }
+          if (!holds && name.endsWith('hand')) for (const { hang } of props) {
+            if (!hang) continue;
+            const rod = hang.mesh, length = (rod.geometry as unknown as { parameters: { height: number } }).parameters.height * 50;
+            const local = rod.worldToLocal(new Vector3(x, y, z).multiplyScalar(.01)).multiplyScalar(100);
+            holds = Math.hypot(local.x, local.z) < hang.reach && Math.abs(local.y) < length;
+            if (holds) { railHands.add(name.split(' ')[0]); break; }
+          }
           if (holds) { support.push([x, z]); carriers.add(name); }
           if (wall && z > wallDepth - touching) carriers.add(`${name} on wall`);
         }
@@ -336,10 +362,10 @@ export function checkMovement(subject: Subject, { frames, onFrame }: CheckOption
 
       // Balance and ground forces.
       const push = groundPush(subject, p);
-      const moving = Math.hypot(push.zmp[0] - push.com.x, push.zmp[1] - push.com.z) > 2;
+      const moving = !pose.pulls && Math.hypot(push.zmp[0] - push.com.x, push.zmp[1] - push.com.z) > 2;
       // A hand on a rail can also push or pull sideways at rail height, which moves the balance point.
       const held = scene.limbs.filter(({ side }) => railHands.has(side)).length;
-      const outside = Math.max(0, outsideHull(moving ? push.zmp : [push.com.x, push.com.z], support) - held * railRelief);
+      const outside = Math.max(0, outsideHull(moving || pose.pulls ? push.zmp : [push.com.x, push.com.z], support) - held * railRelief);
       if (!support.length) findings.add('support', 'Nothing touches a support', 1, 0, '', p);
       else findings.most(moving ? 'balanceMoving' : 'balanceStatic', outside, p);
       findings.most('friction', Math.hypot(push.force.x, push.force.z) / Math.max(1, push.force.y), p);
@@ -376,7 +402,9 @@ export function checkMovement(subject: Subject, { frames, onFrame }: CheckOption
       for (const prop of props) for (const part of everything) {
         // Hands grip, so the drawn flat hand may sink into what it holds.
         if (prop.kind === 'held' && (part.name.endsWith('hand') || pose.held === undefined && !pose.wand)) continue;
-        const tolerance = prop.name === 'chair' && /trunk|thigh/.test(part.name) ? overlapTolerance.seat : prop.kind === 'towel' ? 2 : overlapTolerance.prop;
+        if (prop.kind === 'grip' && /hand|forearm/.test(part.name)) continue;
+        const rests = prop.name === 'chair' || prop.kind === 'support' || prop.kind === 'grip';
+        const tolerance = rests && /trunk|thigh|head/.test(part.name) ? overlapTolerance.seat : prop.kind === 'towel' ? 2 : overlapTolerance.prop;
         const depth = overlap(part.solid, [part.from, part.to], prop.solid, [0, 1]);
         if (depth > tolerance) findings.add(`through ${prop.name}: ${part.name}`, `Through the ${prop.name}: ${part.name}`, depth, tolerance, 'cm', p);
       }

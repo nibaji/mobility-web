@@ -9,5 +9,20 @@ export function routeFromHash(hash: string): { id: number } | undefined {
 
 export const exerciseHref = (id: number) => `#exercise/${String(id).padStart(2, '0')}`;
 
-// A page for a personal routine. Nothing links to it, so it opens only from its address.
-export const routineHash = '#daily-routine';
+// Pages for one person's training. Nothing links to them, so they open only from their address.
+export const liftTabs = ['squat', 'bench', 'deadlift'] as const;
+export type LiftTab = (typeof liftTabs)[number];
+
+export type Page = { name: 'routine' } | { name: 'powerlifting'; tab: LiftTab };
+
+export function pageFromPath(path: string): Page | undefined {
+  const [, name, tab, ...rest] = path.replace(/\/$/, '').split('/');
+  if (rest.length) return;
+  if (name === 'routine' && tab === undefined) return { name };
+  if (name !== 'powerlifting') return;
+  const chosen = tab === undefined ? liftTabs[0] : liftTabs.find((entry) => entry === tab);
+  return chosen && { name, tab: chosen };
+}
+
+// The routine page's earlier address.
+export const oldRoutineHash = '#daily-routine';

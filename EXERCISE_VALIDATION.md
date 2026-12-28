@@ -49,7 +49,7 @@ The Chromium suite saves WebGL captures for all 22 routes and alternate views. I
 
 The geometry may flatten a rendered mesh against the floor or wall by at most 0.5 cm, standing in for soft tissue. Tests also keep hands out of the thighs and trunk and stop planted hands and the kneeling knee from sliding. They do not check the upper arm meeting the trunk near the shoulder or the chin meeting the top of the chest, where the simple meshes overlap by up to about 7 cm.
 
-The daily-routine page (`#daily-routine`) lists one person's own warm-up and stretch moves. Its short instructions are not sourced or professionally reviewed, and only some written moves have a 3D demonstration. Only the six moves that reuse an existing lesson carry that lesson's sources and review status.
+The daily-routine page (`/routine`) lists one person's own warm-up and stretch moves. The powerlifting page (`/powerlifting`) lists the squat, bench press and deadlift with their accessories; its instructions are equally unreviewed, and its videos were matched by title and still frames, not watched through. Its short instructions are not sourced or professionally reviewed, and only some written moves have a 3D demonstration. Only the six moves that reuse an existing lesson carry that lesson's sources and review status.
 
 ## Daily-routine 3D moves
 

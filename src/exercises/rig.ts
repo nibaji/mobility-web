@@ -50,7 +50,22 @@ export interface HandAim { fingers: Vec; palm: Vec }
 // The hand is 18 cm long from the wrist joint. `fingertipAt`, `thumbTipAt` and `handSize` in
 // src/three/hand.ts give the resulting tip positions and the distances to the palm and knuckles.
 export interface HandShape { knuckles?: number; fingers?: number; thumbOut?: number; thumbIn?: number }
+// Gym equipment (see src/three/gym.ts). `role` tells the checker how the body may touch a piece:
+//   support: carries the body on its top (a bench, seat or pad; only an unpitched box carries weight).
+//   grip:    held in the hands; the trunk and thighs may rest against it.
+//   hang:    a fixed bar the body's weight goes through (pull-up and dip bars).
+//   solid:   nothing may pass into it.
+//   drawn:   scenery such as cables, not checked.
+export type GymPiece = { name: string; role: 'support' | 'grip' | 'hang' | 'solid' | 'drawn'; tone: 'steel' | 'iron' | 'pad' | 'frame' | 'cable' } & (
+  | { shape: 'box'; center: Vec; size: Vec; pitch?: number }
+  | { shape: 'rod'; from: Vec; to: Vec; radius: number }
+  | { shape: 'disc'; center: Vec; axis: Vec; radius: number; thickness: number });
 export interface Pose {
+  gym?: readonly GymPiece[];
+  // Weight carried from outside the body, for the balance check.
+  loads?: readonly { kg: number; center: Vec }[];
+  // Outside forces on the body, such as a band or cable: `newtons` at the point `at`, toward `toward`.
+  pulls?: readonly { newtons: number; at: Vec; toward: Vec }[];
   halves: [Half, Half];
   hands?: [HandMode, HandMode];
   feet?: [FootMode, FootMode];

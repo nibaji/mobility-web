@@ -40,3 +40,7 @@
 .caution { font-size: var(--font-sm); color: var(--muted); }
 .info a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--ink); font-weight: 600; }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); overflow: hidden; }
+
+.tabs { display: flex; gap: .5rem; margin: 1.25rem 0 .25rem; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 2.75rem; padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tabs button[aria-selected='true'] { border-bottom-color: currentColor; font-weight: 700; }

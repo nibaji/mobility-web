@@ -1,5 +1,5 @@
 // Routine-move registry: the 3D demonstrations for the written moves on the hidden
-// daily-routine page (src/routine.ts). The gallery (src/routine-items.ts) gives a written
+// routine page (src/routine.ts) and powerlifting page (src/powerlifting.ts). The gallery (src/routine-items.ts) gives a written
 // move 3D, a preview image and a play button as soon as a move with its key is registered here.
 //
 // How to add a move
@@ -23,6 +23,9 @@
 //    The update to src/exercises/routine.test.ts's list of moves with 3D is the only shared edit.
 import type { Pose } from '../exercises/rig.ts';
 import type { ViewPreset } from '../three/view.ts';
+import { benchLifts } from './lift-bench.ts';
+import { deadliftLifts } from './lift-deadlift.ts';
+import { squatLifts } from './lift-squat.ts';
 import { mat } from './mat.ts';
 import { standingDynamic } from './standing-dynamic.ts';
 import { standingStretches } from './standing-stretches.ts';
@@ -52,7 +55,8 @@ function register(list: readonly RoutineMove[]) {
   return registry;
 }
 
-export const moves: Readonly<Record<string, RoutineMove>> = register([...standingDynamic, ...standingStretches, ...mat]);
+export const moves: Readonly<Record<string, RoutineMove>> = register([...standingDynamic, ...standingStretches, ...mat,
+  ...squatLifts, ...benchLifts, ...deadliftLifts]);
 
 /** The move's pose with its equipment applied. */
 export function routinePose(move: RoutineMove, progress: number): Pose {

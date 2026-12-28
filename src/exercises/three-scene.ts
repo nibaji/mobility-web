@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { createCameraFit } from '../three/camera.ts';
 import { addFloor, addHeldProp, addMat, heldSize } from '../three/equipment.ts';
+import { addGym, gymExtent } from '../three/gym.ts';
 import { addGuides } from '../three/guides.ts';
 import { buildInstructor, foreheadRest } from '../three/instructor.ts';
 import { openViewport } from '../three/viewport.ts';
@@ -120,6 +121,10 @@ function frameBounds(poseAt: (progress: number) => Pose, stand: Pose) {
       min.min(tip);
       max.max(tip);
     });
+    for (const point of gymExtent(p.gym ?? [])) {
+      min.min(toWorld(point));
+      max.max(toWorld(point));
+    }
     if (p.held) {
       const reach = p.held.kind === 'plate' ? plateRadius(p.held) : heldSize.kettlebell.reach;
       const center = toWorld(p.held.center);
@@ -164,6 +169,7 @@ export function createPoseScene(poseAt: (progress: number) => Pose, id: number) 
     halfWidth: Math.max(Math.abs(min.z), Math.abs(max.z)) + .045 }) : addFloor(scene);
   const equipment = placeEquipment(scene, setup, id);
   const held = placeHeld(scene, setup);
+  const gym = setup.gym && addGym(scene, setup.gym);
   const instructor = buildInstructor();
   instructor.root.traverse((object) => {
     if (object instanceof Mesh) object.castShadow = true;
@@ -196,6 +202,7 @@ export function createPoseScene(poseAt: (progress: number) => Pose, id: number) 
         instructor.applyCatalogue(pose, id, pose.prop === 'wall' ? wall : undefined);
         equipment?.(pose);
         held?.(pose);
+        gym?.(pose.gym);
       }
       if (guidesChanged) {
         const contacts = frame.guide === 'contacts' ? pose.contacts.map(toWorld) : [];

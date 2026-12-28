@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Icon } from './Icon';
 import { OrbitHandle } from './instruction/GuidedStudio';
 import { GuidedViewport } from './instruction/GuidedViewport';
-import { exerciseHref } from './navigation';
+import { exerciseHref, liftTabs } from './navigation';
+import type { LiftTab } from './navigation';
 import { PlaybackEngine } from './playback/engine';
-import { routineGroups } from './routine-items';
-import type { RoutineEntry } from './routine-items';
+import { powerliftingGroups, routineGroups } from './routine-items';
+import type { RoutineEntry, RoutineGroup } from './routine-items';
 import { adjustCamera, presetView } from './three/view';
 import styles from './routine.module.css';
 
@@ -13,16 +14,16 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 const noop = () => {};
 
 // Search engines are asked to skip the page while it is open.
-function useHiddenFromSearch() {
+function useHiddenFromSearch(name: string) {
   useEffect(() => {
     const meta = document.createElement('meta');
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
     document.head.append(meta);
     const title = document.title;
-    document.title = 'Daily routine · Mobility';
+    document.title = `${name} · Mobility`;
     return () => { meta.remove(); document.title = title; };
-  }, []);
+  }, [name]);
 }
 
 function Card({ entry, live, onPlay, onStop, onOpen }: {
@@ -165,14 +166,14 @@ function Modal({ entry, onClose }: { entry: RoutineEntry; onClose: () => void })
         {entry.caution && <p className={styles.caution}>{entry.caution}</p>}
         {entry.video && <p><a href={entry.video.url} target="_blank" rel="noopener noreferrer">Watch a video: {entry.video.title} ({entry.video.source}, opens in a new tab)</a></p>}
         {entry.video?.note && <p className={styles.caution}>{entry.video.note}</p>}
-        {entry.lesson !== undefined && <p><a href={exerciseHref(entry.lesson)}>Open the full guided lesson</a></p>}
+        {entry.lesson !== undefined && <p><a href={`/${exerciseHref(entry.lesson)}`}>Open the full guided lesson</a></p>}
       </section>
     </div>
   </dialog>;
 }
 
-export function RoutinePage() {
-  useHiddenFromSearch();
+// The cards of a page, one of them playing at a time, and the modal one of them opens.
+function Gallery({ groups }: { groups: readonly RoutineGroup[] }) {
   const [liveKey, setLiveKey] = useState<string>();
   const [open, setOpen] = useState<RoutineEntry>();
   const opener = useRef<Element | null>(null);
@@ -194,15 +195,58 @@ export function RoutinePage() {
     if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
   }, []);
 
-  return <div className={styles.page}>
-    <nav aria-label="Routine navigation"><a className={styles.back} href="#library"><Icon name="left" /> Library</a></nav>
-    <h1 tabIndex={-1}>Daily routine</h1>
-    <p className={styles.note}>Warm-up, stretch and mobility moves from one person’s daily routine, in three groups. Press play on a card for a 3D preview, or open a move for the 3D view, its description and a video. The short instructions are not sourced or reviewed, so keep every movement comfortable and stop if it hurts.</p>
-    {routineGroups.map(({ name, entries }) => <section key={name} className={styles.section}>
+  return <>
+    {groups.map(({ name, entries }) => <section key={name} className={styles.section}>
       <h2>{name}</h2>
       <ul>{entries.map((entry) => <Card key={entry.key} entry={entry} live={liveKey === entry.key}
         onPlay={setLiveKey} onStop={stop} onOpen={openEntry} />)}</ul>
     </section>)}
     {open && <Modal key={open.key} entry={open} onClose={close} />}
+  </>;
+}
+
+const backToLibrary = <nav aria-label="Page navigation"><a className={styles.back} href="/#library"><Icon name="left" /> Library</a></nav>;
+const unreviewed = 'The short instructions are not sourced or reviewed, so keep every movement comfortable and stop if it hurts.';
+
+export function RoutinePage() {
+  useHiddenFromSearch('Daily routine');
+  return <div className={styles.page}>
+    {backToLibrary}
+    <h1 tabIndex={-1}>Daily routine</h1>
+    <p className={styles.note}>Warm-up, stretch and mobility moves from one person’s daily routine, in three groups. Press play on a card for a 3D preview, or open a move for the 3D view, its description and a video. {unreviewed}</p>
+    <Gallery groups={routineGroups} />
+  </div>;
+}
+
+export function PowerliftingPage({ initialTab }: { initialTab: LiftTab }) {
+  useHiddenFromSearch('Powerlifting');
+  const [tab, setTab] = useState(initialTab);
+  const list = useRef<HTMLDivElement>(null);
+  const index = liftTabs.indexOf(tab);
+
+  function choose(next: number) {
+    const chosen = liftTabs[(next + liftTabs.length) % liftTabs.length];
+    setTab(chosen);
+    // The address names the tab, so a reload or a saved link opens it again.
+    window.history.replaceState(null, '', `/powerlifting/${chosen}`);
+    list.current?.querySelector<HTMLElement>(`#tab-${chosen}`)?.focus();
+  }
+
+  return <div className={styles.page}>
+    {backToLibrary}
+    <h1 tabIndex={-1}>Powerlifting</h1>
+    <p className={styles.note}>The squat, bench press and deadlift, each with its accessory exercises. Press play on a card for a 3D preview, or open a move for the 3D view, its description and a video. {unreviewed} Lift heavy weights only with safety supports or a spotter.</p>
+    <div ref={list} role="tablist" aria-label="Lift" className={styles.tabs} onKeyDown={(event) => {
+      const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: liftTabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      choose(next);
+    }}>
+      {liftTabs.map((entry, i) => <button key={entry} id={`tab-${entry}`} type="button" role="tab" aria-selected={entry === tab}
+        aria-controls="lift-panel" tabIndex={entry === tab ? 0 : -1} onClick={() => choose(i)}>{powerliftingGroups[i].name}</button>)}
+    </div>
+    <div id="lift-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      <Gallery key={tab} groups={[powerliftingGroups[index]]} />
+    </div>
   </div>;
 }

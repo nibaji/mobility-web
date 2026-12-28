@@ -4,8 +4,8 @@ import { BridgeStudio } from './bridge/BridgeStudio';
 import { ExerciseLesson } from './exercises/ExerciseLesson';
 import { exerciseGroups, exercises } from './catalogue';
 import type { Exercise } from './catalogue';
-import { exerciseHref, routeFromHash, routineHash } from './navigation';
-import { RoutinePage } from './RoutinePage';
+import { exerciseHref, oldRoutineHash, pageFromPath, routeFromHash } from './navigation';
+import { PowerliftingPage, RoutinePage } from './RoutinePage';
 import { videoReferences } from './video-references';
 import { Icon } from './Icon';
 import styles from './app.module.css';
@@ -19,6 +19,17 @@ const themes = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ] as const satisfies readonly { value: Theme; label: string }[];
+
+// The old routine address moves to the new one before anything is drawn.
+function leaveOldAddress() {
+  if (window.location.hash === oldRoutineHash) window.location.replace('/routine');
+}
+leaveOldAddress();
+window.addEventListener('hashchange', leaveOldAddress);
+
+// Set by the address the page was loaded from; the pages link back with a full load.
+const page = pageFromPath(window.location.pathname);
+const libraryHref = page ? '/#library' : '#library';
 
 function subscribeRoute(listener: () => void) {
   window.addEventListener('hashchange', listener);
@@ -98,18 +109,17 @@ function loadTheme(): Theme {
 
 function App() {
   const hash = useSyncExternalStore(subscribeRoute, () => window.location.hash);
-  const route = routeFromHash(hash);
+  const route = page ? undefined : routeFromHash(hash);
   const exercise = route ? exercises.find(({ id }) => id === route.id) : undefined;
-  const routinePage = hash === routineHash;
-  // The library keeps its scroll position while a lesson or the routine page is open.
-  const screen = routinePage ? 'routine' : exercise?.id;
+  // The library keeps its scroll position while a lesson is open.
+  const screen = page?.name ?? exercise?.id;
   const lastScreen = useRef(screen);
   const libraryScroll = useRef(0);
   const main = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState(loadTheme);
 
   function saveLibraryScroll() {
-    if (!routeFromHash(window.location.hash) && window.location.hash !== routineHash) libraryScroll.current = window.scrollY;
+    if (!page && !routeFromHash(window.location.hash)) libraryScroll.current = window.scrollY;
   }
 
   useEffect(() => {
@@ -167,16 +177,18 @@ function App() {
     }}>Skip to content</a>
     <header className={styles.header}>
       <div className={styles.headerInner}>
-        <a className={styles.brand} href="#library"><span><Icon name="brand" /></span>Mobility</a>
+        <a className={styles.brand} href={libraryHref}><span><Icon name="brand" /></span>Mobility</a>
         <button type="button" className={styles.appearance}
           aria-label={`Appearance, ${themes.find(({ value }) => value === theme)?.label ?? 'System'}`} onClick={cycleTheme}>
           <Icon name={theme} />
         </button>
       </div>
     </header>
-    <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise || routinePage ? undefined : 'Exercise library'}>
+    <main id="main-content" tabIndex={-1} className={styles.main} ref={main} aria-label={exercise || page ? undefined : 'Exercise library'}>
       {route && exercise ? <ExerciseView key={exercise.id} exercise={exercise} />
-        : routinePage ? <RoutinePage /> : <Library onLeave={saveLibraryScroll} />}
+        : page?.name === 'routine' ? <RoutinePage />
+        : page?.name === 'powerlifting' ? <PowerliftingPage initialTab={page.tab} />
+        : <Library onLeave={saveLibraryScroll} />}
     </main>
     <footer className={styles.footer}>
       <p>General exercise instruction, not medical advice. Check with a clinician first if you have a recent injury or surgery, are pregnant, or have dizziness, numbness or a bone or joint condition.</p>

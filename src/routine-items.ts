@@ -8,7 +8,8 @@ import type { GuidedInstruction } from './instruction/guided-definition';
 import type { ViewportLoader } from './instruction/GuidedViewport';
 import { presetsFor } from './exercises/camera-presets.ts';
 import { routine } from './routine.ts';
-import type { RoutineItem } from './routine.ts';
+import { powerlifting } from './powerlifting.ts';
+import type { RoutineItem, RoutineSection } from './routine.ts';
 import { moves, routinePose } from './routine-moves/registry.ts';
 import type { RoutineMove } from './routine-moves/registry.ts';
 import type { ViewPreset } from './three/view';
@@ -89,7 +90,7 @@ function withVideo(entry: RoutineEntry): RoutineEntry {
     : routineVideos[entry.key] };
 }
 
-export const routineGroups: readonly RoutineGroup[] = routine.map(({ name, items }) => ({
+const galleryGroups = (sections: readonly RoutineSection[]): readonly RoutineGroup[] => sections.map(({ name, items }) => ({
   name,
   entries: items.map((item): RoutineEntry => {
     if ('lesson' in item) {
@@ -108,3 +109,7 @@ export const routineGroups: readonly RoutineGroup[] = routine.map(({ name, items
       ...move && { preview: `/previews/routine-${key}.png`, three: moveThree(item, move) } };
   }).map(withVideo),
 }));
+
+export const routineGroups = galleryGroups(routine);
+/** One group per tab, in the order of `liftTabs`. */
+export const powerliftingGroups = galleryGroups(powerlifting);

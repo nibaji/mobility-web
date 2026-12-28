@@ -1,4 +1,5 @@
-// Outside videos for the written routine moves, keyed by the move's key in routine-items.ts. Each link was
+// Outside videos for the written routine moves, keyed by the move's key in routine-items.ts, or for the
+// /powerlifting exercises by their name in powerlifting.ts. Each link was
 // matched to the move by its title and description; nobody has watched them through. A note says where a
 // video differs from the move. Lessons use the videos in video-references.ts.
 export type RoutineVideo = { url: string; title: string; source: string; note?: string };
@@ -36,4 +37,23 @@ export const routineVideos: Partial<Record<string, RoutineVideo>> = {
   'reclined-hero-pose': { url: 'https://www.youtube.com/watch?v=2jpCaZ6vMRM', title: 'Reclined Hero Pose | Quad Stretch #yogaforbeginners', source: 'David William Pearce', note: 'May lean further back than the hands or forearms.' },
   'child-s-pose-to-cobra-flow': { url: 'https://www.youtube.com/watch?v=RnQmgpOzpkg', title: 'Child’s Pose to Cobra | Simple Spine Mobility Flow ', source: 'WAVE Physical Therapy + Pilates' },
   'wide-knee-hip-rocks': { url: 'https://www.youtube.com/watch?v=VTb2JPAvQ3Y', title: 'Wide knee child’s pose- rocking', source: 'Nicole Gunn', note: 'It may not show the hips moving forward over the knees.' },
+  'back-squat': { url: 'https://www.youtube.com/watch?v=fdZ6TVCpoYM', title: 'How To High Bar Back Squat', source: 'Peak Strength' },
+  'seated-leg-curl': { url: 'https://www.youtube.com/watch?v=t9sTSr-JYSs', title: 'Beginner\'s Guide: Seated Leg Curl', source: 'SilverSneakers' },
+  'standing-calf-raise-and-hold': { url: 'https://www.youtube.com/watch?v=1-e4EgueAwU', title: 'Double Leg Isometric Calf Raise', source: 'Up and Running Podiatry' },
+  'spanish-squat-hold': { url: 'https://www.youtube.com/watch?v=3igyh6eqGvc', title: 'Spanish Squat Tutorial', source: 'The Barbell Physio' },
+  'seated-hip-adduction': { url: 'https://www.youtube.com/watch?v=CjAVezAggkI', title: 'How To Use The Seated Thigh Adduction (Hip Adduction) Machine', source: 'PureGym' },
+  'seated-hip-abduction': { url: 'https://www.youtube.com/watch?v=G_8LItOiZ0Q', title: 'How To Use The Seated Hip Abductor (Outer Thigh)', source: 'PureGym' },
+  'paused-bench-press': { url: 'https://www.youtube.com/watch?v=K4BIkKGKy9k', title: 'Paused Bench Press: Gym Shorts (How To)', source: 'Barbell Logic' },
+  'standing-overhead-press': { url: 'https://www.youtube.com/watch?v=cGnhixvC8uA', title: 'How to do a Barbell Overhead Press', source: 'National Academy of Sports Medicine (NASM)' },
+  'weighted-dip': { url: 'https://www.youtube.com/watch?v=IUpu0oK_lxI', title: 'How To Do Weighted Chest Dips', source: 'PureGym' },
+  'dumbbell-lateral-raise': { url: 'https://www.youtube.com/watch?v=3VcKaXpzqRo', title: 'How To: Dumbbell Side Lateral Raise', source: 'ScottHermanFitness' },
+  'reverse-pec-fly': { url: 'https://www.youtube.com/watch?v=v0rJuhEa59c', title: 'Reverse fly machine: train your rear delts and upper back | technique and tips', source: 'FIT.nl' },
+  'cable-triceps-pushdown': { url: 'https://www.youtube.com/watch?v=LXkCrxn3caQ', title: 'How To Do A Tricep Pushdown', source: 'PureGym' },
+  'conventional-deadlift': { url: 'https://www.youtube.com/watch?v=p2OPUi4xGrM', title: 'Learning to Deadlift | The Starting Strength Method', source: 'Starting Strength' },
+  'straight-arm-pulldown': { url: 'https://www.youtube.com/watch?v=wcVDItawocI', title: 'Straight Arm Pulldown - Back Exercise - Bodybuilding.com', source: 'Bodybuilding.com' },
+  'landmine-row': { url: 'https://www.youtube.com/watch?v=hYo72r8Ivso', title: 'How To Do T Bar Rows (Landmine Rows)', source: 'PureGym' },
+  'lat-pulldown': { url: 'https://www.youtube.com/watch?v=JGeRYIZdojU', title: 'How To Do A Lat Pulldown', source: 'PureGym' },
+  'pull-up': { url: 'https://www.youtube.com/watch?v=PHdHnZcbsB8', title: 'How To Do Pull Ups', source: 'PureGym' },
+  'dumbbell-biceps-curl': { url: 'https://www.youtube.com/watch?v=MtXdEcW3Eog', title: 'How To Double Arm Curl (Dumbbell Bicep Curl)', source: 'PureGym' },
+  'dead-hang': { url: 'https://www.youtube.com/watch?v=p0leTLcaK4w', title: 'Dead Hang', source: 'The Human Movement Institute', note: 'Hangs from wall bars and talks about it mainly for shoulder pain.' },
 };
