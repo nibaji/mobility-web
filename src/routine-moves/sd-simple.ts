@@ -1,9 +1,10 @@
 // Standing dynamic moves without equipment (registered in standing-dynamic.ts): wrist, elbow,
 // opposite arm, hip, neck and ankle circles. Centimetres, y up, the figure faces +z.
-import { add, along, forward, lengths, linked, scale, sub, unit, up } from '../exercises/rig.ts';
+import { add, along, forward, lengths, linked, reach, scale, sub, unit, up } from '../exercises/rig.ts';
 import type { Limb, Pose, Side, Vec } from '../exercises/rig.ts';
 import { slerp, span, stance, standingHip } from './common.ts';
-import { across, assemble, at, cross, foot, frame, handOnHip, plantedLeg, rotate } from './sd-kit.ts';
+import { aimHand, isRight } from '../exercises/hand-aim.ts';
+import { across, assemble, at, cross, dot, foldedArm, foot, frame, handOnHip, hipHand, plantedLeg, rotate } from './sd-kit.ts';
 import type { Frame } from './sd-kit.ts';
 
 const deg = Math.PI / 180;
@@ -47,11 +48,11 @@ function bothWays(p: number, a: number, b: number, c: number, turns: number, eas
 }
 
 // Wrist circles: the arms rise forward to shoulder height with soft elbows and relaxed hands; the
-// hands circle three times one way (up, out, down, in), three times the other way, then lower.
+// hands circle slowly twice one way (up, out, down, in), twice the other way, then lower.
 function wristCircles(p: number): Pose {
   const hip: Vec = [0, standingHip, 0];
   const raised = span(p, 0, .1) * (1 - span(p, .9, 1));
-  const { angle, amount } = bothWays(p, .1, .5, .9, 3);
+  const { angle, amount } = bothWays(p, .1, .5, .9, 2);
   return assemble({
     spine: level(hip), chest: upright, head: up, hands: ['open', 'open'], feet: ['flat', 'flat'],
     legs: plantedLegs(hip, upright),
@@ -59,10 +60,11 @@ function wristCircles(p: number): Pose {
       slerp([side * .17, -1, .06], [-side * .07, .03, 1], raised), lengths.upper, lengths.fore),
     handAims: (side, arm) => {
       const fore = unit(sub(arm[2], arm[1]));
-      // Wrist extension 45 and flexion 50 degrees; ulnar (outward) 25 and radial (inward) 15 degrees.
+      // Extension 60 and flexion 65 degrees, ulnar (outward) 28 and radial (inward) 18 degrees: about
+      // nine tenths of the usual 70, 80, 30 and 20.
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      const vertical = Math.tan((c > 0 ? 45 : 50) * deg) * c;
-      const sideways = Math.tan((s > 0 ? 25 : 15) * deg) * s;
+      const vertical = Math.tan((c > 0 ? 60 : 65) * deg) * c;
+      const sideways = Math.tan((s > 0 ? 28 : 18) * deg) * s;
       const fingers = unit(add(fore, scale(add(scale(up, vertical), [side * sideways, 0, 0]), amount)));
       return { fingers, palm: across(slerp([-side, 0, 0], [0, -1, 0], raised), fingers) };
     },
@@ -71,56 +73,67 @@ function wristCircles(p: number): Pose {
 
 // Elbow circles: the fingertips rest on the tops of the shoulders and the elbows draw big circles,
 // three forward (the top of the circle moving forward) and three backward. Each elbow travels on a
-// cone about the line from the shoulder joint to the wrist, so the elbow stays bent about 145
-// degrees and the hand stays on the shoulder; the shoulder girdle lifts, reaches forward and draws
-// back with the elbow.
-export const elbowCone = { wrist: 16, tilt: 13 * deg, drop: 8 * deg, lead: 12 * deg, rest: .78 * Math.PI };
-export function elbowGeometry(side: Side, rest: Vec, angle: number, amount: number) {
-  // `turn` 0 puts the elbow at the top of its circle; increasing turn carries it forward.
-  const turn = elbowCone.rest + angle;
-  const shoulder = add(rest, scale(add(scale(up, 1.6 * Math.cos(turn) + .4), scale(forward, 1.4 * Math.sin(turn))), amount));
-  // The wrist sits out beside the shoulder while the elbow is high and rises over it as the
-  // elbow drops, so the fingertips stay on the top of the shoulder all the way round.
-  const tilt = elbowCone.tilt * (1 - Math.cos(turn)) - elbowCone.drop;
-  const axis = unit([side * Math.cos(tilt) * Math.cos(elbowCone.lead), Math.sin(tilt), Math.cos(tilt) * Math.sin(elbowCone.lead)]);
-  const wrist = along(shoulder, axis, elbowCone.wrist);
-  const cone = Math.acos((lengths.upper ** 2 + elbowCone.wrist ** 2 - lengths.fore ** 2) / (2 * lengths.upper * elbowCone.wrist));
-  const top = across(up, axis);
-  let ahead = cross(axis, top);
-  if (ahead[2] < 0) ahead = scale(ahead, -1);
-  const radial = add(scale(top, Math.cos(turn)), scale(ahead, Math.sin(turn)));
-  const elbow = along(shoulder, add(scale(axis, Math.cos(cone)), scale(radial, Math.sin(cone))), lengths.upper);
-  return { shoulder, elbow, wrist };
+// cone about a line 27 degrees in front of the shoulders, from about 45 to 140 degrees of elevation.
+// The fingertips stay on one spot, so the shoulder, elbow, forearm and wrist all turn a little as the
+// elbow goes round. Those angles are short Fourier series in the place on the circle (0 at the top, a
+// quarter turn in front); the coefficients came from a search that kept the fingertips on the spot,
+// the hand out of the shoulder and 4 cm clear of the head and neck, and every joint inside its range.
+export const elbowCircle = {
+  lead: 27 * deg, level: 4 * deg, cone: 47 * deg, rest: .78 * Math.PI,
+  // As [1, cos, sin, cos 2, sin 2], in radians.
+  /** Upper-arm rotation: 0 folds the elbow level toward the front, a quarter turn folds it upward. */
+  rotation: [1.997, 0.343, -0.043, 0.087, -0.089],
+  bend: [2.463, -0.098, 0.018, 0.037, -0.013],
+  forearm: [1.458, -0.04, -0.007, -0.012, 0.002], wrist: [-0.879, -0.335, 0.052, 0.004, 0.003], tilt: [0.161, -0.122, -0.105, -0.062, 0.032],
+  /** Travel of the shoulder itself in centimetres as [1, cos, sin]. */
+  lift: [0.445, 0.528, 0.602], forward: [-0.261, -3.041, 3.496],
+  /** Bent fingers, and the spot they rest on: this far from the shoulder joint, on its top. */
+  fingers: { knuckles: 1.042, fingers: 0.19 },
+  spot: { distance: 5.8, direction: unit([0.01, 1, -0.182]) },
+};
+const wave = (weights: readonly number[], t: number) =>
+  [1, Math.cos(t), Math.sin(t), Math.cos(2 * t), Math.sin(2 * t)].reduce((sum, term, i) => sum + term * (weights[i] ?? 0), 0);
+
+/** The arm with its elbow at `turn` on the circle. */
+export function elbowAt(side: Side, rest: Vec, turn: number) {
+  const { lead, level: rise, cone } = elbowCircle;
+  const axis: Vec = [side * Math.cos(lead) * Math.cos(rise), Math.sin(rise), Math.sin(lead) * Math.cos(rise)];
+  const top = across(up, axis), ahead = scale(cross(axis, top), side);
+  const upper = add(scale(axis, Math.cos(cone)), scale(add(scale(top, Math.cos(turn)), scale(ahead, Math.sin(turn))), Math.sin(cone)));
+  // Level toward the front, and upward, both across the upper arm.
+  const level_ = unit(cross(upper, scale(up, side))), rising = scale(cross(upper, level_), -side);
+  const rotation = wave(elbowCircle.rotation, turn);
+  return {
+    shoulder: add(rest, [0, wave(elbowCircle.lift, turn), wave(elbowCircle.forward, turn)]), upper,
+    fold: add(scale(level_, Math.cos(rotation)), scale(rising, Math.sin(rotation))), bend: wave(elbowCircle.bend, turn),
+    hand: { turn: wave(elbowCircle.forearm, turn), back: wave(elbowCircle.wrist, turn), thumbward: wave(elbowCircle.tilt, turn) },
+  };
 }
 
 function elbowCircles(p: number): Pose {
   const hip: Vec = [0, standingHip, 0];
   const placed = span(p, 0, .13) * (1 - span(p, .87, 1));
-  const { angle, amount } = bothWays(p, .13, .5, .87, 3, .1);
+  // The hand comes up as in a curl with the elbow by the side, then the elbow lifts into its place on
+  // the circle while the fingers settle on the shoulder.
+  const curl = span(placed, 0, .6), lift = span(placed, .35, 1), settle = span(placed, .5, 1);
+  const turn = elbowCircle.rest + bothWays(p, .13, .5, .87, 3, .1).angle;
   return assemble({
     spine: level(hip), chest: upright, head: up, hands: ['hang', 'hang'], feet: ['flat', 'flat'],
     legs: plantedLegs(hip, upright),
     arms: (side, rest) => {
-      const { shoulder, elbow, wrist } = elbowGeometry(side, rest, angle, amount);
-      const hang = hangingArm(side, rest);
-      // The hand comes up as in a hammer curl with the elbow by the side, then the elbow lifts
-      // into its place on the circle while the fingers settle on the shoulder.
-      const curl = span(placed, 0, .55), lift = span(placed, .4, 1);
-      const curled = add(scale([0, -1, 0], Math.cos(138 * deg)), scale(unit([side * .15, 0, 1]), Math.sin(138 * deg)));
-      const upper = slerp(sub(hang[1], hang[0]), sub(elbow, shoulder), lift);
-      const fore = slerp(slerp(sub(hang[2], hang[1]), curled, curl), sub(wrist, elbow), lift);
-      return linked(add(rest, scale(sub(shoulder, rest), placed)), upper, fore, lengths.upper, lengths.fore);
+      const on = elbowAt(side, rest, turn);
+      const [start, elbow, wrist] = hangingArm(side, rest);
+      const upper = slerp(sub(elbow, start), on.upper, lift);
+      const hanging = across(sub(wrist, elbow), sub(elbow, start));
+      const fold = slerp(slerp(hanging, [side * .25, 0, 1], curl), on.fold, lift);
+      const least = Math.acos(dot(unit(sub(elbow, start)), unit(sub(wrist, elbow))));
+      return foldedArm(add(rest, scale(sub(on.shoulder, rest), lift)), upper, fold, least + (on.bend - least) * curl);
     },
     handAims: (side, arm) => {
-      const fore = unit(sub(arm[2], arm[1]));
-      // Palm toward the body (mid position) on the way up; near the shoulder the wrist bends so
-      // the fingers come back over its top and the palm turns down onto it.
-      const settle = span(placed, .55, 1);
-      // The fingertips land on the top of the deltoid, about 5 cm out from the joint and 3 cm up.
-      const onShoulder = sub(add(arm[0], [side * 5, 3, 0]), arm[2]);
-      const fingers = slerp(fore, onShoulder, settle);
-      return { fingers, palm: across(slerp([-side, 0, 0], add(sub(arm[0], arm[2]), [0, -4, 0]), settle), fingers) };
+      const { hand } = elbowAt(side, arm[0], turn);
+      return aimHand(arm, isRight(side), { turn: hand.turn * curl, back: hand.back * settle, thumbward: hand.thumbward * settle });
     },
+    handShapes: () => ({ knuckles: elbowCircle.fingers.knuckles * settle, fingers: elbowCircle.fingers.fingers * settle }),
   });
 }
 
@@ -131,15 +144,19 @@ function elbowCircles(p: number): Pose {
 export const oppositeCircle = {
   turns: 2,
   /** Loop share of one direction's circling per arm, and the second arm's delay (a quarter turn at full speed). */
-  length: .425, delay: .425 / 2 * (1 - .1) / 4, ease: .1,
-  /** Sideways angle of the arm: narrow in front, wider behind, where a shoulder only extends about 50 degrees. */
-  front: .14, behind: 38 * deg,
+  length: .445, delay: .445 / 2 * (1 - .05) / 4, ease: .05,
+  /**
+   * Sideways angle of the arm: narrow in front and wider behind, most of all while the arm is above
+   * shoulder height there, so it never goes further behind the shoulders than a still trunk allows
+   * (about 45 degrees up to shoulder height and 40 above it).
+   */
+  front: .14, behind: 49 * deg, above: .2,
 };
 
 /** Arm angle in radians from hanging: positive forward and up. The forward arm of each half of the loop sets off first. */
 export function oppositeAngle(p: number, side: Side) {
   const { turns, length, delay, ease } = oppositeCircle;
-  const second = p >= .5, start = second ? .515 : .015;
+  const second = p >= .5, start = second ? .503 : .003;
   const ahead = (side < 0) !== second;
   const from = start + (ahead ? 0 : delay);
   return (ahead ? 1 : -1) * 2 * Math.PI * turns * ramped(p, from, from + length, ease);
@@ -148,7 +165,7 @@ export function oppositeAngle(p: number, side: Side) {
 /** Direction of a long arm at `angle`, swinging wide of the body as it passes behind. */
 function swingDirection(side: Side, angle: number): Vec {
   const behind = Math.max(0, -Math.sin(angle)) ** 2;
-  const out = oppositeCircle.front + (oppositeCircle.behind - oppositeCircle.front) * behind;
+  const out = oppositeCircle.front + (oppositeCircle.behind - oppositeCircle.front) * behind * (1 - oppositeCircle.above * Math.cos(angle));
   return [side * Math.sin(out), -Math.cos(angle) * Math.cos(out), Math.sin(angle) * Math.cos(out)];
 }
 
@@ -171,22 +188,29 @@ function oppositeArmCircles(p: number): Pose {
   });
 }
 
-// Hip circles: feet shoulder-width and flat, hands on the hips, knees soft. The pelvis draws a
-// level circle three times one way and three times the other; the chest stays nearly still over
-// the feet, so the lower back bends to let the pelvis travel, and the pelvis lifts a little on the
-// side it moves toward.
-export const hipCircle = { radius: 7.5, height: stance.ankleHeight + 81.6, footX: 16, toeOut: .2, tilt: 4 * deg };
+// Hip circles, as if spinning a hoop: feet shoulder-width and flat, hands on the hips, knees soft.
+// The pelvis draws a level circle three times one way and three times the other; the chest stays nearly still over the feet, so the
+// lower back bends to let the pelvis travel, and the pelvis lifts a little on the side it moves toward.
+export const hipCircle = {
+  radius: 10.5, height: stance.ankleHeight + 80.6, footX: 16, toeOut: .2, tilt: 6 * deg,
+  /** Share of the pelvis's travel that the chest makes the other way. */
+  counter: .15,
+  /** The circle sits a little in front of the ankles, which keeps the weight over the feet at the back of it. */
+  ahead: 1,
+};
 export function hipCirclePelvis(p: number) {
   const { angle, amount } = bothWays(p, 0, .5, 1, 3, .1);
   // Start to the front, then circle toward the figure's left (+x).
   const offset: Vec = [hipCircle.radius * amount * Math.sin(angle), 0, hipCircle.radius * amount * Math.cos(angle)];
-  return { offset, centre: add([0, hipCircle.height, 0], offset) };
+  return { offset, centre: add([0, hipCircle.height, hipCircle.ahead], offset) };
 }
 
 function hipCircles(p: number): Pose {
   const { offset, centre } = hipCirclePelvis(p);
-  // The chest drifts a fifth of the way the other way, keeping the trunk upright over the feet.
-  const chest = add([0, hipCircle.height + lengths.trunk - .6, 0], scale(offset, -.2));
+  // The chest drifts a little the other way, keeping the trunk upright over the feet, and sinks as
+  // the spine bends, so the back keeps its length.
+  const across_ = Math.hypot(...offset) * (1 + hipCircle.counter);
+  const chest = add([0, hipCircle.height + lengths.trunk - across_ ** 2 * .0127, hipCircle.ahead], scale(offset, -hipCircle.counter));
   const control = add(centre, [0, 24, 0]);
   const spine = Array.from({ length: 7 }, (_, k): Vec => {
     const t = k / 6;
@@ -194,11 +218,14 @@ function hipCircles(p: number): Pose {
   });
   const pelvisFrame = frame(rotate(up, forward, -hipCircle.tilt * offset[0] / hipCircle.radius), forward);
   const chestFrame = frame(sub(chest, spine[5]), forward);
+  // The hands rest on the sides of the waist 13 cm above the hip joints, where the lower back already curves.
+  const waist = add(spine[1], scale(sub(spine[2], spine[1]), (13 - (spine[1][1] - centre[1])) / (spine[2][1] - spine[1][1])));
+  const hips = sub(waist, scale(pelvisFrame.up, 13));
   return assemble({
-    spine, chest: chestFrame, head: up, hands: ['wrap', 'wrap'], feet: ['flat', 'flat'],
+    spine, chest: chestFrame, head: up, hands: ['wrap', 'wrap'], handShapes: (aim) => hipHand(aim!, pelvisFrame), feet: ['flat', 'flat'],
     legs: plantedLegs(centre, pelvisFrame, hipCircle.footX, hipCircle.toeOut),
-    arms: (side, shoulder) => handOnHip(side, shoulder, centre, pelvisFrame).arm,
-    handAims: (side, arm) => handOnHip(side, arm[0], centre, pelvisFrame).aim,
+    arms: (side, shoulder) => handOnHip(side, shoulder, hips, pelvisFrame).arm,
+    handAims: (side, arm) => handOnHip(side, arm[0], hips, pelvisFrame).aim,
   });
 }
 
@@ -227,7 +254,11 @@ function neckCircles(p: number): Pose {
 // Standing ankle circles: the weight shifts over the left foot, the right foot lifts a hand's
 // height with the knee bent, and the ankle circles twice one way and twice the other; the foot
 // lowers and the same follows on the other leg. Hands rest on the hips for balance.
-export const ankleLift = { hipShift: 9, thigh: 45 * deg, knee: 55 * deg, dorsi: 18 * deg, plantar: 32 * deg, inward: 24 * deg, outward: 14 * deg };
+export const ankleLift = {
+  hipShift: 9, thigh: 45 * deg, knee: 55 * deg,
+  // From a relaxed 15 degrees pointed: 15 degrees of dorsiflexion to 45 of plantar flexion.
+  dorsi: 30 * deg, plantar: 30 * deg, inward: 28 * deg, outward: 15 * deg,
+};
 const ankleTimeline = (p: number) => {
   // Shift left, lift the right foot, circle, lower; shift right, lift the left foot, circle, lower; shift back.
   const shift = span(p, 0, .05) - 2 * span(p, .47, .53) + span(p, .95, 1);
@@ -237,7 +268,7 @@ const ankleTimeline = (p: number) => {
 
 export function ankleCircles(p: number): Pose {
   const { shift, right, left, circles } = ankleTimeline(p);
-  const centre: Vec = [ankleLift.hipShift * shift, stance.ankleHeight + 81.5 - 1.2 * Math.abs(shift), 0];
+  const centre: Vec = [ankleLift.hipShift * shift, stance.ankleHeight + 83.2 - .6 * Math.abs(shift), 0];
   const lifts = { [-1]: right, [1]: left } as Record<Side, number>;
   const lowered = (side: Side) => {
     const { ankle, toe } = foot(side, stance.hipHalfWidth, .1);
@@ -245,7 +276,7 @@ export function ankleCircles(p: number): Pose {
   };
   const aims: [Vec | undefined, Vec | undefined] = [undefined, undefined];
   const pose = assemble({
-    spine: level(centre), chest: upright, head: up, hands: ['wrap', 'wrap'],
+    spine: level(centre), chest: upright, head: up, hands: ['wrap', 'wrap'], handShapes: (aim) => hipHand(aim!, upright),
     feet: [right > 0 ? 'free' : 'flat', left > 0 ? 'free' : 'flat'],
     legs: (side) => {
       const lift = lifts[side];
@@ -254,7 +285,11 @@ export function ankleCircles(p: number): Pose {
       const hipJoint = leg[0];
       const thigh = slerp(sub(leg[1], leg[0]), [side * .1, -Math.cos(ankleLift.thigh), Math.sin(ankleLift.thigh)], lift);
       const shin = slerp(sub(leg[2], leg[1]), [side * .06, -Math.cos(ankleLift.thigh - ankleLift.knee), Math.sin(ankleLift.thigh - ankleLift.knee)], lift);
-      const lifted = linked(hipJoint, thigh, shin, lengths.thigh, lengths.shin);
+      // The foot first rises straight off the floor, then swings back under the knee, so it never drags.
+      const up_ = linked(hipJoint, thigh, shin, lengths.thigh, lengths.shin)[2];
+      const swung = span(lift, .15, 1);
+      const path: Vec = [leg[2][0] + (up_[0] - leg[2][0]) * swung, Math.max(up_[1], leg[2][1] + 3 * span(lift, 0, .12)), leg[2][2] + (up_[2] - leg[2][2]) * swung];
+      const lifted = reach(hipJoint, path, forward, lengths.thigh, lengths.shin);
       const aim = ankleAim(side, lifted, lift, circles[side < 0 ? 0 : 1]);
       aims[side < 0 ? 0 : 1] = aim;
       // The tracked toe point keeps the planted foot's ankle-to-toe pitch.

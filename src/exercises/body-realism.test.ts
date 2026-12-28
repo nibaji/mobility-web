@@ -179,7 +179,7 @@ const flexion = (arm: readonly (readonly number[])[]) => {
   return 180 - degrees(a.sub(b).angleTo(c.sub(b)));
 };
 
-test('elbows match their cues: straight supports and reaches, soft on the wall, right-angled with the stick', () => {
+test('elbows match their cues: straight supports and reaches, bent then almost straight on the wall, right-angled with the stick', () => {
   const wallHand = exercisePose(7, .25).halves[0].arm[2];
   for (let i = 0; i <= 200; i++) {
     const p = i / 200;
@@ -192,7 +192,7 @@ test('elbows match their cues: straight supports and reaches, soft on the wall, 
     }
     for (const { arm } of exercisePose(7, p).halves) {
       if (Math.abs(arm[2][2] - wallHand[2]) > 1e-6) continue;
-      assert.ok(flexion(arm) > 10 && flexion(arm) < 45, `Exercise 7 wall elbow bends ${flexion(arm).toFixed(0)} degrees at ${p}`);
+      assert.ok(flexion(arm) > 10 && flexion(arm) < 90, `Exercise 7 wall elbow bends ${flexion(arm).toFixed(0)} degrees at ${p}`);
     }
     for (const { arm } of exercisePose(6, p).halves) {
       const [shoulder, elbow] = arm.map(point => new Vector3(...point));

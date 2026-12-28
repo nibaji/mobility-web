@@ -1,7 +1,7 @@
 // Shared geometry for the standing dynamic moves (standing-dynamic.ts): a trunk frame, a pose
 // assembler, hands on the hips and an approximate centre of mass. Centimetres, y up, facing +z.
-import { add, along, lengths, reach, scale, sub, unit } from '../exercises/rig.ts';
-import type { FootMode, HandAim, HandMode, HeldProp, Limb, Pose, Side, Vec } from '../exercises/rig.ts';
+import { add, along, lengths, linked, reach, scale, sub, unit } from '../exercises/rig.ts';
+import type { FootMode, HandAim, HandMode, HandShape, HeldProp, Limb, Pose, Side, Vec } from '../exercises/rig.ts';
 import { stance } from './common.ts';
 
 export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -49,6 +49,7 @@ export interface Figure {
   hands: [HandMode, HandMode];
   feet: [FootMode, FootMode];
   handAims?: (side: Side, arm: Limb) => HandAim | undefined;
+  handShapes?: (aim: HandAim | undefined, side: Side) => HandShape | undefined;
   footAims?: [Vec | undefined, Vec | undefined];
   held?: HeldProp;
 }
@@ -72,9 +73,16 @@ export function assemble(figure: Figure): Pose {
     const aims = halves.map(({ arm }, i) => figure.handAims!(i === 0 ? -1 : 1, arm));
     if (aims.some(Boolean)) pose.handAims = aims as Pose['handAims'];
   }
+  if (figure.handShapes) pose.handShapes = [figure.handShapes(pose.handAims?.[0], -1), figure.handShapes(pose.handAims?.[1], 1)];
   if (figure.footAims) pose.footAims = figure.footAims;
   if (figure.held) pose.held = figure.held;
   return pose;
+}
+
+/** An arm from the direction of the upper arm, the direction (across it) in which the elbow folds, and the elbow's bend in radians. */
+export function foldedArm(shoulder: Vec, upper: Vec, fold: Vec, bend: number): Limb {
+  const line = unit(upper), toward = across(fold, line);
+  return linked(shoulder, line, add(scale(line, Math.cos(bend)), scale(toward, Math.sin(bend))), lengths.upper, lengths.fore);
 }
 
 /** A leg from its hip joint to a planted ankle, the knee bending toward the toes. */
@@ -89,15 +97,27 @@ export function foot(side: Side, x: number, toeOut: number, z = 0): { ankle: Vec
   return { ankle, toe: along(ankle, [side * Math.sin(toeOut), -.17, Math.cos(toeOut)], stance.footLength) };
 }
 
+/** Fingers of a hand on the hip: pointing forward they bend round the front of the pelvis, pointing down they lie flat on its side. */
+export function hipHand({ fingers }: HandAim, f: Frame): HandShape {
+  const round = Math.min(1, Math.max(0, (dot(fingers, f.fwd) - .74) / .25));
+  return { knuckles: .5 * round, fingers: .45 * round, thumbOut: .5 };
+}
+
 /**
  * Hands on the hips: the wrist rests just above the side of the pelvis with the fingers forward
  * and down and the palm on the hip; the elbow points out and back. `pelvis` is the hip centre.
  */
 export function handOnHip(side: Side, shoulder: Vec, pelvis: Vec, f: Frame): { arm: Limb; aim: HandAim } {
-  const wrist = at(pelvis, f, [side * 17.5, 15, -1.5]);
+  const wrist = at(pelvis, f, [side * 17.6, 17, -2.5]);
   const arm = reach(shoulder, wrist, at([0, 0, 0], f, [side, 0, -.55]), lengths.upper, lengths.fore);
-  const fingers = unit(at([0, 0, 0], f, [-side * .25, -.55, 1]));
-  return { arm, aim: { fingers, palm: across(at([0, 0, 0], f, [-side, 0, 0]), fingers) } };
+  const rest = unit(at([0, 0, 0], f, [-side * .2, -.3, 1]));
+  const palm = across(at([0, 0, 0], f, [-side, 0, 0]), rest);
+  // The hand turns on the hip with the forearm once the wrist would bend sideways past 20 degrees.
+  const fore = across(sub(arm[2], arm[1]), palm);
+  const bend = Math.atan2(dot(cross(fore, rest), palm), dot(fore, rest));
+  const most = 20 * Math.PI / 180;
+  const fingers = rotate(fore, palm, Math.min(most, Math.max(-most, bend)));
+  return { arm, aim: { fingers, palm } };
 }
 
 // Approximate segment masses (fractions of body mass, after Winter) and centre positions.

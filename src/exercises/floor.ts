@@ -1,11 +1,15 @@
-import { along, bilateral, body, down, lengths, midpoint, pulse, reach, smooth, up } from './rig.ts';
-import type { Half, Pose, Side, Vec } from './rig.ts';
+import { aimHand, isRight, readHand } from './hand-aim.ts';
+import { along, bilateral, body, down, lengths, midpoint, pulse, reach, smooth, sub, unit, up } from './rig.ts';
+import type { Half, HandAim, Pose, Side, Vec } from './rig.ts';
 
 // Joint-centre height of the lying trunk and thighs. The trunk and thigh surfaces
 // flatten into the mat by no more than a few millimetres.
 const lying = 9;
+const restingWrist = 4.2;
 const thighDrop = .065;
 const shinRise = .045;
+// From the middle of the sole to its outer edge.
+const soleEdge = 4.6;
 
 // Prone I, Y, T, W: each beat lifts the arms in one shape, moves to the next shape
 // while they are still lifted, and sets them down vertically in that new shape.
@@ -26,6 +30,7 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
   const hipCenter: Vec = [0, lying, -28];
   const chest: Vec = [0, lying, 23];
   const contacts: Vec[] = [[0, 0, 23], [0, 0, -28], [0, 0, 42]];
+  const aims: HandAim[] = [];
   let effortPoint: Vec = chest;
 
   const pose = body((side: Side): Half => {
@@ -46,17 +51,25 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
       const transition = beat.transition;
       const angle = from + (to - from) * transition;
       const bend = segment === 3 ? 1 - transition : segment === 2 ? transition : 0;
-      const raisedShoulder = shoulder;
-      arm = [
-        raisedShoulder,
-        along(raisedShoulder, [side * Math.sin(angle), liftAmount * raise - .16, Math.cos(angle)], lengths.upper),
-        [0, 0, 0],
-      ];
-      arm[2] = along(
-        arm[1],
-        [side * Math.sin(angle) * (1 - bend) - side * .19 * bend, liftAmount * (raise + .035) - .085, Math.cos(angle) * (1 - bend) + bend],
+      // The blade turns up and slides toward the ear when the arm is overhead, settles down and back for the W,
+      // and draws toward the spine as the arm lifts.
+      const overhead = Math.cos(angle);
+      const raised: Vec = [shoulder[0], shoulder[1] + 1.2 * liftAmount, shoulder[2] + (overhead > 0 ? 3.5 * smooth(overhead) : 2.5 * overhead)];
+      const elbow = along(raised, [side * Math.sin(angle), liftAmount * raise - .16, Math.cos(angle)], lengths.upper);
+      // The hand lies on its little-finger side, so the wrist rests half a palm's width above the mat.
+      const hang = (restingWrist - (shoulder[1] - .16 * lengths.upper)) / lengths.fore;
+      arm = [raised, elbow, along(
+        elbow,
+        [side * Math.sin(angle) * (1 - bend) + side * .1 * bend, liftAmount * (raise + .035) + hang, Math.cos(angle) * (1 - bend) + bend],
         lengths.fore,
-      );
+      )];
+      const right = isRight(side);
+      const fore = unit(sub(arm[2], elbow));
+      // Thumbs point to the ceiling. In the W that is close to the end of the forearm's turn, so they lean in a little.
+      const thumbsUp: HandAim = { fingers: fore, palm: [-side * fore[2], 0, side * fore[0]] };
+      const { turn } = readHand(arm, right, thumbsUp);
+      const relaxedTurn = turn - Math.max(0, turn - 1.35) * smooth(Math.min(1, bend / .3));
+      aims.push(bend ? aimHand(arm, right, { turn: relaxedTurn, back: 0, thumbward: 0 }) : thumbsUp);
     }
     if (id === 14) {
       arm = linkedArm(shoulder, side, true);
@@ -67,14 +80,22 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     // Face down, the shin rises to the ankle so the top of the foot and toes can rest on the mat.
     leg[2] = along(leg[1], [0, shinRise, -1], 41);
 
-    const workingOpen = id === 13 && side === sign ? unilateral * .62 : 0;
+    const workingOpen = id === 13 && side === sign ? unilateral * .85 : 0;
     if (onBack) {
-      const foot: Vec = [side * 14, 3, -83];
-      leg = reach(hip, foot, [side * Math.sin(workingOpen), Math.cos(workingOpen), 0], 43, 41);
-      contacts.push([foot[0], 0, foot[2]]);
+      const pole: Vec = [side * Math.sin(workingOpen), Math.cos(workingOpen), 0];
+      leg = reach(hip, [side * 14, 6, -83], pole, 43, 41);
+      // The open knee rolls the foot onto its outer edge. The edge stays where it is on the mat and the ankle
+      // travels over it, which in turn sets how far the shin leans: settle the two together.
+      for (let i = 0; i < 6 && workingOpen; i++) {
+        const [, knee, ankle] = leg;
+        const roll = Math.min(.62, Math.max(0, side * Math.atan2(knee[0] - ankle[0], knee[1] - ankle[1])));
+        leg = reach(hip, [side * (14 + soleEdge * (1 - Math.cos(roll)) + 6 * Math.sin(roll)), 6 * Math.cos(roll) + soleEdge * Math.sin(roll), -83], pole, 43, 41);
+      }
+      contacts.push([side * 14, 0, -83]);
     }
     if (id === 14 && side === sign) {
-      const bend = lift * .72;
+      // The shin rises to a little short of upright.
+      const bend = lift * 1.4;
       const thighDir: Vec = [0, -thighDrop, -1];
       const angle = bend + Math.atan(shinRise);
       const shinDir: Vec = [0, Math.sin(angle), -Math.cos(angle)];
@@ -94,6 +115,11 @@ export function floorPose(id: 1 | 9 | 13 | 14 | 21, p: number): Pose {
     pose.crown = along(chest, [0, -Math.sin(nod), Math.cos(nod)], 21);
     pose.face = [0, Math.cos(nod), Math.sin(nod)];
     effortPoint = along(chest, [0, 0, 1], 10);
+  }
+  if (aims.length) {
+    pose.hands = ['open', 'open'];
+    pose.handAims = [aims[0], aims[1]];
+    pose.feet = ['kneel', 'kneel'];
   }
   pose.effort = effortPoint;
   pose.floor = true;

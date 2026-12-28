@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, CurvePath, CylinderGeometry, Group, LineCurve3, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, QuadraticBezierCurve3, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import type { Scene } from 'three';
 import { palette } from './proportions.ts';
 
@@ -33,21 +33,37 @@ export function addFloor(scene: Scene, height = 0) {
 
 // A prop held in the hands (see HeldProp in src/exercises/rig.ts), in metres. The kettlebell
 // handle rises from the bell along `normal`; the plate's faces point along `normal`.
-export const heldSize = { kettlebell: { radius: .09, handle: .055, reach: .09 * .65 + .055 }, plate: { radius: .225, thickness: .025 } };
+// `grip` is the height of the handle's bar over the centre of the bell: 4 cm of finger space, as on a
+// 16 kg bell. `bar` is half the width of the bar and `rod` its radius.
+const kettlebell = { radius: .1, grip: .152, bar: .095, rod: .012 };
+export const heldSize = { kettlebell: { ...kettlebell, reach: kettlebell.grip + kettlebell.rod }, plate: { radius: .225, thickness: .025 } };
+
+/** The handle's centreline in the bell's x-y plane: a straight bar on two legs that slant in and end inside the bell. */
+function handlePath() {
+  const { grip, bar } = heldSize.kettlebell;
+  const right = [[bar - .018, grip], [bar, grip], [bar - .003, grip - .022], [bar - .012, grip - .075], [.052, .055]]
+    .map(([x, y]) => new Vector3(x, y, 0));
+  const left = right.map(({ x, y }) => new Vector3(-x, y, 0));
+  const path = new CurvePath<Vector3>();
+  path.add(new QuadraticBezierCurve3(left[4], left[3], left[2]));
+  path.add(new QuadraticBezierCurve3(left[2], left[1], left[0]));
+  path.add(new LineCurve3(left[0], right[0]));
+  path.add(new QuadraticBezierCurve3(right[0], right[1], right[2]));
+  path.add(new QuadraticBezierCurve3(right[2], right[3], right[4]));
+  return path;
+}
 
 export function addHeldProp(scene: Scene, kind: 'kettlebell' | 'plate', plateRadius = heldSize.plate.radius) {
   const metal = new MeshStandardMaterial({ color: kind === 'plate' ? 0x3b4247 : 0x2f3538, roughness: .55, metalness: .25 });
   const group = new Group();
   group.name = `held ${kind}`;
   if (kind === 'kettlebell') {
-    const { radius, handle } = heldSize.kettlebell;
+    const { radius, rod } = heldSize.kettlebell;
     const bell = new Mesh(new SphereGeometry(radius, 28, 18), metal);
     bell.name = 'kettlebell body';
-    // The handle is a half ring in the local x-y plane whose ends sink into the top of the bell.
-    const ring = new Mesh(new TorusGeometry(handle, .011, 10, 24, Math.PI), metal);
-    ring.name = 'kettlebell handle';
-    ring.position.y = radius * .65;
-    group.add(bell, ring);
+    const handle = new Mesh(new TubeGeometry(handlePath(), 64, rod, 12), metal);
+    handle.name = 'kettlebell handle';
+    group.add(bell, handle);
   } else {
     const { thickness } = heldSize.plate;
     const plate = new Mesh(new CylinderGeometry(plateRadius, plateRadius, thickness, 48), metal);

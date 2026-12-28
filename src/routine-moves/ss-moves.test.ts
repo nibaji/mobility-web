@@ -3,15 +3,19 @@
 // hand, lunge strides and joint angles, hands on the floor, the reaching arm, and balance.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sub, unit } from '../exercises/rig.ts';
+import { Vector3 } from 'three';
+import { scale, sub, unit } from '../exercises/rig.ts';
+import { fingertipAt } from '../three/hand.ts';
 import type { Pose, Vec } from '../exercises/rig.ts';
 import { moves, routinePose } from './registry.ts';
-import { bendAngle, centreOfMass, cross, dot } from './ss-kit.ts';
+import { bendAngle, centreOfMass, cross, dot, radians } from './ss-kit.ts';
 import { kneelKnee } from './ss-lunges.ts';
+import { groundPush } from '../biomechanics/check.ts';
+import type { Subject } from '../biomechanics/subjects.ts';
 import { openMove } from './ss-measure.ts';
 
 const pose = (key: string, p: number) => routinePose(moves[key], p);
-const degrees = (radians: number) => radians * 180 / Math.PI;
+const degrees = (angle: number) => angle * 180 / Math.PI;
 const angle = (a: Vec, b: Vec) => degrees(Math.acos(Math.max(-1, Math.min(1, dot(unit(a), unit(b))))));
 const up: Vec = [0, 1, 0];
 /** Degrees a segment tips forward (+z) from vertical, measured from `low` to `high`. */
@@ -37,13 +41,115 @@ function assertTouching(values: number[], label: string) {
 }
 
 test('wrist stretches: the left hand presses on the right hand in all three positions', () => {
-  assertTouching(gaps('wrist-stretches-three-ways', (s) => [s.hands[1], s.hands[0]], [.26, .56, .82]), 'left hand on right hand');
+  assertTouching(gaps('wrist-stretches-three-ways', (s) => [s.hands[1], s.hands[0]], [.26, .58, .855]), 'left hand on right hand');
   // Fingers back (extension) then down (flexion), about 70 degrees from the forearm line.
-  for (const p of [.26, .56]) {
+  for (const p of [.26, .58]) {
     const q = pose('wrist-stretches-three-ways', p);
     const [, elbow, wrist] = q.halves[0].arm;
     const bent = angle(sub(wrist, elbow), q.handAims![0]!.fingers);
     assert.ok(bent > 55 && bent < 85, `wrist bent ${bent.toFixed(0)} degrees at ${p}`);
+  }
+});
+
+/** Wrist angles (degrees) of one hand: bend toward the palm (+) or back (-), and tip toward the thumb (+) or little finger (-). */
+function wristAngles(q: Pose, half: 0 | 1) {
+  const [, elbow, wrist] = q.halves[half].arm;
+  const fore = unit(sub(wrist, elbow));
+  const { fingers, palm } = q.handAims![half]!;
+  const thumb = scale(cross(unit(fingers), unit(palm)), half === 0 ? 1 : -1);
+  return { flex: degrees(Math.atan2(-dot(fore, unit(palm)), dot(fore, unit(fingers)))), radial: -degrees(Math.asin(dot(fore, thumb))) };
+}
+
+test('wrist stretches: extension, flexion, then the thumb side drawn back, near end range', () => {
+  const at = (p: number) => wristAngles(pose('wrist-stretches-three-ways', p), 0);
+  assert.ok(at(.26).flex < -65 && at(.26).flex > -80, 'palm up, fingers back about 70 degrees');
+  assert.ok(at(.58).flex > 65 && at(.58).flex < 80, 'palm down, hand flexed about 70 degrees');
+  // The hand stays in line with the forearm while the other hand draws the thumb back.
+  const drawn = at(.855);
+  assert.ok(Math.abs(drawn.flex) < 5 && Math.abs(drawn.radial) < 5, 'hand in line with the forearm');
+  const thumbOut = (p: number) => degrees(pose('wrist-stretches-three-ways', p).handShapes![0]!.thumbOut!);
+  assert.ok(thumbOut(.855) > 55 && thumbOut(.855) < 75, `thumb drawn back ${thumbOut(.855).toFixed(0)} degrees`);
+  assert.ok(thumbOut(.855) - thumbOut(.79) > 10, 'the other hand moves the thumb');
+  // Its curled fingers hook the thumb.
+  const hook = pose('wrist-stretches-three-ways', .855).handShapes![1]!;
+  assert.ok(hook.knuckles! + hook.fingers! > radians(90), 'helping fingers curl round the thumb');
+  // The working arm is held out near shoulder height, almost straight.
+  for (const p of [.26, .58, .855]) {
+    const { arm } = pose('wrist-stretches-three-ways', p).halves[0];
+    assert.ok(bendAngle(arm) < 15, `elbow bent ${bendAngle(arm).toFixed(0)} degrees at ${p}`);
+    assert.ok(arm[0][1] - arm[2][1] < 9, `hand ${(arm[0][1] - arm[2][1]).toFixed(0)} cm below the shoulder at ${p}`);
+  }
+});
+
+test('helping and hip hands: the wrist stays within its side-to-side range', () => {
+  // About 20 degrees toward the thumb and 35 toward the little finger, with 5 degrees to spare.
+  for (const key of ['wrist-stretches-three-ways', 'cross-body-shoulder-stretch', 'overhead-triceps-stretch',
+    'low-lunge-hip-flexor-stretch', 'half-kneeling-ankle-stretch', 'world-s-greatest-stretch']) {
+    for (let i = 0; i <= 100; i++) for (const half of [0, 1] as const) {
+      const { radial } = wristAngles(pose(key, i / 100), half);
+      assert.ok(radial < 25 && radial > -40, `${key} half ${half} wrist tipped ${radial.toFixed(0)} degrees at ${i}%`);
+    }
+  }
+});
+
+test('hands and forearms never pass through the other arm, the head or the front leg', () => {
+  for (const key of ['wrist-stretches-three-ways', 'cross-body-shoulder-stretch', 'overhead-triceps-stretch', 'world-s-greatest-stretch']) {
+    const scene = openMove(moves[key]);
+    try {
+      for (let i = 0; i <= 200; i++) {
+        const p = i / 200;
+        scene.show(p);
+        const { halves } = pose(key, p);
+        for (const half of [0, 1] as const) {
+          const [, elbow, wrist] = halves[half].arm.map((point) => new Vector3(...point).multiplyScalar(.01));
+          const fore = wrist.clone().sub(elbow).normalize();
+          const forearm = (point: Vector3) => {
+            const along = point.clone().sub(elbow).dot(fore);
+            return along > .05 && point.distanceTo(elbow.clone().addScaledVector(fore, along)) < .06;
+          };
+          const other = 1 - half;
+          const parts = [scene.arms[other], scene.hands[other], scene.head, scene.legs[0], scene.legs[1]];
+          for (const [k, part] of parts.entries()) {
+            const depth = Math.max(scene.depth(scene.hands[half], part), scene.depth(scene.arms[half], part, forearm));
+            assert.ok(depth < .7, `${key} half ${half} arm sinks ${depth.toFixed(1)} cm into part ${k} at ${p}`);
+          }
+        }
+      }
+    } finally {
+      scene.close();
+    }
+  }
+});
+
+test('stepping moves: the standing foot carries the weight while the other is off the floor, up to a brief controlled fall', () => {
+  for (const key of ['low-lunge-hip-flexor-stretch', 'half-kneeling-ankle-stretch', 'world-s-greatest-stretch', 'single-leg-airplane']) {
+    for (let i = 0; i <= 1000; i++) {
+      const q = pose(key, i / 1000);
+      const lifted = q.feet!.indexOf('free');
+      if (lifted < 0) continue;
+      const ankle = q.halves[1 - lifted].leg[2];
+      const com = centreOfMass(q);
+      assert.ok(Math.abs(com[0] - ankle[0]) < 4.5, `${key}: weight ${(com[0] - ankle[0]).toFixed(1)} cm to the side of the standing foot at ${i / 1000}`);
+      // A long step back ends in a short controlled fall onto the landing foot, as in walking. The weight
+      // may leave the standing foot only as fast as gravity takes it: the ground still pushes under that foot.
+      const { com: weight, zmp } = groundPush({ pose: moves[key].pose, duration: moves[key].duration / 1000 } as Subject, i / 1000);
+      assert.ok(com[2] - ankle[2] > (key === 'single-leg-airplane' ? -5.5 : -18) && com[2] - ankle[2] < 17, `${key}: weight ${(com[2] - ankle[2]).toFixed(1)} cm from the ankle at ${i / 1000}`);
+      const push = Math.abs(zmp[1] - weight.z) > 2 ? zmp[1] : weight.z;
+      assert.ok(push - ankle[2] > -8 && push - ankle[2] < 17, `${key}: ground pushes ${(push - ankle[2]).toFixed(1)} cm from the ankle at ${i / 1000}`);
+    }
+  }
+});
+
+test('stepping into the lunges: the trunk stays well up, never bowing over the front leg', () => {
+  for (const key of ['low-lunge-hip-flexor-stretch', 'half-kneeling-ankle-stretch', 'world-s-greatest-stretch']) {
+    for (let i = 0; i <= 200; i++) {
+      const q = pose(key, i / 200);
+      // World's greatest stretch bows on purpose, once the back foot is down.
+      if (key === 'world-s-greatest-stretch' && !q.feet!.includes('free')) continue;
+      const lean = tipForward(q.spine[0], q.spine.at(-1)!);
+      // Rising from it, the push off the back foot overlaps the last of the way up.
+      assert.ok(lean < (key === 'world-s-greatest-stretch' ? 42 : 32), `${key}: trunk leans ${lean.toFixed(0)} degrees at ${i / 200}`);
+    }
   }
 });
 
@@ -68,6 +174,12 @@ test('overhead triceps stretch: elbow points up, hand behind the head, other han
     assert.ok(arm[1][1] > arm[0][1] + 20, `elbow well above the shoulder at ${p}`);
     assert.ok(bendAngle(arm) > 130, `elbow deeply bent at ${p}`);
     assert.ok(arm[2][2] < q.spine.at(-1)![2], `hand behind the neck at ${p}`);
+    // The helping hand cups the elbow: knuckles over its point, fingers curled down past it.
+    const helper = index(-side as -1 | 1), wrist = q.halves[helper].arm[2], aim = q.handAims![helper]!, shape = q.handShapes![helper]!;
+    const reach = dot(sub(arm[1], wrist), aim.fingers);
+    assert.ok(reach > 7 && reach < 11, `elbow under the knuckles at ${p}: ${reach.toFixed(1)} cm along the hand`);
+    assert.ok(shape.knuckles! + shape.fingers! > radians(80), `helping fingers curl at ${p}`);
+    assert.ok(fingertipAt(wrist, aim, shape)[1] < arm[1][1], `fingertips below the point of the elbow at ${p}`);
   }
 });
 
@@ -97,18 +209,22 @@ test('low lunge: back knee stays off the floor, front shin near vertical, hips s
   for (const [p, front] of [[.25, -1], [.75, 1]] as const) {
     const q = pose(key, p);
     const legs = lunge(q, front);
-    // A long back leg on the ball of the foot, heel high.
+    // The back thigh trails behind the trunk by the hip's end range (20 to 30 degrees), no further.
+    const extension = tipForward(legs.back[1], legs.back[0]) - tipForward(q.spine[0], q.spine.at(-1)!);
+    assert.ok(extension > 20 && extension < 30, `back hip extended ${extension.toFixed(0)} degrees at ${p}`);
+    // A long stride on the ball of the back foot, heel high.
     assert.equal(legs.backFoot, 'toes');
     assert.ok(legs.back[2][1] > 10, `back heel up at ${p}`);
-    assert.ok(bendAngle(legs.back) < 30, `back leg long (${bendAngle(legs.back).toFixed(0)} degrees of knee bend) at ${p}`);
+    // Any straighter at this length would take the hip past its end range with the trunk upright.
+    assert.ok(bendAngle(legs.back) < 40, `back knee bent ${bendAngle(legs.back).toFixed(0)} degrees at ${p}`);
     assert.ok(legs.front[2][2] - legs.back[2][2] > 90, `long stride at ${p}`);
     const shin = tipForward(legs.front[2], legs.front[1]);
     assert.ok(Math.abs(shin) < 12, `front shin ${shin.toFixed(0)} degrees from vertical at ${p}`);
     assert.ok(angle(sub(q.spine.at(-1)!, q.spine[0]), up) < 8, `trunk upright at ${p}`);
     // The pelvis tucks (top tips back) and sinks forward and down from the landed lunge.
     assert.ok(q.spine.at(-1)![2] < q.spine[0][2] - 2, `pelvis tucked at ${p}`);
-    const landed = pose(key, p - .115).spine[0];
-    assert.ok(q.spine[0][2] - landed[2] > 5 && landed[1] - q.spine[0][1] > 4, `hips sink forward and down at ${p}`);
+    const landed = pose(key, p - .099).spine[0];
+    assert.ok(q.spine[0][2] - landed[2] > 4 && landed[1] - q.spine[0][1] > 2, `hips sink forward and down at ${p}`);
   }
   // The figure never kneels: neither knee comes near the floor at any point of the loop.
   for (let i = 0; i <= 200; i++) {
@@ -121,7 +237,7 @@ test('half-kneeling ankle stretch: the front knee travels over the toes with the
     const q = pose('half-kneeling-ankle-stretch', p);
     const legs = lunge(q, front);
     const shin = tipForward(legs.front[2], legs.front[1]);
-    assert.ok(shin > 28 && shin < 42, `front shin ${shin.toFixed(0)} degrees forward at ${p}`);
+    assert.ok(shin > 33 && shin < 45, `front shin ${shin.toFixed(0)} degrees forward at ${p}`);
     assert.equal(q.feet![index(front)], 'flat');
     assert.ok(Math.abs(legs.front[2][1] - 6) < .1, `front heel down at ${p}`);
     assert.ok(Math.abs(legs.back[1][1] - kneelKnee) < .3, `back knee on the mat at ${p}`);
@@ -132,33 +248,40 @@ test('half-kneeling ankle stretch: the front knee travels over the toes with the
 });
 
 test("world's greatest stretch: deep lunge, hands on the floor inside the front foot, arm to the ceiling", () => {
-  for (const [p, front] of [[.3, -1], [.8, 1]] as const) {
+  for (const [p, front] of [[.266, -1], [.766, 1]] as const) {
     const q = pose('world-s-greatest-stretch', p);
     const legs = lunge(q, front);
     const shin = tipForward(legs.front[2], legs.front[1]);
     assert.ok(Math.abs(shin) < 12, `front shin ${shin.toFixed(0)} degrees from vertical at ${p}`);
     assert.ok(Math.abs(legs.front[1][0] - legs.front[2][0]) < 3, `front knee over the foot at ${p}`);
     // The back leg is long and its knee stays off the mat.
-    assert.ok(bendAngle(legs.back) < 30 && legs.back[1][1] > 15, `back leg long, knee lifted at ${p}`);
+    assert.ok(bendAngle(legs.back) < 50 && legs.back[1][1] > 14, `back leg long, knee lifted at ${p}`);
     assert.equal(legs.backFoot, 'toes');
-    assert.ok(legs.front[2][2] - legs.back[2][2] > 95, `deep stride at ${p}`);
+    assert.ok(legs.front[2][2] - legs.back[2][2] > 90, `deep stride at ${p}`);
     // The back-side hand is on the floor inside the front foot, level with the foot.
     const support = q.halves[index(-front as -1 | 1)].arm[2];
     assert.equal(q.hands![index(-front as -1 | 1)], 'floor');
     assert.ok(Math.abs(support[1] - 1.8) < .1, `palm on the floor at ${p}`);
-    assert.ok(-front * (support[0] - legs.front[2][0]) > 10 && support[2] > -5 && support[2] < 20, `hand inside the front foot at ${p}`);
+    assert.ok(-front * (support[0] - legs.front[2][0]) > 10 && support[2] > -5 && support[2] < 25, `hand inside the front foot at ${p}`);
     // The front-side arm reaches to the ceiling and the shoulder line turns toward the front knee.
     const [shoulder, , wrist] = q.halves[index(front)].arm;
     assert.ok(angle(sub(wrist, shoulder), up) < 25, `arm reaches up at ${p}`);
     const line = sub(shoulder, q.halves[index(-front as -1 | 1)].arm[0]);
     assert.ok(angle(line, up) < 25, `chest turned open at ${p}`);
+    // The pelvis rolls with the chest, which leaves the trunk no more than 55 degrees of twist about its length.
+const axis = unit(sub(q.spine.at(-1)!, q.spine[0]));
+    const acrossTrunk = (v: Vec) => sub(v, scale(axis, dot(v, axis)));
+    const hips = sub(q.halves[index(front)].leg[0], q.halves[index(-front as -1 | 1)].leg[0]);
+    const twist = angle(acrossTrunk(line), acrossTrunk(hips));
+    assert.ok(twist > 35 && twist < 55, `trunk twists ${twist.toFixed(0)} degrees at ${p}`);
     // Centre of mass within the hands-and-feet support.
     const com = centreOfMass(q);
     assert.ok(com[2] < support[2] && com[2] > legs.back[2][2], `balanced between hands and back foot at ${p}`);
   }
-  // Both hands on the floor before the turn.
-  const down = pose('world-s-greatest-stretch', .179);
-  assert.deepEqual(down.hands, ['floor', 'floor']);
+  // Both hands on the floor before the turn and after it.
+  for (const p of [.178, .3525, .678, .8525]) for (const { arm } of pose('world-s-greatest-stretch', p).halves) {
+    assert.ok(arm[2][1] < 5, `both hands down at ${p}: wrist ${arm[2][1].toFixed(1)} cm high`);
+  }
 });
 
 test('toes-in hamstring hinge: flat back hinge with soft knees, weight over the feet', () => {

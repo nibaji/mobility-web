@@ -1,10 +1,10 @@
 // Standing stretches and lunges. Add one entry per move to `standingStretches`; see registry.ts.
-import { add, body, forward, lengths, linked, midpoint, reach } from '../exercises/rig.ts';
+import { add, body, forward, lengths, linked, midpoint, reach, scale } from '../exercises/rig.ts';
 import type { Half, Pose, Vec } from '../exercises/rig.ts';
 import { plantedFoot, routineViews, sagittalSpine, slerp, span, stance } from './common.ts';
 import type { RoutineMove } from './registry.ts';
 import { singleLegAirplane, toesInHinge } from './ss-hinges.ts';
-import { halfKneelingAnkle, lowLungeHipFlexor, worldsGreatestStretch } from './ss-lunges.ts';
+import { halfKneelingAnkle, lungeDurations, lowLungeHipFlexor, worldsGreatestStretch } from './ss-lunges.ts';
 import { crossBodyShoulderStretch, neckStretches, overheadTricepsStretch, wristStretches } from './ss-upper.ts';
 
 // Standing forward fold: knees soft but straight, the pelvis tips forward over the thighs
@@ -32,10 +32,11 @@ function standingForwardFold(p: number): Pose {
   const face: Vec = [0, -Math.sin(headAngle), Math.cos(headAngle)];
   // The trunk's own sideways axis stays along x, so the shoulders sit either side of the chest point.
   const pose = body((side): Half => {
-    const shoulder = add(chest, [side * stance.shoulderHalfWidth, 0, 0]);
+    // Upside down, the weight of the arms draws the shoulder blades toward the ears.
+    const shoulder = add(add(chest, [side * stance.shoulderHalfWidth, 0, 0]), scale(crown, 2 * amount));
     // Hanging arms: beside the thighs when upright, then toward the shins as the trunk folds.
-    const upper = slerp([side * .1, -1, 0], [side * .06, -1, -.16], amount);
-    const fore = slerp([side * .17, -1, .06], [side * .05, -1, -.22], amount);
+    const upper = slerp([side * .1, -1, 0], [side * .06, -1, -.08], amount);
+    const fore = slerp([side * .17, -1, .06], [side * .05, -1, -.12], amount);
     const { ankle, foot } = plantedFoot(side);
     return {
       arm: linked(shoulder, upper, fore, lengths.upper, lengths.fore),
@@ -52,7 +53,7 @@ function standingForwardFold(p: number): Pose {
 }
 
 export const standingStretches: readonly RoutineMove[] = [
-  { key: 'standing-forward-fold', duration: 11000, pose: standingForwardFold, still: .54,
+  { key: 'standing-forward-fold', duration: 13000, pose: standingForwardFold, still: .54,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
   { key: 'wrist-stretches-three-ways', duration: 20000, pose: wristStretches, still: .26,
     views: [routineViews.oblique, routineViews.side, routineViews.front] },
@@ -62,11 +63,11 @@ export const standingStretches: readonly RoutineMove[] = [
     views: [routineViews.rearOblique, routineViews.oblique, routineViews.side] },
   { key: 'neck-stretches-in-four-directions', duration: 14000, pose: neckStretches, still: .16,
     views: [routineViews.front, routineViews.oblique, routineViews.side] },
-  { key: 'low-lunge-hip-flexor-stretch', duration: 20000, pose: lowLungeHipFlexor, still: .26,
+  { key: 'low-lunge-hip-flexor-stretch', duration: lungeDurations.low, pose: lowLungeHipFlexor, still: .26,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
-  { key: 'half-kneeling-ankle-stretch', duration: 18000, pose: halfKneelingAnkle, still: .26,
+  { key: 'half-kneeling-ankle-stretch', duration: lungeDurations.kneel, pose: halfKneelingAnkle, still: .26,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },
-  { key: 'world-s-greatest-stretch', duration: 24000, pose: worldsGreatestStretch, still: .25,
+  { key: 'world-s-greatest-stretch', duration: lungeDurations.greatest, pose: worldsGreatestStretch, still: .266,
     views: [routineViews.oblique, routineViews.side, routineViews.front] },
   { key: 'toes-in-hamstring-hinge', duration: 9000, pose: toesInHinge, still: .5,
     views: [routineViews.side, routineViews.oblique, routineViews.front] },

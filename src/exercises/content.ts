@@ -34,6 +34,8 @@ export interface Content {
   views: readonly [View, ...View[]];
   sources: readonly Source[];
   safety?: string;
+  /** Seconds of playback per beat, for drills that need more time than the default 2.5. */
+  pace?: number;
 }
 
 const neckSafety = 'Stay in a small, comfortable range. Stop if you feel dizzy or the movement causes pain or symptoms into an arm.';
@@ -55,7 +57,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Look down','Lower your chin toward your chest as far as is comfortable, then return to the middle.',.25],['Look up slightly','Tip your chin up a little. Return to face forward.',.75]],
     alignment: 'Keep your head above your chest at the start. Let your neck move while your chest, shoulders and feet stay quiet.',
     sensation: 'A mild stretch at the back of the neck on the way down can be normal. Keep your jaw and shoulders relaxed.',
-    views: ['side','front'], sources: [neck], safety: neckSafety,
+    views: ['side','front'], pace: 3.5, sources: [neck], safety: neckSafety,
   },
   3: {
     name: 'Seated neck turns', purpose: 'Practise turning your head while your shoulders face forward.', equipment: 'Stable chair.',
@@ -63,12 +65,12 @@ export const content: Record<MovementId, Content> = {
     beats: [['Turn to one side','Turn your nose to one side. Keep your chin level and return to centre.',.25],['Turn the other way','Repeat to the other side at an easy pace.',.75]],
     alignment: 'Your nose moves left or right. Keep your chest facing front and avoid bringing your ear toward your shoulder.',
     sensation: 'You may feel an easy stretch along one side of your neck. Let the shoulders and jaw relax.',
-    views: ['front','overhead'], sources: [neck], safety: neckSafety,
+    views: ['front','overhead'], pace: 3.5, sources: [neck], safety: neckSafety,
   },
   4: {
     name: 'Forward shoulder rolls', purpose: 'Move the shoulder blades gently while the arms hang loose.', equipment: 'None.',
     setup: ['Stand with feet comfortably apart.', 'Let both arms hang by your sides.'],
-    beats: [['Roll up and forward','Lift your shoulders slightly and roll them forward.',.26],['Finish the circle','Let your shoulders come down and back to the start.',.74]],
+    beats: [['Roll up and forward','Lift your shoulders toward your ears and roll them forward.',.26],['Finish the circle','Let your shoulders come down and back to the start.',.74]],
     alignment: 'Keep your head over your chest. The shoulders circle together and your arms follow loosely.',
     sensation: 'Feel light movement around the tops of your shoulders and shoulder blades. Keep your neck and hands relaxed.',
     views: ['side','front'], sources: [rolls],
@@ -94,11 +96,11 @@ export const content: Record<MovementId, Content> = {
   7: {
     name: 'One-arm wall slide', alternative: 'A conventional single-arm slide with the free hand resting near the hip. The original hold and slide pattern needs confirmation.',
     purpose: 'Learn to slide one arm upward with the wall for support.', equipment: 'Clear wall and optional cloth.',
-    setup: ['Stand facing a wall, far enough for a soft elbow, with both feet flat.', 'Rest one hand on the wall and the other lightly at your hip.'],
-    beats: [['Slide one hand','Let your hand travel up the wall. Stop before your trunk leans or twists.',.25],['Change sides','Slide back down. Swap hands and repeat with the other arm.',.75]],
+    setup: ['Stand facing a wall, close enough to start with a bent elbow, with both feet flat.', 'Rest one hand on the wall at shoulder height and the other lightly at your hip.'],
+    beats: [['Slide one hand','Let your hand travel up the wall until your elbow is almost straight. Stop sooner if your trunk leans or twists.',.25],['Change sides','Slide back down. Swap hands and repeat with the other arm.',.75]],
     alignment: 'Maintain easy hand contact with the wall. Keep hips and chest facing it. Your shoulder blade can move naturally as your arm rises.',
     sensation: 'You may feel mild shoulder effort. Relax the free arm and keep your neck easy.',
-    views: ['side','front'], sources: [wallSingle,wall,wallPhysio],
+    views: ['side','front'], pace: 3.5, sources: [wallSingle,wall,wallPhysio],
   },
   8: {
     name: 'Forearm wall slide', alternative: 'The chart name is broad. This module teaches a two-arm wall slide.',
@@ -126,7 +128,7 @@ export const content: Record<MovementId, Content> = {
     name: 'Modified scapular push-up',
     purpose: 'Learn how the shoulder blades move with straight arms.', equipment: 'Mat. Supported hands-and-knees progression.',
     setup: ['Start on hands and knees, hands roughly below shoulders.', 'Keep elbows comfortably straight, waist quiet, and gaze down between your hands.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
-    beats: [['Push the floor away','Press gently into the mat so your shoulder blades spread, and keep your spine level.',.5],['Ease back','Let the shoulder blades come a little closer while your elbows stay straight.',.9]],
+    beats: [['Push the floor away','Press gently into the mat so your shoulder blades spread. Keep your spine still, without rounding or sagging.',.5],['Ease back','Let the shoulder blades come a little closer while your elbows stay straight.',.9]],
     alignment: 'Your hands and knees stay planted. The shoulder blades glide around your rib cage. Keep the waist and neck quiet.',
     sensation: 'Light effort along the sides of the ribs is common. Keep breathing and avoid shrugging.',
     views: ['rear','side'], sources: [scap],
@@ -134,10 +136,10 @@ export const content: Record<MovementId, Content> = {
   11: {
     name: 'Hands-and-knees upper-back rotation', purpose: 'Practise turning your upper back while your hips stay quiet.', equipment: 'Mat.',
     setup: ['Start on hands and knees.', 'Keep your knees under your hips and shoulders above your hands.', 'Pad your knees with a folded towel if needed. Stop if your wrists or knees hurt.'],
-    beats: [['Open one elbow','Bring one hand lightly near the side of your head. Turn your chest, head and elbow gently upward.',.25],['Switch sides','Return the hand to the floor and repeat on the other side.',.75]],
+    beats: [['Open one elbow','Rest the fingertips of one hand lightly just behind your ear, elbow out. Turn your chest, head and elbow gently upward.',.25],['Switch sides','Return the hand to the floor and repeat on the other side.',.75]],
     alignment: 'One palm and both knees stay planted. Turn your upper chest as a unit, with your eyes following the elbow comfortably.',
     sensation: 'Expect gentle movement through the middle of your back. Keep the neck and jaw relaxed.',
-    views: ['rear','side'], sources: [thoracic],
+    views: ['rear','side'], pace: 4.5, sources: [thoracic],
   },
   12: {
     name: 'Cat and Camel', purpose: 'Explore slow, comfortable movement in both directions through the spine.', equipment: 'Mat.',
@@ -154,16 +156,16 @@ export const content: Record<MovementId, Content> = {
     beats: [['Open one knee','Let one knee drift out to the side without rolling your pelvis.',.25],['Return and switch','Bring it back to the middle and open the other knee.',.75]],
     alignment: 'Keep the other knee pointing up and the pelvis level. Allow the working foot to pivot gently where it rests if needed.',
     sensation: 'A mild inner-thigh stretch or gentle abdominal effort may be felt. Keep your shoulders relaxed.',
-    views: ['overhead','side'], sources: [fallout],
+    views: ['overhead','side'], pace: 3, sources: [fallout],
   },
   14: {
     name: 'Prone scorpion preparation', alternative: 'Only a prone knee-bend preparation is shown. The full scorpion reaches a leg across the body and rotates the lower back; it is not taught here.',
     purpose: 'Learn the starting position and an easy preparation for the scorpion.', equipment: 'Mat and a thin folded towel, with space beside you.',
     setup: ['Lie face down and reach both arms out at shoulder height.', 'Rest your chest on the mat and your forehead on a thin folded towel.', 'If your lower back strains, try a pillow under your hips.'],
-    beats: [['Bend one knee','Bend one knee so that foot lifts a little. Do not reach the leg across your body.',.25],['Reset and change sides','Lower the leg to rest before trying the other side.',.75]],
+    beats: [['Bend one knee','Bend one knee until your shin points up, or as far as is comfortable. Do not reach the leg across your body.',.25],['Reset and change sides','Lower the leg to rest before trying the other side.',.75]],
     alignment: 'Keep both arms, your chest and your hips supported while the lower leg moves.',
-    sensation: 'You may feel light effort behind the thigh. Use an easy range and avoid pinching in the back.',
-    views: ['overhead','side'], sources: [source('St George’s NHS · Prone knee flexion (component only)', 'https://www.stgeorges.nhs.uk/wp-content/uploads/2023/02/AMR_TTA.pdf#page=17')],
+    sensation: 'You may feel light effort behind the thigh. Stop where your hips would start to lift.',
+    views: ['overhead','side'], pace: 3.5, sources: [source('St George’s NHS · Prone knee flexion (component only)', 'https://www.stgeorges.nhs.uk/wp-content/uploads/2023/02/AMR_TTA.pdf#page=17')],
     safety: 'Keep your hips and chest down and do not reach your leg across your body. Stop if you feel pinching or pain in your back.',
   },
   15: {
@@ -172,7 +174,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Swing one leg','Shift your weight onto one leg. Lift the other foot and swing it straight forward and back in a small, smooth arc.',.16],['Switch legs','Set the foot down, shift your weight across and repeat with the other leg.',.66]],
     alignment: 'Keep your hips and chest facing forward as the free leg swings from the hip. Swing straight so your leg stays clear of the support.',
     sensation: 'Feel light movement at the free hip and balance effort in the standing leg. Let the free leg stay loose.',
-    views: ['side','front'], sources: [swings,sideSwing], safety: balanceSafety,
+    views: ['side','front'], pace: 3.5, sources: [swings,sideSwing], safety: balanceSafety,
   },
   16: {
     name: 'Supported side-to-side leg swing', purpose: 'Explore moving the free leg across and away from your body.', equipment: 'Fixed rail or counter at about waist height.',
@@ -180,16 +182,16 @@ export const content: Record<MovementId, Content> = {
     beats: [['Swing across and out','Shift your weight onto one leg. Swing the other leg gently across the front of it, then out to the side.',.16],['Switch legs','Let the foot settle, shift your weight across and repeat with the other leg.',.66]],
     alignment: 'Keep your trunk upright and hips facing the support. The free foot passes in front of the standing leg.',
     sensation: 'Expect light movement around the side of the hip. Relax your shoulders and keep the swing small and controlled.',
-    views: ['front','side'], sources: [swings,sideSwing], safety: balanceSafety,
+    views: ['front','side'], pace: 3.5, sources: [swings,sideSwing], safety: balanceSafety,
   },
   17: {
     name: 'Supported open-the-gate march', alternative: 'A bent-knee hip opener is shown. The chart does not identify the intended path.',
     purpose: 'Practise lifting and opening the bent knee while balancing.', equipment: 'Fixed rail or counter at about waist height.',
-    setup: ['Face a fixed rail or counter and hold it with both hands, about an arm’s length away.', 'Start with both feet down and clear space to each side.'],
-    beats: [['Lift and open','Shift your weight onto one leg. Lift the other knee, bent, and guide it gently out to the side.',.25],['Lower and switch','Set the foot down under you, shift your weight across and repeat with the other leg.',.75]],
+    setup: ['Face a fixed rail or counter and hold it with both hands, about an arm’s length away.', 'Start with both feet down and clear space for your knee in front and to each side.'],
+    beats: [['Lift and open','Shift your weight onto one leg. Lift the other knee toward hip height, then guide it gently out to the side.',.25],['Lower and switch','Set the foot down under you, shift your weight across and repeat with the other leg.',.75]],
     alignment: 'Keep your standing foot flat and your chest facing the support. Open from the hip without twisting your whole body.',
     sensation: 'Expect light work at the front and side of your hips. Grip the support only as much as needed.',
-    views: ['front','side'], sources: [gate], safety: balanceSafety,
+    views: ['front','side'], pace: 3.5, sources: [gate], safety: balanceSafety,
   },
   18: {
     name: 'Seated ankle circles', purpose: 'Explore ankle movement in both directions.', equipment: 'Stable chair.',
@@ -197,7 +199,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Circle both ways','Lift one foot just clear of the floor, draw a slow circle with your toes, then reverse it.',.17],['Switch feet','Set that foot down, lift the other foot slightly, and circle in both directions.',.67]],
     alignment: 'Let the knee lift slightly to clear the floor. Once the foot is up, keep the thigh and shin still as you circle. Keep your chest relaxed and steady.',
     sensation: 'The ankle should move easily. Keep the toes loose and avoid gripping.',
-    views: ['front','side'], sources: [circles],
+    views: ['front','side'], pace: 5, sources: [circles],
   },
   19: {
     name: 'Supported heel and toe raises', purpose: 'Practise lifting your heels and then your toes while supported.', equipment: 'Fixed rail, wall, or counter.',
@@ -205,7 +207,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Raise the heels','Press through the balls of your feet to lift your heels, then lower.',.25],['Raise the toes','Keep your heels down and lift the front of each foot. Lower softly.',.75]],
     alignment: 'Lift both sides together. Keep the knees soft and the chest upright, with neither foot rolling onto its edge. Your hips drift a little forward as your heels rise and back as your toes rise.',
     sensation: 'Feel the calves when the heels rise and the fronts of the shins when the toes rise. Keep your shoulders relaxed.',
-    views: ['side','front'], sources: [rocks], safety: balanceSafety,
+    views: ['side','front'], pace: 3, sources: [rocks], safety: balanceSafety,
   },
   20: {
     name: 'Bird dog', alternative: 'Bird dog, a conventional opposite-arm and opposite-leg exercise, is shown. The chart abbreviation CNTL is unconfirmed.',
@@ -214,7 +216,7 @@ export const content: Record<MovementId, Content> = {
     beats: [['Reach opposite limbs','Reach one arm forward and the opposite leg back as far as your hips stay level, without arching your lower back.',.25],['Return and switch','Place your hand and knee down, then reach with the other pair.',.75]],
     alignment: 'One hand and the opposite knee stay planted. Lengthen through the moving arm and leg without dropping or twisting your waist.',
     sensation: 'Expect light abdominal and buttock effort. Keep your neck relaxed and continue breathing.',
-    views: ['side','rear'], sources: [bird],
+    views: ['side','rear'], pace: 3.5, sources: [bird],
   },
   21: {
     name: 'Prone W raise', alternative: 'The example teaches the shoulder external-rotation component with a supported torso. The chart’s “superman” combination is unconfirmed.',

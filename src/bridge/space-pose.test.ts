@@ -128,6 +128,10 @@ test('the bridge lifts smoothly, holds and returns to the starting position', ()
     const hipExtension = shoulder.clone().sub(hip).angleTo(knee.clone().sub(hip)) * degrees;
     assert.ok(hipExtension >= 163, `near alignment at the peak: ${hipExtension}°`);
   });
+  // Seen from the side, the trunk and thighs form a straight line at the top, without passing it.
+  const pitch = (from: Vector3, to: Vector3) => Math.atan2(to.y - from.y, to.x - from.x) * degrees;
+  const flexion = pitch(peak.sides[0].hip, peak.sides[0].knee) - pitch(peak.shoulder, peak.pelvis);
+  assert.ok(flexion > -5 && flexion < 5, `hip flexion at the peak: ${flexion.toFixed(1)}°`);
 
 });
 

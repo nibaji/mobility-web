@@ -39,7 +39,7 @@ function placeEquipment(scene: Scene, pose: Pose, id: number) {
   }
   if (pose.prop === 'wall') {
     // Draw the surface from inside the space so orbit never hides the instructor.
-    const height = id === 8 ? 2.03 : 1.89;
+    const height = 2.03;
     const surface = new Mesh(new PlaneGeometry(1.64, height), support);
     surface.name = 'support wall';
     surface.rotation.y = Math.PI;
@@ -71,8 +71,11 @@ function placeEquipment(scene: Scene, pose: Pose, id: number) {
     scene.add(dowel);
     return (next: Pose) => {
       const [left, right] = next.halves.map((side) => {
+        // The stick lies across the palm just behind the knuckles, under the hand.
         const [hand, elbow] = [toWorld(side.arm[2]), toWorld(side.arm[1])];
-        return hand.clone().addScaledVector(hand.clone().sub(elbow).normalize(), .028);
+        const fore = hand.clone().sub(elbow).normalize();
+        const palm = new Vector3(0, -fore.z, fore.y).normalize();
+        return hand.addScaledVector(fore, .078).addScaledVector(palm, .018 + .012);
       });
       dowel.position.copy(left).lerp(right, .5);
       dowel.quaternion.setFromUnitVectors(up, right.clone().sub(left).normalize());
@@ -110,6 +113,13 @@ function frameBounds(poseAt: (progress: number) => Pose, stand: Pose) {
       min.min(toWorld(point));
       max.max(toWorld(point));
     }
+    // The margin below covers a hand's first 12 cm; reaching fingers need a little more.
+    p.halves.forEach(({ arm: [, elbow, wrist] }, i) => {
+      const fingers = p.handAims?.[i]?.fingers;
+      const tip = toWorld(wrist).addScaledVector((fingers ? toWorld(fingers) : toWorld(wrist).sub(toWorld(elbow))).normalize(), .06);
+      min.min(tip);
+      max.max(tip);
+    });
     if (p.held) {
       const reach = p.held.kind === 'plate' ? plateRadius(p.held) : heldSize.kettlebell.reach;
       const center = toWorld(p.held.center);

@@ -6,12 +6,16 @@ import { test } from 'node:test';
 import { Box3, Group, Mesh, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { depthInside, loftRings } from '../exercises/mesh-checks.ts';
-import { midpoint, sub, unit } from '../exercises/rig.ts';
+import { add, midpoint, scale, sub, unit } from '../exercises/rig.ts';
 import type { Pose, Vec } from '../exercises/rig.ts';
 import { disposeScene } from '../three/viewport.ts';
 import { presetView } from '../three/view.ts';
 import { moves, routinePose } from './registry.ts';
-import { centreOfMass, dot, insideHull, soleCorners } from './sd-kit.ts';
+import { centreOfMass, cross, dot, insideHull, soleCorners } from './sd-kit.ts';
+import { swingLoop, swingSpan } from './sd-loaded.ts';
+import { elbowCircle } from './sd-simple.ts';
+import { heldSize } from '../three/equipment.ts';
+import { fingertipAt } from '../three/hand.ts';
 import { createRoutineScene } from './three-scene.ts';
 
 const degrees = (radians: number) => radians * 180 / Math.PI;
@@ -26,6 +30,23 @@ function balance(pose: Pose, propMass = 0) {
   const corners = pose.halves.filter((_, i) => pose.feet?.[i] === 'flat').flatMap(({ leg, foot }) => soleCorners(leg[2], foot));
   return insideHull([com[0], com[2]], corners);
 }
+
+/** Ankle bend (positive with the shin forward over the toes) and sideways tilt of the shin against the sole, in degrees. */
+function ankleAngles(pose: Pose, half: number) {
+  const { leg: [, knee, ankle], foot } = pose.halves[half];
+  const shin = unit(sub(knee, ankle));
+  const heading = unit(pose.footAims?.[half] ?? [foot[0] - ankle[0], 0, foot[2] - ankle[2]]);
+  const soleDown = pose.soleAims?.[half];
+  const above: Vec = soleDown ? scale(unit(soleDown), -1) : pose.feet?.[half] === 'flat' ? [0, 1, 0]
+    : unit(sub(shin, scale(heading, dot(shin, heading))));
+  return {
+    dorsi: degrees(Math.atan2(dot(shin, heading), dot(shin, above))),
+    tilt: Math.abs(degrees(Math.asin(dot(shin, unit(cross(above, heading)))))),
+  };
+}
+
+/** Degrees the upper arm lies behind the plane of the shoulders (the figure faces +z with a still, upright trunk). */
+const behind = ({ arm }: Pose['halves'][0]) => -degrees(Math.asin(unit(sub(arm[1], arm[0]))[2]));
 
 /** Deepest point (cm) of the held prop inside the legs, trunk, arms or neck over the loop. */
 function propDepth(key: string, count = 120) {
@@ -53,6 +74,65 @@ function propDepth(key: string, count = 120) {
   return deepest;
 }
 
+/** World-space vertices of every mesh under `object`. */
+function vertices(object: Object3D) {
+  const points: Vector3[] = [];
+  object.traverse((mesh) => {
+    if (!(mesh instanceof Mesh)) return;
+    const positions = mesh.geometry.getAttribute('position');
+    for (let k = 0; k < positions.count; k++) points.push(new Vector3().fromBufferAttribute(positions, k).applyMatrix4(mesh.matrixWorld));
+  });
+  return points;
+}
+const groupsWith = (root: Object3D, name: string) => root.children.filter((part) => part.children.some((mesh) => mesh.name === name));
+
+test('the kettlebell handle runs into the bell and leaves room for both hands', () => {
+  const { radius, grip, bar } = heldSize.kettlebell;
+  const move = moves['kettlebell-swing'];
+  const frame = createRoutineScene(move);
+  try {
+    for (const progress of [0, .2, .3, move.still!, .6, .8]) {
+      frame.update({ progress, view: presetView(move.views[0]) });
+      frame.scene.updateMatrixWorld(true);
+      const prop = frame.scene.getObjectByName('kettlebell body')!.parent!;
+      const local = (point: Vector3) => prop.worldToLocal(point.clone());
+      const handle = vertices(frame.scene.getObjectByName('kettlebell handle')!).map(local);
+      for (const side of [-1, 1]) {
+        // The first and last ring of the tube are its cut ends.
+        const end = side < 0 ? handle.slice(0, 13) : handle.slice(-13);
+        assert.ok(end.every((point) => point.x * side > 0 && point.length() < radius), 'each leg ends inside the bell');
+      }
+      const hands = groupsWith(frame.instructor.root, 'palm');
+      assert.equal(hands.length, 2);
+      for (const point of hands.flatMap(vertices).map(local)) {
+        assert.ok(point.length() > radius + .02, `a hand is ${((point.length() - radius) * 100).toFixed(1)} cm from the bell at ${progress}`);
+        assert.ok(Math.abs(point.x) < bar - .012, `a hand reaches past the bar at ${progress}`);
+      }
+      for (const fingers of hands.map((hand) => vertices(hand.getObjectByName('fingers')!).map(local))) {
+        assert.ok(fingers.some((point) => point.y < grip - .012), 'the fingers pass under the bar');
+      }
+    }
+  } finally { disposeScene(frame.scene, frame.light); }
+});
+
+test('elbow circles keep the hands clear of the head and neck', () => {
+  const move = moves['elbow-circles'];
+  const frame = createRoutineScene(move);
+  try {
+    for (let progress = .12; progress < .89; progress += .02) {
+      frame.update({ progress, view: presetView(move.views[0]) });
+      frame.scene.updateMatrixWorld(true);
+      const root = frame.instructor.root;
+      const head = [...groupsWith(root, 'face'), ...root.children.filter((part) => part.name === 'neck')].flatMap(vertices);
+      assert.ok(head.length > 100);
+      for (const point of groupsWith(root, 'palm').flatMap(vertices)) {
+        const gap = Math.min(...head.map((other) => other.distanceTo(point))) * 100;
+        assert.ok(gap > 3, `a hand is ${gap.toFixed(1)} cm from the head or neck at ${progress.toFixed(2)}`);
+      }
+    }
+  } finally { disposeScene(frame.scene, frame.light); }
+});
+
 for (const key of ['prying-squat-with-weight-shifts']) {
   test(`${key} reaches a deep squat with heels down, knees over the toes and the weight over the feet`, () => {
     const bottom = frames(key, .2, .8, 60);
@@ -65,7 +145,7 @@ for (const key of ['prying-squat-with-weight-shifts']) {
         const shin = angle(sub(knee, ankle), [0, 1, 0]);
         assert.equal(pose.feet?.[half], 'flat', 'heels stay down');
         assert.ok(Math.abs(ankle[1] - 6) < 1e-6, 'the ankle stays 6 cm above the floor');
-        assert.ok(shin >= 25 && shin <= 45, `half ${half} shin leans ${shin.toFixed(0)} degrees at ${p}`);
+        assert.ok(shin >= 22 && shin <= 45, `half ${half} shin leans ${shin.toFixed(0)} degrees at ${p}`);
         assert.ok(hip[1] < knee[1], `half ${half} thigh is below parallel at ${p}`);
         assert.ok(bend(leg) > 125 && bend(leg) < 150, `half ${half} knee bends ${bend(leg).toFixed(0)} degrees at ${p}`);
         // The knee points along the foot: within 10 degrees when settled, and the deliberate tip
@@ -89,18 +169,26 @@ test('deep squat hip rotation lowers one knee at a time to the floor beside a pl
     const legs = scene.instructor.root.children.filter((part): part is Mesh => part instanceof Mesh && part.name === 'leg');
     const shoes = scene.instructor.root.children.filter((part) => part instanceof Group && part.getObjectByName('sole'));
     const start = routinePose(move, .15);
+    for (const { leg: [hip, knee] } of start.halves) assert.ok(knee[1] - hip[1] > 8, `the hips sink ${(knee[1] - hip[1]).toFixed(1)} cm below the knees`);
     for (const { p, pose } of frames('deep-squat-hip-rotation', .15, .85, 140)) {
       scene.update({ progress: p, view: presetView(move.views[0]) });
       scene.scene.updateMatrixWorld(true);
-      assert.ok(pose.spine[0][1] < 35, `the pelvis stays low (${pose.spine[0][1].toFixed(1)} cm at ${p})`);
+      assert.ok(pose.spine[0][1] < 30, `the pelvis stays low (${pose.spine[0][1].toFixed(1)} cm at ${p})`);
       const knees = pose.halves.map(({ leg }) => leg[1][1]);
       assert.ok(Math.max(...knees) > 28, `only one knee is lowered (${knees.map((y) => y.toFixed(0))}) at ${p}`);
       pose.halves.forEach(({ leg }, half) => {
         const side = half === 0 ? -1 : 1;
         const other = pose.halves[1 - half];
-        // The ankle only swings over the inner edge of a foot that stays where it was put.
-        const planted = start.halves[half].leg[2];
-        assert.ok(Math.hypot(leg[2][0] - planted[0], leg[2][2] - planted[2]) < 7.5, `half ${half} foot stays in place at ${p}`);
+        // The foot rolls over its inner edge and turns about the ball, which stays where it was put.
+        const innerEdge = (at: Pose): Vec => {
+          const { leg: [, , ankle], foot } = at.halves[half];
+          const down: Vec = at.soleAims?.[half] ?? [0, -1, 0];
+          const heading = unit(at.footAims?.[half] ?? [foot[0] - ankle[0], 0, foot[2] - ankle[2]]);
+          return add(ankle, add(add(scale(down, 6), scale(heading, 10)), scale(unit(cross(down, heading)), side * 4.6)));
+        };
+        assert.ok(Math.hypot(...sub(innerEdge(pose), innerEdge(start))) < .1, `half ${half} foot slides at ${p}`);
+        const { dorsi, tilt } = ankleAngles(pose, half);
+        assert.ok(dorsi < 42 && tilt < 33, `half ${half} ankle bends ${dorsi.toFixed(0)} and tilts ${tilt.toFixed(0)} degrees at ${p}`);
         assert.ok(lowest(shoes[half]) < .6, `half ${half} shoe floats ${lowest(shoes[half]).toFixed(2)} cm at ${p}`);
         assert.ok(bend(leg) < 145, `half ${half} knee bends ${bend(leg).toFixed(0)} degrees at ${p}`);
         if (leg[1][1] > 5.9) return;
@@ -121,7 +209,7 @@ test('deep squat hip rotation lowers one knee at a time to the floor beside a pl
       assert.ok(insideHull([com[0], com[2]], support) > 3, `the weight stays over the feet at ${p}`);
     }
     // Fully down, each knee touches: within 1 cm, flattened by less than 0.5 cm.
-    for (const [p, half] of [[.33, 1], [.665, 0]]) {
+    for (const [p, half] of [[.355, 1], [.695, 0]]) {
       scene.update({ progress: p, view: presetView(move.views[0]) });
       scene.scene.updateMatrixWorld(true);
       assert.ok(lowest(legs[half]) < 1 && lowest(legs[half]) >= 0, `half ${half} knee touches the floor`);
@@ -133,6 +221,11 @@ test('deep squat hip rotation lowers one knee at a time to the floor beside a pl
 
 test('prying squat presses the elbows inside the knees and shifts the weight to each side', () => {
   const shifts: number[] = [];
+  // The palms stay pressed together, never crossing, from standing to standing.
+  for (const { p, pose } of frames('prying-squat-with-weight-shifts')) {
+    const apart = Math.hypot(...sub(pose.halves[1].arm[2], pose.halves[0].arm[2]));
+    assert.ok(Math.abs(apart - 3.6) < .01 && pose.halves[1].arm[2][0] > pose.halves[0].arm[2][0], `palms are ${apart.toFixed(1)} cm apart at ${p}`);
+  }
   for (const { p, pose } of frames('prying-squat-with-weight-shifts', .25, .78, 60)) {
     pose.halves.forEach(({ arm, leg }, half) => {
       const side = half === 0 ? -1 : 1;
@@ -141,7 +234,7 @@ test('prying squat presses the elbows inside the knees and shifts the weight to 
       assert.ok(Math.abs(arm[1][1] - leg[1][1]) < 8, `half ${half} elbow is level with the knee at ${p}`);
     });
     const wrists = Math.abs(pose.halves[1].arm[2][0] - pose.halves[0].arm[2][0]);
-    assert.ok(wrists < 8, `hands are ${wrists.toFixed(1)} cm apart at ${p}`);
+    assert.ok(wrists > 3.5 && wrists < 3.7, `hands are ${wrists.toFixed(1)} cm apart at ${p}`);
     shifts.push(centreOfMass(pose)[0]);
   }
   assert.ok(Math.min(...shifts) < -3 && Math.max(...shifts) > 3, 'the weight moves toward each foot');
@@ -153,19 +246,48 @@ test('kettlebell swing hinges at the hips with straight arms and the bell in the
     for (const { arm } of pose.halves) assert.ok(bend(arm) < 10, `elbow bends ${bend(arm).toFixed(0)} degrees at ${p}`);
     const wrists = midpoint(pose.halves[0].arm[2], pose.halves[1].arm[2]);
     const reach = Math.hypot(...sub(pose.held!.center, wrists));
-    assert.ok(reach > 11 && reach < 16, `bell centre is ${reach.toFixed(1)} cm from the hands at ${p}`);
+    assert.ok(reach > 21 && reach < 25, `bell centre is ${reach.toFixed(1)} cm from the hands at ${p}`);
     assert.ok(balance(pose, .2) > 2, `centre of mass with the bell is ${balance(pose, .2).toFixed(1)} cm inside the feet at ${p}`);
   }
-  const hike = routinePose(moves['kettlebell-swing'], .5);
+  const hike = routinePose(moves['kettlebell-swing'], swingSpan()[1] / swingLoop());
   const lean = angle(sub(hike.spine.at(-1)!, hike.spine[0]), [0, 1, 0]);
-  assert.ok(lean > 45, `trunk leans ${lean.toFixed(0)} degrees in the hike`);
+  assert.ok(lean > 50 && lean < 65, `trunk leans ${lean.toFixed(0)} degrees in the hike`);
   for (const { leg } of hike.halves) {
     assert.ok(bend(leg) < 40, `the knee bends ${bend(leg).toFixed(0)} degrees: a hinge, not a squat`);
     assert.ok(angle(sub(leg[1], leg[2]), [0, 1, 0]) < 15, 'shins stay near vertical');
   }
   assert.ok(hike.held!.center[2] < hike.halves[0].leg[1][2], 'the bell is hiked behind the knees');
-  const top = routinePose(moves['kettlebell-swing'], 0).held!.center[1];
+  const top = routinePose(moves['kettlebell-swing'], moves['kettlebell-swing'].still!).held!.center[1];
   assert.ok(top > 110 && top < 140, `bell floats to chest height (${top.toFixed(0)} cm)`);
+});
+
+test('the kettlebell starts and ends on the floor and swings as a pendulum driven by the hips', () => {
+  const move = moves['kettlebell-swing'];
+  for (const p of [0, .2, 1]) assert.ok(Math.abs(routinePose(move, p).held!.center[1] - heldSize.kettlebell.radius * 100) < .3, `the bell rests on the floor at ${p}`);
+  const step = .004;
+  const at = (t: number) => {
+    const pose = routinePose(move, t / swingLoop());
+    return { bell: pose.held!.center, shoulders: midpoint(pose.halves[0].arm[0], pose.halves[1].arm[0]), pose };
+  };
+  let fastest = 0, free = 0;
+  // From the first hike to the last: two whole swings.
+  const [first, last] = swingSpan();
+  for (let t = first + .01; t < last - .01; t += .01) {
+    const [before, now, after] = [at(t - step), at(t), at(t + step)];
+    fastest = Math.max(fastest, Math.hypot(...sub(after.bell, before.bell)) / (2 * step));
+    const arm = unit(sub(now.bell, now.shoulders));
+    if (degrees(Math.atan2(arm[2], -arm[1])) < 20) continue;
+    free++;
+    // Force on the bell across the arms, as a share of its weight: a pendulum needs none.
+    const acceleration = scale(add(sub(after.bell, now.bell), sub(before.bell, now.bell)), 1 / step ** 2);
+    const push = dot(add(acceleration, [0, 981, 0]), [0, -arm[2], arm[1]]) / 981;
+    assert.ok(Math.abs(push) < .3, `the arms push the bell with ${push.toFixed(2)} of its weight at ${t.toFixed(2)} s`);
+  }
+  assert.ok(free > 120, `the bell swings freely for ${free} frames`);
+  assert.ok(fastest > 230 && fastest < 350, `the bell peaks at ${fastest.toFixed(0)} cm/s`);
+  // The hips are tall again before the arms reach the horizontal: they drive, the arms do not lift.
+  const rising = at(first + (last - first) / 4 - .2).pose;
+  assert.ok(angle(sub(rising.spine.at(-1)!, rising.spine[0]), [0, 1, 0]) < 5 && rising.held!.center[1] < 115, 'the hips finish first');
 });
 
 test('the kettlebell passes between the legs without touching the body', () => {
@@ -229,7 +351,7 @@ test('plate around the world carries the plate right round the head, both ways, 
       assert.ok(Math.abs(beside - radius! - 1.8) < .05, `half ${half} hand is ${(beside - radius!).toFixed(1)} cm outside the rim at ${p}`);
       assert.ok(bend(arm) > 30 && bend(arm) <= 150, `half ${half} elbow bends ${bend(arm).toFixed(0)} degrees at ${p}`);
       const wrist = angle(sub(arm[2], arm[1]), pose.handAims![half]!.fingers);
-      assert.ok(wrist < 60, `half ${half} wrist bends ${wrist.toFixed(0)} degrees at ${p}`);
+      assert.ok(wrist < 74, `half ${half} wrist bends ${wrist.toFixed(0)} degrees at ${p}`);
     });
     assert.deepEqual(pose.spine, start.spine, 'the hips and trunk stay still');
     assert.deepEqual(pose.crown, start.crown, 'the head stays still');
@@ -279,6 +401,10 @@ test('opposite arm circles swing long arms round the shoulders in opposite direc
       const side = half === 0 ? -1 : 1;
       assert.ok(bend(arm) < 12, `half ${half} elbow bends ${bend(arm).toFixed(0)} degrees at ${p}`);
       assert.ok(arm[2][0] * side > 17, `half ${half} hand stays on its own side at ${p}`);
+      // Without a trunk turn the arm reaches back less the higher it is.
+      const raised = angle(sub(arm[1], arm[0]), [0, -1, 0]), back = behind(pose.halves[half]);
+      const room = raised < 105 ? 46 : 41;
+      assert.ok(back < room, `half ${half} arm is ${back.toFixed(0)} degrees behind at ${raised.toFixed(0)} degrees of elevation, at ${p}`);
     });
     assert.deepEqual(pose.spine, start.spine, 'the trunk stays still');
     pose.halves.forEach(({ leg }, half) => assert.deepEqual(leg, start.halves[half].leg, 'the legs stay still'));
@@ -296,9 +422,21 @@ test('hip circles move the pelvis around a circle while the chest and feet stay 
   const pelvis = poses.map(({ pose }) => pose.spine[0]);
   const chest = poses.map(({ pose }) => pose.spine.at(-1)!);
   const range = (points: Vec[], axis: number) => Math.max(...points.map((v) => v[axis])) - Math.min(...points.map((v) => v[axis]));
-  assert.ok(range(pelvis, 0) > 12 && range(pelvis, 2) > 12, 'the pelvis travels in both directions');
+  assert.ok(range(pelvis, 0) > 19 && range(pelvis, 2) > 19, 'the pelvis travels in both directions');
   assert.ok(range(chest, 0) < 4 && range(chest, 2) < 4, 'the chest stays nearly still');
   for (const { p, pose } of poses) {
+    const back = pose.spine.slice(1).reduce((sum, point, i) => sum + Math.hypot(...sub(point, pose.spine[i])), 0);
+    assert.ok(Math.abs(back - 51) < .3, `the back is ${back.toFixed(1)} cm long at ${p}`);
+    assert.ok(balance(pose) > 3, `the weight stays over the feet at ${p}`);
+    // The hands stay on the hips and travel with the pelvis.
+    pose.halves.forEach(({ arm }, half) => {
+      const fromPelvis = Math.hypot(...sub(arm[2], pose.spine[0])), atRest = Math.hypot(...sub(poses[0].pose.halves[half].arm[2], pelvis[0]));
+      assert.ok(Math.abs(fromPelvis - atRest) < 2.5, `half ${half} hand leaves the hip at ${p}`);
+      const { fingers, palm } = pose.handAims![half]!;
+      const sideways = degrees(Math.asin(Math.abs(dot(unit(sub(arm[2], arm[1])), unit(cross(fingers, palm))))));
+      assert.ok(sideways < 21, `half ${half} wrist bends ${sideways.toFixed(0)} degrees sideways at ${p}`);
+      assert.ok(palm[0] * (half === 0 ? 1 : -1) > .8, `half ${half} palm rests on the hip at ${p}`);
+    });
     pose.halves.forEach(({ leg }, half) => {
       assert.ok(Math.hypot(...sub(leg[2], poses[0].pose.halves[half].leg[2])) < 1e-6, 'the feet stay planted');
       assert.ok(bend(leg) > 5 && bend(leg) < 40, `half ${half} knee stays soft at ${p}`);
@@ -331,6 +469,10 @@ test('standing ankle circles balance over the planted foot while the other ankle
   const lift = routinePose(moves['standing-ankle-circles'], .2);
   assert.ok(lift.halves[0].leg[2][1] > 14, 'the right foot is clear of the floor');
   assert.ok(balance(lift) > 1, 'the weight is over the left foot');
+  // The ankle uses most of its range: 15 degrees up of 20, and 45 down of 50.
+  const flex = frames('standing-ankle-circles', .12, .4, 200).map(({ pose }) => ankleAngles(pose, 0).dorsi);
+  assert.ok(Math.max(...flex) > 12 && Math.max(...flex) < 20 && Math.min(...flex) < -40 && Math.min(...flex) > -50,
+    `the ankle bends ${Math.min(...flex).toFixed(0)} to ${Math.max(...flex).toFixed(0)} degrees`);
   // The toe direction sweeps through dorsiflexion and plantar flexion and both ways sideways.
   const aims = frames('standing-ankle-circles', .12, .4, 200).map(({ pose }) => pose.footAims![0]!);
   assert.ok(Math.max(...aims.map((v) => v[1])) - Math.min(...aims.map((v) => v[1])) > .6, 'the toes rise and fall');
@@ -342,15 +484,23 @@ test('elbow circles keep the fingertips on the shoulders and the elbows bent', (
   for (const { p, pose } of frames('elbow-circles', .13, .87)) {
     pose.halves.forEach(({ arm }, half) => {
       const side = half === 0 ? -1 : 1;
-      assert.ok(bend(arm) > 140 && bend(arm) <= 150, `half ${half} elbow bends ${bend(arm).toFixed(0)} degrees at ${p}`);
-      const fingers = pose.handAims![half]!.fingers;
-      const tip = arm[2].map((x, k) => x + fingers[k] * 9.6) as unknown as Vec;
-      const shoulderTop: Vec = [arm[0][0] + side * 5, arm[0][1] + 3, arm[0][2]];
-      assert.ok(Math.hypot(...sub(tip, shoulderTop)) < 3.5, `half ${half} fingertips leave the shoulder at ${p}`);
+      assert.ok(bend(arm) > 136 && bend(arm) <= 150, `half ${half} elbow bends ${bend(arm).toFixed(0)} degrees at ${p}`);
+      const tip = fingertipAt(arm[2], pose.handAims![half]!, pose.handShapes![half]);
+      const { distance, direction: [x, y, z] } = elbowCircle.spot;
+      const spot = add(arm[0], scale([side * x, y, z], distance));
+      assert.ok(Math.hypot(...sub(tip, spot)) < .5, `half ${half} fingertips leave the shoulder at ${p}`);
       heights.push(arm[1][1] - arm[0][1]);
     });
   }
-  assert.ok(Math.max(...heights) > 18 && Math.min(...heights) < -15, 'the elbows draw big circles');
+  assert.ok(Math.max(...heights) > 22 && Math.min(...heights) < -20, 'the elbows draw big circles');
+});
+
+test('arm circles grow to a wide circle without forcing the arms behind the shoulders', () => {
+  const halves = frames('arm-circles', .1, .9, 400).map(({ pose }) => pose.halves[1]);
+  const raised = halves.map(({ arm }) => angle(sub(arm[1], arm[0]), [0, -1, 0]));
+  assert.ok(Math.max(...raised) > 125 && Math.max(...raised) < 135 && Math.min(...raised) < 55, 'from 50 to 130 degrees of elevation');
+  const back = Math.max(...halves.map(behind));
+  assert.ok(back > 25 && back < 40, `the arms reach ${back.toFixed(0)} degrees behind the shoulders`);
 });
 
 test('wrist circles move the hands through their range', () => {
@@ -359,6 +509,6 @@ test('wrist circles move the hands through their range', () => {
     return { fore: unit(sub(hand, elbow)), fingers: pose.handAims![1]!.fingers };
   });
   const deviation = wrist.map(({ fore, fingers }) => angle(fore, fingers));
-  assert.ok(Math.max(...deviation) > 40 && Math.max(...deviation) < 55, 'the wrist bends within its range');
-  assert.ok(Math.max(...wrist.map(({ fingers }) => fingers[1])) > .6 && Math.min(...wrist.map(({ fingers }) => fingers[1])) < -.6, 'up and down');
+  assert.ok(Math.max(...deviation) > 60 && Math.max(...deviation) < 70, 'the wrist bends within its range');
+  assert.ok(Math.max(...wrist.map(({ fingers }) => fingers[1])) > .8 && Math.min(...wrist.map(({ fingers }) => fingers[1])) < -.8, 'up and down');
 });

@@ -8,9 +8,10 @@ import type { Object3D } from 'three';
 import type { Vec } from '../exercises/rig.ts';
 import { depthInside, loftRings } from '../exercises/mesh-checks.ts';
 import type { Ring } from '../exercises/mesh-checks.ts';
-import { sectionResolution } from '../three/geometry.ts';
+import { jointRings, sectionResolution } from '../three/geometry.ts';
 import { disposeScene } from '../three/viewport.ts';
 import { presetView } from '../three/view.ts';
+import { mat } from './mat.ts';
 import { moves, routinePose } from './registry.ts';
 import { createRoutineScene } from './three-scene.ts';
 
@@ -70,21 +71,22 @@ function surfaceGap(rings: Ring[], point: Vector3) {
   return best;
 }
 
-// Hold frames of the pulling moves: [move, progress, index of the pulled leg in `halves`].
+// Hold frames of the pulling moves: [move, progress, index of the pulled leg in `halves`, holding hands].
+// The hand opposite the working leg guides the knee across; the other one rests on the mat.
 const holds = [
-  ['lying-leg-raise-knee-pull-and-cross-over', .2, 1], ['lying-leg-raise-knee-pull-and-cross-over', .7, 0],
-  ['lying-leg-raise-knee-pull-and-cross-over', .26, 1], ['lying-leg-raise-knee-pull-and-cross-over', .76, 0],
-  ['lying-leg-raise-knee-pull-and-cross-over', .32, 1], ['lying-leg-raise-knee-pull-and-cross-over', .82, 0],
-  ['figure-four-stretch', .31, 0], ['figure-four-stretch', .81, 1],
+  ['lying-leg-raise-knee-pull-and-cross-over', .2, 1, [0, 1]], ['lying-leg-raise-knee-pull-and-cross-over', .7, 0, [0, 1]],
+  ['lying-leg-raise-knee-pull-and-cross-over', .26, 1, [0]], ['lying-leg-raise-knee-pull-and-cross-over', .76, 0, [1]],
+  ['lying-leg-raise-knee-pull-and-cross-over', .32, 1, [0]], ['lying-leg-raise-knee-pull-and-cross-over', .82, 0, [1]],
+  ['figure-four-stretch', .31, 0, [0, 1]], ['figure-four-stretch', .81, 1, [0, 1]],
 ] as const;
 
 test('pulling hands rest on the leg they pull, within 2 cm of its surface', () => {
-  for (const [key, progress, leg] of holds) {
+  for (const [key, progress, leg, holding] of holds) {
     const scene = open(key);
     try {
       scene.show(progress);
       const rings = loftRings(scene.legs[leg]);
-      for (const index of [0, 1]) {
+      for (const index of holding) {
         const gap = Math.min(...vertices(scene.hands[index].getObjectByName('palm')!).map((point) => surfaceGap(rings, point)));
         assert.ok(gap <= 2 && gap > -.5, `${key} hand ${index} is ${gap.toFixed(1)} cm from the leg at ${progress}`);
       }
@@ -138,8 +140,12 @@ test('seated and lying moves rest the trunk on the mat; kneeling moves rest the 
     try {
       for (let i = 0; i <= 20; i++) {
         scene.show(i / 20);
-        const bottom = lowest(scene.torso);
-        assert.ok(bottom <= .6, `${key}: the trunk floats ${bottom.toFixed(1)} cm at ${i / 20}`);
+        // In the 90/90 the pelvis rolls onto one buttock: the root of that thigh carries it.
+        const rolled = key.startsWith('90-90');
+        if (rolled) assert.ok(lowest(scene.torso) <= 2.5, `${key}: the pelvis hangs ${lowest(scene.torso).toFixed(1)} cm up at ${i / 20}`);
+        const roots = scene.legs.map((leg) => Math.min(...vertices(leg, sectionResolution).slice(0, 2 * sectionResolution).map((point) => point.y)) * 100);
+        const bottom = rolled ? Math.min(lowest(scene.torso), ...roots) : lowest(scene.torso);
+        assert.ok(bottom <= (rolled ? 1.2 : .6), `${key}: the trunk floats ${bottom.toFixed(1)} cm at ${i / 20}`);
       }
     } finally { scene.close(); }
   }
@@ -149,8 +155,8 @@ test('seated and lying moves rest the trunk on the mat; kneeling moves rest the 
       for (let i = 0; i <= 20; i++) {
         scene.show(i / 20);
         for (const leg of scene.legs) {
-          // The rings from the knee to mid-shin: the first ring after the thigh's is the knee.
-          const shin = vertices(leg, 6 * sectionResolution).filter((_, k) => k < 3 * sectionResolution);
+          // The rings from the knee to mid-shin: after the thigh's five come the knee's and three of the shin's.
+          const shin = vertices(leg, 5 * sectionResolution).filter((_, k) => k < (jointRings + 3) * sectionResolution);
           const bottom = Math.min(...shin.map((point) => point.y)) * 100;
           assert.ok(bottom <= .6, `${key}: a knee floats ${bottom.toFixed(1)} cm at ${i / 20}`);
         }
@@ -251,7 +257,8 @@ test('figure-four hip rotation: the top ankle stays on the support knee and pres
         const pose = scene.show(progress);
         const ankle = v(pose.halves[support].leg[2]);
         first ??= ankle;
-        assert.ok(ankle.distanceTo(first) < 1.5, `the planted ankle slides ${ankle.distanceTo(first).toFixed(1)} cm at ${progress}`);
+        // The shoe rolls onto its inner edge, which carries the ankle inward; the edge itself stays put.
+        assert.ok(ankle.distanceTo(first) < 2.5, `the planted ankle slides ${ankle.distanceTo(first).toFixed(1)} cm at ${progress}`);
         assert.ok(lowest(scene.shoes[support]) <= .3, `the planted foot floats at ${progress}`);
         const rings = loftRings(scene.legs[support]);
         // The last rings of the top leg are its ankle.
@@ -263,10 +270,11 @@ test('figure-four hip rotation: the top ankle stays on the support knee and pres
   } finally { scene.close(); }
 });
 
-test('wide-knee hip rocks: knees wide and planted, hips travel past them, back straight', () => {
+test('wide-knee hip rocks: knees wide and planted, hips travel past them, back straight ahead of the heels', () => {
   const { pose } = moves['wide-knee-hip-rocks'];
   const start = pose(0);
   let [back, ahead] = [Infinity, -Infinity];
+  // The back rounds with the hips near the heels and stays straight from halfway forward.
   for (let i = 0; i <= 100; i++) {
     const next = pose(i / 100);
     const knees = next.halves.map(({ leg }) => v(leg[1]));
@@ -276,7 +284,183 @@ test('wide-knee hip rocks: knees wide and planted, hips travel past them, back s
     back = Math.min(back, travel); ahead = Math.max(ahead, travel);
     const spine = next.spine.map(v);
     const bend = degrees(spine[1].clone().sub(spine[0]).angleTo(spine.at(-1)!.clone().sub(spine.at(-2)!)));
-    assert.ok(bend < 5, `the back bends ${bend.toFixed(0)} degrees`);
+    assert.ok(bend < (travel < -3 ? 35 : 5), `the back bends ${bend.toFixed(0)} degrees`);
   }
   assert.ok(back < -25 && ahead > 20, `the hips travel from ${back.toFixed(0)} to ${ahead.toFixed(0)} cm about the knees`);
+});
+
+/** Joint angles (degrees) of one leg in the pelvis frame; anatomical standing is zero. */
+function legAngles(pose: ReturnType<typeof routinePose>, index: number) {
+  const chest = v(pose.spine.at(-1)!);
+  const rightward = v(pose.face).cross(v(pose.crown).sub(chest));
+  const outward = v(pose.halves[index].leg[0]).sub(v(pose.halves[1 - index].leg[0])).normalize();
+  const side = Math.sign(outward.dot(rightward)); // 1 for the figure's right leg.
+  const right = outward.clone().multiplyScalar(side);
+  const trunk = v(pose.spine[1]).sub(v(pose.spine[0]));
+  const crownward = trunk.addScaledVector(right, -trunk.dot(right)).normalize();
+  const ahead = crownward.clone().cross(right);
+  const [hip, knee, ankle] = pose.halves[index].leg.map(v);
+  const thigh = knee.clone().sub(hip).normalize(), shin = ankle.clone().sub(knee).normalize();
+  const hinge = shin.clone().cross(thigh).normalize();
+  const neutral = right.clone().addScaledVector(thigh, -right.dot(thigh)).normalize();
+  return {
+    flexion: degrees(Math.atan2(thigh.dot(ahead), -thigh.dot(crownward))),
+    abduction: degrees(Math.asin(thigh.dot(outward))),
+    /** Outward rotation is positive. */
+    rotation: side * degrees(Math.atan2(neutral.clone().cross(hinge).dot(thigh), neutral.dot(hinge))),
+    knee: degrees(thigh.angleTo(shin)),
+    /** The way the kneecap faces, seen along the shin. */
+    front: thigh.clone().addScaledVector(shin, -thigh.dot(shin)).normalize(), shin,
+  };
+}
+
+test('feet follow their knees: no foot twists the shin more than 45 degrees under a bent knee', () => {
+  for (const key of mat.map((move) => move.key)) {
+    const scene = open(key);
+    try {
+      for (let i = 0; i <= 50; i++) {
+        const pose = scene.show(i / 50);
+        for (const index of [0, 1]) {
+          const { knee, front, shin } = legAngles(pose, index);
+          if (knee < 40) continue;
+          const toes = new Vector3(1, 0, 0).applyQuaternion(scene.shoes[index].quaternion);
+          toes.addScaledVector(shin, -toes.dot(shin));
+          if (toes.length() < .3) continue;
+          const twist = degrees(toes.angleTo(front));
+          assert.ok(twist <= 45, `${key}: foot ${index} is turned ${twist.toFixed(0)} degrees from its knee at ${i / 50}`);
+        }
+      }
+    } finally { scene.close(); }
+  }
+});
+
+test('shoes pass over and rest beside the other leg, not through it', () => {
+  for (const key of ['figure-four-stretch', 'figure-four-hip-rotation']) {
+    const scene = open(key);
+    try {
+      for (let i = 0; i <= 100; i++) {
+        scene.show(i / 100);
+        for (const index of [0, 1]) {
+          const rings = loftRings(scene.legs[1 - index]);
+          const depth = Math.max(...vertices(scene.shoes[index]).filter((_, k) => k % 2 === 0).map((point) => depthInside(rings, point))) * 100;
+          assert.ok(depth <= 1, `${key}: shoe ${index} is ${depth.toFixed(1)} cm inside the other leg at ${i / 100}`);
+        }
+      }
+    } finally { scene.close(); }
+  }
+});
+
+test('the 90/90 pelvis turns with the knees, so the back hip stays within its inward rotation', () => {
+  for (const [key, progress, limit] of [['90-90-hip-switch', 0, 60], ['90-90-hip-switch', .5, 60], ['90-90-hip-lift-off', .2, 70]] as const) {
+    const pose = moves[key].pose(progress);
+    const angles = [0, 1].map((index) => legAngles(pose, index));
+    const back = angles[0].rotation < angles[1].rotation ? 0 : 1;
+    const inward = -angles[back].rotation, outward = angles[1 - back].rotation;
+    assert.ok(inward > 35 && inward <= limit, `${key}: the back hip turns in ${inward.toFixed(0)} degrees at ${progress}`);
+    assert.ok(outward > 45 && outward <= 75, `${key}: the front hip turns out ${outward.toFixed(0)} degrees at ${progress}`);
+    // The back hip lifts as the pelvis rolls onto the front leg's buttock.
+    assert.ok(pose.halves[back].leg[0][1] - pose.halves[1 - back].leg[0][1] > 5, `${key}: the pelvis stays level at ${progress}`);
+  }
+});
+
+test('the mat moves reach their full, but human, ranges', () => {
+  const at = (key: string, progress: number) => moves[key].pose(progress);
+  const between = (value: number, low: number, high: number, name: string) =>
+    assert.ok(value >= low && value <= high, `${name} is ${value.toFixed(0)} degrees, outside ${low} to ${high}`);
+  const bend = (pose: ReturnType<typeof routinePose>) => {
+    const spine = pose.spine.map(v);
+    return degrees(spine[1].clone().sub(spine[0]).angleTo(spine.at(-1)!.clone().sub(spine.at(-2)!)));
+  };
+  /** The upper arm behind the trunk, 0 when it hangs beside it. */
+  const armBehind = (pose: ReturnType<typeof routinePose>) => {
+    const spine = pose.spine.map(v);
+    const [shoulder, elbow] = pose.halves[0].arm.map(v);
+    return degrees(elbow.sub(shoulder).angleTo(spine.at(-2)!.clone().sub(spine.at(-1)!)));
+  };
+  between(legAngles(at('lying-leg-raise-knee-pull-and-cross-over', .115), 1).flexion, 75, 90, 'the straight-leg raise');
+  const wipers = at('windshield-wipers-bent-knees', .25);
+  const line = v(wipers.halves[1].leg[0]).sub(v(wipers.halves[0].leg[0]));
+  between(Math.abs(degrees(Math.atan2(line.y, line.x))), 38, 45, 'the trunk rotation of the bent-knee wipers');
+  for (const index of [0, 1]) between(Math.abs(legAngles(wipers, index).abduction), 20, 30, 'the hip share of the bent-knee wipers');
+  between(bend(at('kneeling-side-bend', .26)), 28, 35, 'the side bend');
+  between(armBehind(at('reclined-hero-pose', .5)), 45, 75, 'the reach behind the trunk in the reclined hero');
+  between(bend(at('child-s-pose-to-cobra-flow', 0)), 35, 50, 'the rounding of the child’s pose');
+  between(bend(at('child-s-pose-to-cobra-flow', .5)), 35, 50, 'the extension of the cobra');
+  for (const key of ['child-s-pose-to-cobra-flow', 'wide-knee-hip-rocks']) between(legAngles(at(key, 0), 0).flexion, 110, 140, `${key}: hip flexion at the heels`);
+  // The cobra lowers the thighs and the pelvis to the mat.
+  const cobra = at('child-s-pose-to-cobra-flow', .5);
+  assert.ok(cobra.halves[0].leg[0][1] < 13.5, `the hips stay ${cobra.halves[0].leg[0][1].toFixed(1)} cm up in the cobra`);
+});
+
+test('the kneeling side bend keeps the body’s weight over the knees and shins', () => {
+  const pose = moves['kneeling-side-bend'].pose(.26);
+  // Segment masses as fractions of body mass (Winter), at the segment midpoints.
+  const parts: [number, Vector3][] = [[.497, v(pose.spine[4])], [.081, v(pose.crown)]];
+  for (const { arm, leg } of pose.halves) {
+    const [shoulder, elbow, wrist] = arm.map(v), [hip, knee, ankle] = leg.map(v);
+    parts.push([.028, shoulder.clone().lerp(elbow, .5)], [.022, elbow.clone().lerp(wrist, .5)], [.1, hip.clone().lerp(knee, .43)], [.061, knee.clone().lerp(ankle, .6)]);
+  }
+  const total = parts.reduce((sum, [mass]) => sum + mass, 0);
+  const lateral = Math.abs(parts.reduce((sum, [mass, point]) => sum + mass * point.x, 0) / total);
+  const edge = Math.abs(pose.halves[0].leg[1][0]) + 5; // The knee is 5 cm in half-width.
+  assert.ok(edge - lateral > 2, `the weight is ${(edge - lateral).toFixed(1)} cm inside the edge of support`);
+});
+
+const kneeBend = ([hip, knee, ankle]: readonly Vec[]) => degrees(v(knee).sub(v(hip)).angleTo(v(ankle).sub(v(knee))));
+
+test('kneeling moves that sit back rest the seat on the heels, with no daylight', () => {
+  // The distance between the drawn trunk and the nearer shoe; 0 where they press together.
+  const seats: [string, number, number][] = [
+    ['reclined-hero-pose', 0, 1.2], ['reclined-hero-pose', .25, 1.2], ['reclined-hero-pose', .5, 1.2],
+    ['child-s-pose-to-cobra-flow', 0, 1.2], ['child-s-pose-to-cobra-flow', .9, 1.2],
+    // With the knees 60 cm apart the seat sinks between the thighs, just above the heels.
+    ['wide-knee-hip-rocks', 0, 2.2], ['wide-knee-hip-rocks', .5, 2.2],
+    ['kneeling-side-bend', 0, 1.2], ['kneeling-side-bend', .25, 1.2], ['kneeling-side-bend', .75, 1.2],
+  ];
+  for (const [key, progress, limit] of seats) {
+    const scene = open(key);
+    try {
+      scene.show(progress);
+      const rings = loftRings(scene.torso), trunk = vertices(scene.torso);
+      const gap = Math.min(...scene.shoes.flatMap((shoe) => vertices(shoe)).map((point) =>
+        depthInside(rings, point) > 0 ? 0 : Math.min(...trunk.map((other) => other.distanceTo(point))) * 100));
+      assert.ok(gap <= limit, `${key}: the seat is ${gap.toFixed(1)} cm off the heels at ${progress}`);
+    } finally { scene.close(); }
+  }
+});
+
+test('the reclined hero sits on its heels and arches back, rather than bridging from knees to hands', () => {
+  const { pose } = moves['reclined-hero-pose'];
+  const seat = v(pose(0).spine[0]);
+  for (let i = 0; i <= 50; i++) {
+    const { spine, halves } = pose(i / 50);
+    assert.ok(v(spine[0]).distanceTo(seat) < .1, `the seat moves at ${i / 50}`);
+    for (const { leg } of halves) {
+      assert.ok(kneeBend(leg) >= 153, `a knee opens to ${kneeBend(leg).toFixed(0)} degrees at ${i / 50}`);
+      const slope = degrees(Math.asin((leg[0][1] - leg[1][1]) / v(leg[0]).distanceTo(v(leg[1]))));
+      assert.ok(slope <= 29, `the thighs slope ${slope.toFixed(0)} degrees at ${i / 50}`);
+    }
+  }
+  const { spine } = pose(.5);
+  const lean = (from: Vec, to: Vec) => degrees(Math.atan2(from[2] - to[2], to[1] - from[1]));
+  assert.ok(lean(spine[0], spine[1]) < 45, 'the pelvis stays over the heels');
+  assert.ok(lean(spine.at(-2)!, spine.at(-1)!) - lean(spine[0], spine[1]) > 20, 'the back arches');
+});
+
+test('the arms reach forward along the mat in the child’s poses', () => {
+  for (const key of ['child-s-pose-to-cobra-flow', 'wide-knee-hip-rocks']) for (const { arm } of moves[key].pose(0).halves) {
+    assert.ok(kneeBend(arm) < 35, `${key}: an elbow bends ${kneeBend(arm).toFixed(0)} degrees`);
+    assert.ok(arm[1][1] < arm[0][1] - 5, `${key}: an elbow is lifted`);
+  }
+});
+
+test('no limb jerks between two frames of a mat move, as when a hand lands or lifts', () => {
+  for (const move of mat) {
+    const frames = Math.round(move.duration * 60 / 1000);
+    const points = Array.from({ length: frames + 2 }, (_, i) => move.pose((i % frames) / frames).halves.flatMap(({ arm, leg }) => [...arm, ...leg].map(v)));
+    for (let i = 1; i <= frames; i++) points[i].forEach((point, j) => {
+      const change = points[i + 1][j].clone().add(points[i - 1][j]).addScaledVector(point, -2).length();
+      assert.ok(change < .5, `${move.key}: point ${j} changes speed by ${change.toFixed(2)} cm a frame at ${(i / frames).toFixed(4)}`);
+    });
+  }
 });

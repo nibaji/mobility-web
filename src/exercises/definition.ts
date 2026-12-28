@@ -5,7 +5,7 @@ import type { MovementId } from './movement.ts';
 export function definitionFor(id: MovementId): GuidedInstruction {
   const item = content[id];
   const { beats, name, setup, purpose, equipment, sources, alignment, sensation } = item;
-  const duration = 2500 * beats.length;
+  const duration = 1000 * (item.pace ?? 2.5) * beats.length;
   const span = duration / beats.length;
   const checkpoints = [{ label: 'Starting position', time: 0 }];
   for (const [index, [label, , pose]] of beats.entries()) {

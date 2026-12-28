@@ -10,7 +10,16 @@ export interface Section {
   width: number;
   depth: number;
   backSupport?: number;
+  // The direction of the first vertex around the ring, when it is not `side`. It keeps neighbouring
+  // rings from twisting against each other; the ellipse itself stays the same.
+  start?: Vector3;
+  // Moves the skin beside the shoulders by `minus` (on the -side half) and `plus`, leaving the middle in place.
+  shoulders?: { minus: Vector3; plus: Vector3 };
 }
+
+// Half-widths (metres) between which the skin starts to follow the shoulders and follows them fully.
+const neckline = .055;
+const shoulderPoint = .11;
 
 // The same indexed elliptical loft makes seamless clothing across joints and
 // tapered limbs. Cross-sections include the exact upper and lower extents.
@@ -36,12 +45,18 @@ export function writeSections(geometry: BufferGeometry, sections: Section[], gro
   const position = geometry.getAttribute('position');
   const point = new Vector3();
   let clampDepth = 0;
-  sections.forEach(({ center, side, top, width, depth, backSupport }, ring) => {
+  sections.forEach(({ center, side, top, width, depth, backSupport, start, shoulders }, ring) => {
+    const phase = start ? Math.atan2(start.dot(top), start.dot(side)) : 0;
     for (let i = 0; i < resolution; i++) {
-      const angle = i * Math.PI * 2 / resolution;
+      const angle = phase + i * Math.PI * 2 / resolution;
       const sine = Math.sin(angle);
       const sectionHeight = backSupport && sine < 0 ? Math.max(-1, sine / backSupport) : sine;
       point.copy(center).addScaledVector(side, Math.cos(angle) * width).addScaledVector(top, sectionHeight * depth);
+      if (shoulders) {
+        const across = Math.cos(angle) * width;
+        const share = Math.min(1, Math.max(0, (Math.abs(across) - neckline) / (shoulderPoint - neckline)));
+        point.addScaledVector(across < 0 ? shoulders.minus : shoulders.plus, share * share * (3 - 2 * share));
+      }
       if (ground !== undefined) clampDepth = Math.max(clampDepth, ground - point.y);
       if (wall !== undefined) clampDepth = Math.max(clampDepth, point.z - wall);
       position.setXYZ(ring * resolution + i, point.x, ground === undefined ? point.y : Math.max(ground, point.y),
@@ -85,3 +100,27 @@ export function limbSections(profile: Profile, from: Vector3, to: Vector3) {
     center: from.clone().addScaledVector(delta, fraction), width, depth, side, top,
   }));
 }
+
+/** Rings swept about a joint, from square to the first bone to square to the second, so a bent joint stays round and closed. */
+export const jointRings = 7;
+
+/**
+ * A two-bone limb: the first bone's profile, a rounded joint and the second bone's profile.
+ * The vertices run straight along the limb through the joint, however the bones point.
+ */
+export function jointedLimb(first: Section[], second: Section[], joint: Vector3, width: number, depth: number): Section[] {
+  const before = first[first.length - 1], after = second[0];
+  const from = before.side.clone().cross(before.top).normalize();
+  const to = after.side.clone().cross(after.top).normalize();
+  const axis = from.clone().cross(to);
+  const angle = Math.atan2(axis.length(), from.dot(to));
+  if (axis.lengthSq() < 1e-10) axis.copy(before.side);
+  axis.normalize();
+  const rings = Array.from({ length: jointRings }, (_, k): Section => {
+    const turn = angle * k / (jointRings - 1);
+    return { center: joint.clone(), side: before.side.clone().applyAxisAngle(axis, turn), top: before.top.clone().applyAxisAngle(axis, turn), width, depth };
+  });
+  const start = before.side.clone().applyAxisAngle(axis, angle);
+  return [...first, ...rings, ...second.map((section) => ({ ...section, start }))];
+}
+export const jointedRings = (first: number, second: number) => first + jointRings + second;

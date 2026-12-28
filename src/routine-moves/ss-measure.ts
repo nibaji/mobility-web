@@ -2,7 +2,7 @@
 // lies from the hand, arm or body part it is meant to hold, and how deep it sinks into it.
 import { Group, Matrix4, Mesh, Vector3 } from 'three';
 import type { Object3D } from 'three';
-import { loftRings } from '../exercises/mesh-checks.ts';
+import { depthInside, lofts } from '../exercises/mesh-checks.ts';
 import type { Ring } from '../exercises/mesh-checks.ts';
 import { disposeScene } from '../three/viewport.ts';
 import { presetView } from '../three/view.ts';
@@ -42,15 +42,22 @@ function ellipsoidDistance(mesh: Mesh, point: Vector3) {
   return radius > 1e-6 ? distance - distance / radius : -.01;
 }
 
+function depthIn(target: Object3D) {
+  const parts: ((point: Vector3) => number)[] = [];
+  target.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    if (object.geometry.type === 'SphereGeometry') parts.push((point) => Math.max(0, -ellipsoidDistance(object, point)));
+    else for (const rings of lofts(object)) parts.push((point) => depthInside(rings, point));
+  });
+  return (point: Vector3) => Math.max(...parts.map((part) => part(point)));
+}
+
 function surfaceDistance(target: Object3D) {
   const parts: ((point: Vector3) => number)[] = [];
   target.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     if (object.geometry.type === 'SphereGeometry') parts.push((point) => ellipsoidDistance(object, point));
-    else {
-      const rings = loftRings(object);
-      parts.push((point) => loftDistance(rings, point));
-    }
+    else for (const rings of lofts(object)) parts.push((point) => loftDistance(rings, point));
   });
   return (point: Vector3) => Math.min(...parts.map((part) => part(point)));
 }
@@ -66,6 +73,8 @@ export interface Scene {
   head: Object3D;
   /** The nearest approach (cm) of `hand`'s vertices (those `keep` accepts) to `target`'s surface: negative when it sinks in. */
   gap(hand: Object3D, target: Object3D, keep?: (point: Vector3) => boolean): number;
+  /** How deep (cm) `part`'s vertices (those `keep` accepts) lie inside `target`: 0 when they stay out. */
+  depth(part: Object3D, target: Object3D, keep?: (point: Vector3) => boolean): number;
   close(): void;
 }
 
@@ -98,6 +107,19 @@ export function openMove(move: RoutineMove): Scene {
         }
       });
       return best * 100;
+    },
+    depth(part, target, keep) {
+      let deepest = 0;
+      const inside = depthIn(target);
+      part.traverse((mesh) => {
+        if (!(mesh instanceof Mesh)) return;
+        const positions = mesh.geometry.getAttribute('position');
+        for (let k = 0; k < positions.count; k += 2) {
+          point.fromBufferAttribute(positions, k).applyMatrix4(mesh.matrixWorld);
+          if (!keep || keep(point)) deepest = Math.max(deepest, inside(point));
+        }
+      });
+      return deepest * 100;
     },
     close: () => disposeScene(frame.scene, frame.light),
   };

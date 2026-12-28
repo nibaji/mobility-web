@@ -1,9 +1,10 @@
 // Standing upper-body stretches: neck, wrists, cross-body shoulder and overhead triceps.
 // Centimetres, y up, the figure faces +z, halves[0] (at -x) is the figure's right side.
 import { add, along, body, forward, lengths, reach, scale, sub, unit } from '../exercises/rig.ts';
-import type { Half, HandAim, HandMode, Limb, Pose, Side, Vec } from '../exercises/rig.ts';
+import type { Half, HandAim, HandMode, HandShape, Limb, Pose, Side, Vec } from '../exercises/rig.ts';
+import { thumbTipAt } from '../three/hand.ts';
 import { plantedFoot, sagittalSpine, span, stance, standingHip } from './common.ts';
-import { across, aimPath, blendLimb, cross, handSurface, hangingArm, limbPath, radians, rotate, slerpAim, wristForPalm } from './ss-kit.ts';
+import { across, aimPath, blendLimb, cross, dot, hangingArm, limbPath, radians, rotate, slerpAim, wristForPalm } from './ss-kit.ts';
 import { slerp } from './common.ts';
 
 const hip: Vec = [0, standingHip, 0];
@@ -13,6 +14,7 @@ interface Upper {
   arms?: [Limb | undefined, Limb | undefined];
   aims?: [HandAim | undefined, HandAim | undefined];
   hands?: [HandMode, HandMode];
+  shapes?: [HandShape | undefined, HandShape | undefined];
   /** Head direction (crown) and face direction. */
   crown?: Vec;
   face?: Vec;
@@ -22,7 +24,7 @@ interface Upper {
 }
 
 /** A standing figure, feet hip-width and flat, knees soft, the trunk upright and still. */
-export function standingUpper({ arms, aims, hands, crown = [0, 1, 0], face = forward, shoulders, effort }: Upper): Pose {
+export function standingUpper({ arms, aims, hands, shapes, crown = [0, 1, 0], face = forward, shoulders, effort }: Upper): Pose {
   const spine = sagittalSpine(hip, 0, 0);
   const chest = spine.at(-1)!;
   const pose = body((side: Side): Half => {
@@ -38,6 +40,7 @@ export function standingUpper({ arms, aims, hands, crown = [0, 1, 0], face = for
   pose.hands = hands ?? ['hang', 'hang'];
   pose.feet = ['flat', 'flat'];
   if (aims) pose.handAims = aims;
+  if (shapes) pose.handShapes = shapes;
   return pose;
 }
 
@@ -84,48 +87,79 @@ export function wristAim(elbow: Vec, wrist: Vec, side: Side, turn: number, flex:
 
 const shoulderAt = (side: Side): Vec => add(uprightChest, [side * stance.shoulderHalfWidth, 0, 0]);
 
-/** Places the helping hand's palm on `contact` (outward normal `normal`), fingers toward `fingers`, from `shoulder`. */
-function helpingArm(shoulder: Vec, contact: Vec, normal: Vec, fingers: Vec, elbowToward: Vec, lift = 0) {
-  const { wrist, aim } = wristForPalm(contact, normal, fingers, .2 + lift * .3);
-  // A released hand lifts off upward and a little away from the surface.
+/** Where a helping hand rests: a surface point, its outward normal and how far along the hand it touches. */
+interface Rest { contact: Vec; normal: Vec; along?: number; /** Room between the palm's plane and the contact, which bent fingers fill. */ gap?: number }
+
+/** As `helpingArm`, with the fingers following the line of the forearm across the surface, so the wrist only bends and never tips. */
+function straightHelpingArm(shoulder: Vec, rest: Rest, fingers: Vec, elbowToward: Vec, lift = 0) {
+  let held = helpingArm(shoulder, rest, fingers, elbowToward, lift);
+  for (let i = 0; i < 4; i++) held = helpingArm(shoulder, rest, sub(held.arm[2], held.arm[1]), elbowToward, lift);
+  return held;
+}
+
+/** Places the helping hand on `rest`, fingers toward `fingers`, from `shoulder`. */
+function helpingArm(shoulder: Vec, { contact, normal, along: reachAlong, gap = .2 }: Rest, fingers: Vec, elbowToward: Vec, lift = 0) {
+  const { wrist, aim } = wristForPalm(contact, normal, fingers, gap + lift * .8, reachAlong);
+  // A released hand lifts off away from the surface and upward.
   return { arm: reach(shoulder, add(wrist, [0, lift, 0]), elbowToward, lengths.upper, lengths.fore), aim };
+}
+
+/** Keeps a hand on the move from tipping toward its thumb or little finger further than about 20 degrees. */
+function easeTip({ fingers, palm }: HandAim, elbow: Vec, wrist: Vec): HandAim {
+  const tip = Math.asin(dot(unit(sub(wrist, elbow)), cross(unit(fingers), unit(palm))));
+  const kept = radians(20) * Math.tanh(tip / radians(20));
+  return { fingers: rotate(fingers, palm, kept - tip), palm };
 }
 
 // Wrist stretches, three ways, with the right arm out in front, elbow almost straight, the left
 // hand helping: (1) palm up, the left palm presses the right fingers down and back, extending the
 // wrist about 70 degrees; (2) palm down, the left palm presses the back of the right hand down,
-// flexing the wrist about 70 degrees; (3) palm facing in with the thumb up, the left hand over the
-// thumb side draws it back, tipping the hand about 20 degrees toward the little finger. Between
-// positions the left hand lifts away a few centimetres while the right hand turns.
-// The rig's hands are rigid, so the thumb itself cannot be drawn back: the third position shows
-// the whole hand tipped by the hand on its thumb side.
+// flexing the wrist about 70 degrees; (3) palm facing in with the thumb up, the hand stays in line
+// with the forearm and the left fingers, hooked over the front of the thumb, draw the thumb back
+// about 63 degrees from the hand. The left hand lands on the straight hand, moves with it through
+// the stretch without sliding, and lifts away to the side while the right hand turns over.
 export function wristStretches(p: number): Pose {
-  const raise = span(p, .03, .12) * (1 - span(p, .9, .98));
-  const [extend, flexion, tip] = [span(p, .13, .2) * (1 - span(p, .32, .38)),
-    span(p, .44, .51) * (1 - span(p, .62, .68)), span(p, .73, .79) * (1 - span(p, .86, .9))];
+  const raise = span(p, .02, .11) * (1 - span(p, .915, .99));
+  const [extend, flexion, draw] = [span(p, .155, .21) * (1 - span(p, .3, .35)),
+    span(p, .48, .535) * (1 - span(p, .62, .67)), span(p, .795, .835) * (1 - span(p, .86, .885))];
   // Forearm turn: palm up for the first position, down for the second, in for the third.
-  const turn = radians(90) * (span(p, .05, .13) * (1 - span(p, .38, .44)) - span(p, .38, .44) * (1 - span(p, .68, .73)));
-  const grip = Math.max(span(p, .1, .17) * (1 - span(p, .32, .37)), span(p, .4, .47) * (1 - span(p, .62, .67)),
-    span(p, .69, .75) * (1 - span(p, .86, .91)));
+  const turn = radians(90) * (span(p, .05, .12) * (1 - span(p, .375, .445)) - span(p, .375, .445) * (1 - span(p, .7, .75)));
+  const grip = Math.max(span(p, .105, .16) * (1 - span(p, .345, .39)), span(p, .435, .485) * (1 - span(p, .665, .71)),
+    span(p, .75, .802) * (1 - span(p, .885, .93)));
   const rightShoulder = shoulderAt(-1);
-  // Out in front, a little below the shoulder and toward the midline, elbow slightly bent.
-  const outFront = reach(rightShoulder, add(rightShoulder, [16, -11, 50.5]), [.15, -1, 0], lengths.upper, lengths.fore);
+  // Out in front, just below the shoulder and toward the midline, elbow all but straight.
+  const outFront = reach(rightShoulder, add(rightShoulder, [20, -7, 50.6]), [.15, -1, 0], lengths.upper, lengths.fore);
   const right = blendLimb(hangingArm(rightShoulder, -1), outFront, raise);
-  const rightAim = wristAim(right[1], right[2], -1, turn, radians(70) * (flexion - extend), radians(20) * tip);
-  // The left palm meets the right hand where its surface faces forward (the palm side of the
-  // extended fingers, then the back of the flexed hand) and then where it faces up (the thumb edge).
-  const normal = unit(slerp([0, -.35, .94], [0, 1, .1], span(p, .66, .72)));
-  const contact = handSurface(right[2], rightAim, normal, -1);
-  const present = span(p, .06, .14) * (1 - span(p, .88, .96));
+  const rightAim = wristAim(right[1], right[2], -1, turn, radians(70) * (flexion - extend));
+  // The thumb lifts to meet the other hand, which then draws it back.
+  const thumb: HandShape = { thumbOut: .8 * span(p, .71, .76) * (1 - span(p, .93, .96)) + .35 * draw };
+  const fingers = unit(rightAim.fingers), palm = unit(rightAim.palm);
+  // Where the left hand rests on the right hand: the palm on the palm side of the fingers, the palm
+  // on the back of the hand, then the fingers on the front of the thumb. It stays there as the hand or thumb moves.
+  const thumbside = cross(fingers, palm);
+  const thumbLine = add(scale(fingers, Math.cos(thumb.thumbOut!)), scale(thumbside, Math.sin(thumb.thumbOut!)));
+  // The left palm faces back toward the body, a little down, the whole time.
+  const thumbFront = unit(sub(fingers, scale(thumbside, .25)));
+  const onHand = (along: number, out: number, normal: Vec): Rest => ({ contact: add(right[2], add(scale(fingers, along), scale(normal, out))), normal });
+  const rest: Rest = p < .41 ? onHand(12.2, 1.9, palm) : p < .73 ? onHand(9, 1.4, scale(palm, -1))
+    : { contact: add(thumbTipAt(right[2], rightAim, true, thumb), add(scale(thumbLine, .3), scale(thumbFront, 1.95))), normal: thumbFront, along: 11.2, gap: 1.5 };
+  const present = span(p, .05, .12) * (1 - span(p, .92, .985));
   // The helping shoulder comes forward a little as the left hand reaches across.
   const leftShoulder = add(shoulderAt(1), scale([-1.5, 0, 6], present));
-  // Fingers point across toward the right, a little down.
-  const held = helpingArm(leftShoulder, contact, normal, [-1, -.35, -.1], [1, -1.2, 0], 3.5 * (1 - grip));
-  const left = blendLimb(hangingArm(leftShoulder, 1), held.arm, present);
-  const hangLeft = wristAim(left[1], left[2], 1, 0, 0);
-  const leftAim = slerpAim(hangLeft, held.aim, present);
+  const elbowToward: Vec = [1, -.7, 0];
+  const held = straightHelpingArm(leftShoulder, rest, [-1, 0, .8], elbowToward);
+  // Released, the left hand waits to the side of the right hand, palm down, clear of its turning circle.
+  const waiting = reach(leftShoulder, add(outFront[2], [15, 5, -4]), elbowToward, lengths.upper, lengths.fore);
+  const waitingAim: HandAim = { fingers: unit(sub(waiting[2], waiting[1])), palm: [0, -1, 0] };
+  const wrist = add(add(scale(waiting[2], 1 - grip), scale(held.arm[2], grip)), scale(rest.normal, 6 * Math.sin(Math.PI * grip)));
+  const helping = reach(leftShoulder, wrist, elbowToward, lengths.upper, lengths.fore);
+  const left = blendLimb(hangingArm(leftShoulder, 1), helping, present);
+  const leftAim = easeTip(slerpAim(wristAim(left[1], left[2], 1, 0, 0), slerpAim(waitingAim, held.aim, grip), present), left[1], left[2]);
   const effort = add(right[1], scale(unit(sub(right[2], right[1])), 12));
-  return standingUpper({ arms: [right, left], aims: [rightAim, leftAim], effort, shoulders: [rightShoulder, leftShoulder] });
+  // The left fingers hook round what they hold.
+  const curl = span(grip, .45, 1);
+  const hook: HandShape = p < .73 ? { knuckles: .25 * grip, fingers: .3 * grip } : { knuckles: .5 * curl, fingers: 1.2 * curl };
+  return standingUpper({ arms: [right, left], aims: [rightAim, leftAim], shapes: [thumb, hook], effort, shoulders: [rightShoulder, leftShoulder] });
 }
 
 // Cross-body shoulder stretch, right arm then left. The arm rises across the front of the chest,
@@ -135,11 +169,12 @@ export function wristStretches(p: number): Pose {
 function crossBodySide(target: Side, u: number): Pose {
   const helper = -target as Side;
   // The arm rises forward first, then swings across, and returns the same way.
-  const lift = span(u, .02, .15) * (1 - span(u, .8, .98));
-  const raise = span(u, .08, .22) * (1 - span(u, .7, .84));
-  const grip = span(u, .18, .28) * (1 - span(u, .64, .72));
-  const draw = span(u, .28, .38) * (1 - span(u, .56, .65));
-  const present = span(u, .06, .26) * (1 - span(u, .68, .88));
+  const lift = span(u, .02, .15) * (1 - span(u, .81, .99));
+  // On the way back the helping hand lets go and drops clear before the arm swings out.
+  const raise = span(u, .08, .22) * (1 - span(u, .73, .87));
+  const grip = span(u, .18, .28) * (1 - span(u, .62, .69));
+  const draw = span(u, .28, .38) * (1 - span(u, .55, .63));
+  const present = span(u, .06, .26) * (1 - span(u, .65, .83));
   // The shoulder blade glides forward and the arm turns closer to the chest as it is drawn in.
   const shoulder = add(shoulderAt(target), [-target * 1.5 * raise, 0, (3 + 2 * draw) * raise]);
   const angle = radians(38 - 8 * draw);
@@ -158,7 +193,7 @@ function crossBodySide(target: Side, u: number): Pose {
   const radius = 3.1;
   const contact = add(onArm, scale(outward, radius));
   const helperShoulder = shoulderAt(helper);
-  const held = helpingArm(helperShoulder, contact, outward, [target * .3, 1, -.6], [helper, -1, -.3], 3 * (1 - grip));
+  const held = helpingArm(helperShoulder, { contact, normal: outward }, [target * .3, .6, -.3], [helper * .3, -1, -.4], 3 * (1 - grip));
   // The helping arm bends the elbow to bring the hand forward, then reaches up to the arm.
   const hanging = hangingArm(helperShoulder, helper);
   const bent = linkedArm(helperShoulder, [helper * .15, -1, .3], [-helper * .25, .45, 1]);
@@ -193,15 +228,16 @@ function tricepsSide(target: Side, u: number): Pose {
   const present = span(u, .15, .45) * (1 - span(u, .6, .93));
   const grip = span(u, .43, .48) * (1 - span(u, .58, .62));
   const ease = span(u, .48, .52) * (1 - span(u, .56, .6));
-  const shoulder = add(shoulderAt(target), [0, 1.5 * raise, 0]);
+  // Both shoulder blades rise with the arms: about a third of an overhead reach is theirs.
+  const shoulder = add(shoulderAt(target), [0, 3 * raise, 0]);
   // The upper arm stands beside the head, eased back by the other hand.
   const upperDir = unit(slerp([target * .17, 1, -.17], [target * .13, 1, -.32], ease));
   const elbow = along(shoulder, upperDir, lengths.upper);
   // The hand drops behind the neck toward the top of the shoulder blades.
-  const toward: Vec = [-target, uprightChest[1] + 2, -10.5];
+  const toward: Vec = [target, uprightChest[1] + 1, -14];
   const folded = linkedArm(shoulder, upperDir, sub(toward, elbow));
   // Up in front, then overhead with the forearm dropping backward behind the head (not across it).
-  const forward = linkedArm(shoulder, [target * .12, .6, 1], [target * .1, 1.4, .5]);
+  const forward = linkedArm(shoulder, [target * .12, .6, 1], [-target * .1, 1.4, .6]);
   const overhead = linkedArm(shoulder, upperDir, [target * .1, .45, -1]);
   const stages = [2.3, 1.2, 1];
   const arm = limbPath([hangingArm(shoulder, target), forward, overhead, folded], raise, stages);
@@ -213,12 +249,12 @@ function tricepsSide(target: Side, u: number): Pose {
     // Palm toward the upper back, fingers down.
     aim(folded, [0, 0, 1]),
   ], raise, stages);
-  // The helping hand rests over the elbow, palm on its front and top, fingers wrapping outward.
-  // The helping palm rests on the top and front of the bent elbow, which is about 3 cm round.
-  const outward = unit([-target * .3, 1, .7]);
+  // The helping hand reaches over the head and cups the point of the bent elbow, which is about 3 cm round: the elbow sits under
+  // the knuckles and the fingers curl down behind it.
+  const outward = unit([-target * .3, 1, -.15]);
   const contact = add(elbow, scale(outward, 2.3));
-  const helperShoulder = shoulderAt(helper);
-  const held = helpingArm(helperShoulder, contact, outward, [target * .3, 1, -.6], [helper * .6, 2, 0], 3 * (1 - grip));
+  const helperShoulder = add(shoulderAt(helper), [0, 3 * present, 0]);
+  const held = straightHelpingArm(helperShoulder, { contact, normal: outward, along: 8.6, gap: .3 }, [target, 0, 0], [helper * .6, 2, 0], 3 * (1 - grip));
   const hanging = hangingArm(helperShoulder, helper);
   const bent = linkedArm(helperShoulder, [helper * .2, .1, 1], [-helper * .3, 1, .4]);
   const help = limbPath([hanging, bent, held.arm], present, [1.7, 1]);
@@ -228,7 +264,8 @@ function tricepsSide(target: Side, u: number): Pose {
   const shoulders: [Vec, Vec] = target < 0 ? [shoulder, helperShoulder] : [helperShoulder, shoulder];
   // Felt along the back of the upper arm.
   const effort = add(along(shoulder, upperDir, 15), [0, 0, -4]);
-  return standingUpper({ arms, aims, shoulders, effort });
+  const cup: HandShape = { knuckles: .85 * grip, fingers: .8 * grip };
+  return standingUpper({ arms, aims, shapes: target < 0 ? [undefined, cup] : [cup, undefined], shoulders, effort });
 }
 
 const pair = (limb: Limb): [Vec, Vec] => [limb[1], limb[2]];

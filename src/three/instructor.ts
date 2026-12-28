@@ -1,8 +1,9 @@
-import { Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { BufferGeometry, Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3 } from 'three';
 import type { Material } from 'three';
-import { limbSections, loftGeometry, sagittalSections, sectionResolution, sleeveProfile, writeSections } from './geometry.ts';
+import { jointedLimb, jointedRings, limbSections, loftGeometry, sagittalSections, sectionResolution, sleeveProfile, writeSections } from './geometry.ts';
 import type { Profile, Section } from './geometry.ts';
 import type { FootMode, HandAim, HandMode, HeldProp, Pose, Vec } from '../exercises/rig.ts';
+import { handSize, palmShape, placeThumb, shapeFingers, thumbShape } from './hand.ts';
 import { instructorMaterials } from './materials.ts';
 import { body } from './proportions.ts';
 import { ballOfFoot } from '../exercises/upright.ts';
@@ -36,9 +37,14 @@ const catalogueThigh: Profile = [[-.13, .025, .035], [.11, .073, .078], [.42, .0
   [.70, .060, .065], [.92, .052, .053]];
 const lowerLeg: Profile = [[.09, .051, .052], [.26, .057, .062], [.47, .048, .054], [.78, .032, .036], [.96, .032, .031], [1.02, 0, 0]];
 const upperArm: Profile = [[-.12, 0, 0], [0, .044, .043], [.22, .044, .041], [.65, .033, .033], [.92, .028, .027]];
-const forearm: Profile = [[.07, .030, .030], [.25, .032, .031], [.62, .024, .024], [.93, .020, .022], [1.04, .017, .020]];
-const supportedForearm: Profile = [[.07, .044, .031], [.25, .042, .032], [.62, .036, .024],
-  [.93, .030, .020], [1.04, .028, .017]];
+// The last rings round off about the wrist joint, so a bent wrist shows no open end.
+const forearm: Profile = [[.12, .030, .030], [.25, .032, .031], [.62, .024, .024], [.93, .020, .022],
+  [1, .0185, .0205], [1.04, .016, .018], [1.065, .0095, .0105], [1.075, 0, 0]];
+// From this fraction of the forearm on, the wrist is broader than it is thick and turns with the hand.
+const wristStart = .9;
+const wristShape = [1.22, .86] as const;
+const supportedForearm: Profile = [[.12, .044, .031], [.25, .042, .032], [.62, .036, .024],
+  [.93, .030, .020], [1, .029, .018], [1.04, .025, .016], [1.065, .015, .009], [1.075, 0, 0]];
 
 export function buildInstructor() {
   const root = new Group();
@@ -83,8 +89,8 @@ export function buildInstructor() {
   torso.geometry.addGroup(shirtIndices, torso.geometry.index!.count - shirtIndices, 1);
 
   const sides = [-1, 1].map((sign) => {
-    const arm = loft(root, 'arm', materials.skin, upperArm.length + 1 + forearm.length);
-    const leg = loft(root, 'leg', materials.leggings, upperLeg.length + 1 + lowerLeg.length);
+    const arm = loft(root, 'arm', materials.skin, jointedRings(upperArm.length, forearm.length));
+    const leg = loft(root, 'leg', materials.leggings, jointedRings(upperLeg.length, lowerLeg.length));
     const sleeve = loft(root, 'sleeve', materials.shirt, sleeveProfile(-.16).length);
     const shoe = new Group();
     const hand = new Group();
@@ -108,9 +114,12 @@ export function buildInstructor() {
     for (const [x, y] of [[.040, .080], [.055, .070], [.071, .062]]) {
       ellipsoid(shoe, 'lace', materials.laces, [x, y, 0], [.005, .003, .023]);
     }
-    ellipsoid(hand, 'palm', materials.skin, [.028, .020, 0], [.047, .020, .027]);
-    ellipsoid(hand, 'fingers', materials.skin, [.066, .012, .004 * sign], [.030, .012, .023]);
-    ellipsoid(hand, 'thumb', materials.skin, [.028, .015, -.023 * sign], [.025, .015, .010]);
+    ellipsoid(hand, 'palm', materials.skin, [...palmShape.center], [...palmShape.scale]);
+    const fingers = new Mesh(new BufferGeometry(), materials.skin);
+    fingers.name = 'fingers';
+    hand.add(fingers);
+    shapeFingers(fingers, -sign);
+    placeThumb(ellipsoid(hand, 'thumb', materials.skin, [...thumbShape.center], [...thumbShape.scale]), -sign);
     return { arm, leg, sleeve, shoe, sole, soleSections, upper, upperSections, hand };
   });
 
@@ -126,16 +135,8 @@ export function buildInstructor() {
 
     pose.sides.forEach(({ shoulder, elbow, wrist, hip, knee, ankle }, i) => {
       const { arm, leg, sleeve, hand, shoe } = sides[i];
-      writeSections(leg.geometry, [
-        ...limbSections(upperLeg, hip, knee),
-        ...limbSections([[.99, .052, .053]], hip, knee.clone().addScaledVector(ankle.clone().sub(knee), .02)),
-        ...limbSections(lowerLeg, knee, ankle),
-      ]);
-      writeSections(arm.geometry, [
-        ...limbSections(upperArm, shoulder, elbow),
-        ...limbSections([[1, .028, .028]], shoulder, elbow),
-        ...limbSections(forearm, elbow, wrist),
-      ]);
+      writeSections(leg.geometry, jointedLimb(limbSections(upperLeg, hip, knee), limbSections(lowerLeg, knee, ankle), knee, .052, .053));
+      writeSections(arm.geometry, jointedLimb(limbSections(upperArm, shoulder, elbow), limbSections(forearm, elbow, wrist), elbow, .028, .028));
       writeSections(sleeve.geometry, limbSections(sleeveProfile(-.16), shoulder, elbow));
       shoe.position.set(ankle.x, 0, ankle.z);
       hand.position.set(wrist.x, 0, wrist.z);
@@ -156,19 +157,32 @@ export function buildInstructor() {
     const pelvisLateral = generic ? world(pose.halves[1].leg[0]).sub(world(pose.halves[0].leg[0])).normalize() : new Vector3(1, 0, 0);
     const backVsFront = exercise === 1 || exercise === 13 ? -1 : 1;
     const torsoProfile: Profile = [
-      [-.10, 0, 0], [-.065, .096, .063], [-.025, .134, .085], [.045, .142, .085],
+      [-.098, 0, 0], [-.092, .040, .016], [-.081, .067, .036], [-.065, .096, .063], [-.045, .117, .076], [-.022, .134, .085],
+      [.045, .142, .085],
       [.105, .138, .080], [.17, .127, .077], [.24, .116, .074], [.30, .123, .080],
       [.37, .140, .087], [.43, .154, .093], [.48, .151, .087], [.52, .138, .073],
       [.55, .103, .058], [.58, 0, 0],
     ];
+    const pelvisAxis = pose.pelvis && new Vector3(...pose.pelvis).normalize();
     const spinePoint = (fraction: number) => {
+      const point = trunkPoint(fraction);
+      if (!pelvisAxis) return point;
+      const along = fraction * .51;
+      if (along < 0) return hip.clone().addScaledVector(pelvisAxis, along);
+      // A pelvis turned from the first spine segment stays straight for 10 cm; the back above it bends to meet the trunk.
+      const t = 1 - Math.min(1, Math.max(0, (along - .10) / .26));
+      return point.addScaledVector(pelvisAxis.clone().sub(spine[1].clone().sub(hip).normalize()), along * t * t * (3 - 2 * t));
+    };
+    const trunkPoint = (fraction: number) => {
       if (fraction < 0) return hip.clone().addScaledVector(axis, fraction * .51);
       if (fraction > 1) return chestCenter.clone().addScaledVector(axis, (fraction - 1) * .51);
       const index = fraction * (spine.length - 1);
       const left = Math.min(spine.length - 2, Math.floor(index));
       return spine[left].clone().lerp(spine[left + 1], index - left);
     };
+    // The shoulder blades slide over the ribs: the shirt follows the shoulders, the neckline stays put.
     const girdleOffset = world(pose.halves[0].arm[0]).lerp(world(pose.halves[1].arm[0]), .5).sub(chestCenter);
+    const movingGirdle = (generic || exercise === 4 || exercise === 5 || exercise === 8) && girdleOffset.lengthSq() > 1e-8;
     const trunk = torsoProfile.map(([offset, width, depth]): Section => {
       const fraction = offset / .51;
       const tangent = spinePoint(fraction + .02).sub(spinePoint(fraction - .02)).normalize();
@@ -176,14 +190,17 @@ export function buildInstructor() {
       const top = transverse.cross(tangent).normalize().multiplyScalar(backVsFront);
       const side = tangent.clone().cross(top).normalize();
       const center = spinePoint(fraction);
-      if (exercise === 4 || exercise === 5 || exercise === 8) {
-        const weight = Math.exp(-(((offset - .50) / .095) ** 2));
-        center.addScaledVector(girdleOffset, weight);
-      }
-      return { center, top, side, width, depth };
+      if (!movingGirdle) return { center, top, side, width, depth };
+      const shift = girdleOffset.clone().multiplyScalar(Math.exp(-((Math.min(0, offset - .47) / .09) ** 2)));
+      return { center, top, side, width, depth, shoulders: { minus: shift, plus: shift } };
     });
+    // The catalogue trunk has more rings than the bridge's, which `buildInstructor` sets up.
+    if (torso.geometry.getAttribute('position').count !== trunk.length * sectionResolution) {
+      torso.geometry.dispose();
+      torso.geometry = loftGeometry(trunk.length);
+    }
     torso.geometry.clearGroups();
-    const pants = 4 * sectionResolution * 6;
+    const pants = 7 * sectionResolution * 6;
     torso.geometry.addGroup(0, pants, 1);
     torso.geometry.addGroup(pants, torso.geometry.index!.count - pants, 0);
     writeSections(torso.geometry, trunk, 0);
@@ -228,38 +245,36 @@ export function buildInstructor() {
     writeSections(neckMesh.geometry, limbSections([[0, .044, .041], [.20, .044, .041], [.78, .047, .044], [1, 0, 0]],
       chestCenter, neckEnd), 0);
 
+    const tail = (pelvisAxis?.clone() ?? spine[1].clone().sub(spine[0]).normalize()).negate();
     // The figure's right is the face direction crossed with the crown direction.
     const shoulderMid = world(pose.halves[0].arm[0]).lerp(world(pose.halves[1].arm[0]), .5);
     const rightward = face.clone().cross(headAxis);
+    // Lesson 6 grips its stick unless the pose shapes the hands itself.
+    const shapes = pose.handShapes ?? (pose.wand ? [stickGrip, stickGrip] : undefined);
     pose.halves.forEach(({ arm: articulatedArm, leg: articulatedLeg, foot }, i) => {
       const [shoulder, elbow, wrist] = articulatedArm.map(world);
       const [hip, knee, ankle] = articulatedLeg.map(world);
-      const { arm, leg, sleeve, hand, shoe } = sides[i];
+      const { leg, hand, shoe } = sides[i];
       const fore = wrist.clone().sub(elbow).normalize();
       const lower = ankle.clone().sub(knee).normalize();
       const upper = knee.clone().sub(hip).normalize();
-      writeSections(leg.geometry, [
-        ...limbSections(catalogueThigh, hip, knee),
-        ...limbSections([[.995, .052, .053]], hip, knee.clone().addScaledVector(lower, .009)),
-        ...limbSections(lowerLeg, knee, ankle),
-      ], 0);
-      writeSections(arm.geometry, [
-        ...limbSections(upperArm, shoulder, elbow),
-        ...limbSections([[0, exercise === 8 ? .044 : .028, .034]], elbow, wrist),
-        ...limbSections(exercise === 8 ? supportedForearm : forearm, elbow, wrist),
-      ], 0, wall);
-      writeSections(sleeve.geometry, limbSections(sleeveProfile(-.12), shoulder, elbow), 0, wall);
-
+      // The root of a thigh turned away from the pelvis's line draws in, so it stays under the buttock.
+      const thigh = limbSections(catalogueThigh, hip, knee);
+      const away = Math.min(1, Math.max(0, (upper.angleTo(tail) - .6) / .9));
+      const root = spine[0].clone().sub(hip).multiplyScalar(.4).add(hip).addScaledVector(upper, -.02);
+      thigh[0].center.lerp(root, away * away * (3 - 2 * away));
+      writeSections(leg.geometry, jointedLimb(thigh, limbSections(lowerLeg, knee, ankle), knee, .052, .053), 0);
       // The first half is the figure's right side, except when it lies on its back.
       const right = generic ? shoulder.clone().sub(shoulderMid).dot(rightward) > 0 : (i === 0) !== supine;
       const lateral = new Vector3(i === 0 ? -1 : 1, 0, 0);
       for (const digit of hand.children) {
-        if (digit.name === 'thumb') digit.position.z = right ? -.023 : .023;
-        if (digit.name === 'fingers') digit.position.z = right ? .004 : -.004;
+        if (digit.name === 'fingers') shapeFingers(digit as Mesh, right ? -1 : 1, shapes?.[i]);
+        if (digit.name === 'thumb') placeThumb(digit as Mesh, right ? -1 : 1, shapes?.[i]);
       }
       if (generic) {
         const outward = shoulder.clone().sub(shoulderMid).normalize();
         placeHand(i, pose.hands?.[i] ?? 'hang', elbow, wrist, right, outward, face, headAxis, pose.held, pose.handAims?.[i]);
+        drawArm(i, shoulder, elbow, wrist, tail, chestCenter, exercise, wall);
         placeFoot(i, pose.feet?.[i] ?? 'flat', knee, ankle, world(foot), face, headAxis, pose.footAims?.[i], pose.soleAims?.[i]);
         return;
       }
@@ -274,6 +289,10 @@ export function buildInstructor() {
         const forearm = fore.clone();
         if (forearm.y < 0) forearm.y *= .35;
         const lifted = forearm.lerp(new Vector3(0, 1, 0), .34).normalize();
+        // The fingers lean toward the wall only as far as the space in front of the wrist allows.
+        // On the wall they lie flat, so the wrist bends back by the forearm's own slope.
+        const room = Math.max(0, wall - wrist.z - handSize.palmFace / 100) / (handSize.fingertip / 100);
+        if (lifted.z > room) lifted.setZ(0).setLength(Math.sqrt(1 - Math.min(1, room) ** 2)).setZ(Math.min(1, room));
         // The resting hand lies on the hip with its palm inward, then turns to the wall.
         orient(hand, new Vector3(0, -.6, .8), lateral);
         restingOnHip = hand.quaternion.clone();
@@ -328,6 +347,8 @@ export function buildInstructor() {
         hand.position.y -= support * bounds(hand, 'y')[0];
       }
 
+      drawArm(i, shoulder, elbow, wrist, tail, chestCenter, exercise, wall);
+
       const toeDirection = world(foot).sub(ankle);
       let shoeUp = up;
       if (pose.floor && !supine) {
@@ -374,6 +395,44 @@ export function buildInstructor() {
         if (bottom < 0 || exercise === 19 || supine) shoe.position.y -= bottom;
       }
     });
+  }
+
+  // Draws the arm and sleeve once the hand is in place: the radius rolls over the ulna as the
+  // forearm turns, so the wrist keeps the hand's orientation while the elbow end stays still.
+  function drawArm(i: number, shoulder: Vector3, elbow: Vector3, wrist: Vector3, tail: Vector3, chest: Vector3,
+    exercise: number, wall?: number) {
+    const { arm, sleeve, hand } = sides[i];
+    const supported = exercise === 8;
+    const profile = supported ? supportedForearm : forearm;
+    const lower = limbSections(profile, elbow, wrist);
+    const fore = wrist.clone().sub(elbow).normalize();
+    const broad = new Vector3(0, 0, 1).applyQuaternion(hand.quaternion);
+    broad.addScaledVector(fore, -broad.dot(fore));
+    if (!supported && broad.lengthSq() > .04) {
+      const side = broad.normalize();
+      const top = side.clone().cross(fore);
+      lower.forEach((section, k) => {
+        if (profile[k][0] < wristStart) return;
+        const size = (section.width + section.depth) / 2;
+        Object.assign(section, { side, top, width: size * wristShape[0], depth: size * wristShape[1] });
+      });
+    }
+
+    // Overhead, the inner end of the sleeve leans in toward the ribs, as the fold of the armpit does.
+    const raised = Math.min(1, Math.max(0, (elbow.clone().sub(shoulder).angleTo(tail) - 1.6) / 1.1));
+    const lean = raised * raised * (3 - 2 * raised);
+    const inward = chest.clone().sub(shoulder);
+    inward.addScaledVector(tail, -inward.dot(tail)).normalize();
+    const upperSections = (sections: Profile) => {
+      const rings = limbSections(sections, shoulder, elbow);
+      if (lean > 0) rings.forEach(({ center }, k) => {
+        const inner = Math.max(0, .06 - sections[k][0]) / .18;
+        center.addScaledVector(inward, .040 * lean * inner).addScaledVector(tail, .035 * lean * inner);
+      });
+      return rings;
+    };
+    writeSections(arm.geometry, jointedLimb(upperSections(upperArm), lower, elbow, supported ? .036 : .028, .029), 0, wall);
+    writeSections(sleeve.geometry, upperSections(sleeveProfile(-.12)), 0, wall);
   }
 
   // Generic hand placement from a HandMode hint (see rig.ts). `right` is the anatomical side,
@@ -438,7 +497,9 @@ export function buildInstructor() {
       if (aim) ahead.set(aim[0], 0, aim[2]);
       if (ahead.lengthSq() < 1e-4) ahead.set(0, 0, 1);
       ahead.normalize();
-      const instep = ahead.multiplyScalar(-lower.y).addScaledVector(up, lower.dot(ahead)).normalize();
+      // Read the dot product before `ahead` is scaled in place.
+      const along = lower.dot(ahead);
+      const instep = ahead.multiplyScalar(-lower.y).addScaledVector(up, along).normalize();
       const lifted = Math.min(1, Math.max(0, (ankle.y - .09) / .15));
       const bend = (47 + 23 * lifted) * Math.PI / 180;
       toe.copy(lower).multiplyScalar(Math.cos(bend)).addScaledVector(instep, Math.sin(bend));
@@ -516,6 +577,7 @@ export function buildInstructor() {
 }
 
 const up = new Vector3(0, 1, 0);
+const stickGrip = { knuckles: 1.35, fingers: 1.5, thumbIn: .7 };
 
 function world(vector: Vec) {
   return new Vector3(...vector).multiplyScalar(.01);

@@ -2,20 +2,31 @@
 import { Matrix3, Vector3 } from 'three';
 import type { Mesh } from 'three';
 import { sectionResolution } from '../three/geometry.ts';
+import { fingerMesh } from '../three/hand.ts';
 
 export interface Ring { center: Vector3; side: Vector3; top: Vector3 }
 
-/** Reads the elliptical cross-sections back from a lofted mesh in world space. */
-export function loftRings(mesh: Mesh): Ring[] {
+function readRings(mesh: Mesh, around: number): Ring[] {
   const positions = mesh.geometry.getAttribute('position');
   const rings: Ring[] = [];
-  for (let ring = 0; ring < positions.count / sectionResolution; ring++) {
-    const points = Array.from({ length: sectionResolution }, (_, i) =>
-      new Vector3().fromBufferAttribute(positions, ring * sectionResolution + i).applyMatrix4(mesh.matrixWorld));
-    const center = points.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(sectionResolution);
-    rings.push({ center, side: points[0].clone().sub(center), top: points[sectionResolution / 4].clone().sub(center) });
+  for (let ring = 0; ring < positions.count / around; ring++) {
+    const points = Array.from({ length: around }, (_, i) =>
+      new Vector3().fromBufferAttribute(positions, ring * around + i).applyMatrix4(mesh.matrixWorld));
+    const center = points.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(around);
+    rings.push({ center, side: points[0].clone().sub(center), top: points[around / 4].clone().sub(center) });
   }
   return rings;
+}
+
+/** Reads the elliptical cross-sections back from a lofted mesh in world space. */
+export const loftRings = (mesh: Mesh): Ring[] => readRings(mesh, sectionResolution);
+
+/** The lofts of a mesh: one for a limb or the trunk, four for a hand's fingers. */
+export function lofts(mesh: Mesh): Ring[][] {
+  if (mesh.name !== 'fingers') return [loftRings(mesh)];
+  const { around, rings } = fingerMesh;
+  const all = readRings(mesh, around);
+  return Array.from({ length: all.length / rings }, (_, i) => all.slice(i * rings, (i + 1) * rings));
 }
 
 /** How far a point lies inside a lofted limb or trunk, in metres (0 when outside). */

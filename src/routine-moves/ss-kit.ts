@@ -1,13 +1,23 @@
 // Helpers for the standing stretches and lunges (standing-stretches.ts and the ss-*.ts files).
 // Centimetres, y up, the standing figure faces +z, halves[0] (at -x) is the figure's right side.
-import { add, along, lengths, linked, scale, sub, unit } from '../exercises/rig.ts';
+import { add, lengths, linked, scale, sub, unit } from '../exercises/rig.ts';
 import type { HandAim, Limb, Pose, Side, Vec } from '../exercises/rig.ts';
+import { handSize } from '../three/hand.ts';
 import { slerp } from './common.ts';
 
 export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const radians = (degrees: number) => degrees * Math.PI / 180;
+
+/** Eased 0..1 progress with a steady middle: it speeds up and slows down at the ends only, so long travels peak lower. */
+export function cruise(t: number) {
+  const ramp = .22;
+  const x = Math.min(1, Math.max(0, t));
+  const half = x > .5 ? 1 - x : x;
+  const area = half < ramp ? half ** 3 / ramp ** 2 - half ** 4 / (2 * ramp ** 3) : half - ramp / 2;
+  return (x > .5 ? 1 - ramp - area : area) / (1 - ramp);
+}
 
 /** Rotates `v` about the unit `axis` by `angle` radians (right-handed). */
 export function rotate(v: Vec, axis: Vec, angle: number): Vec {
@@ -22,55 +32,11 @@ export function across(v: Vec, axis: Vec): Vec {
   return sub(v, scale(k, dot(v, k)));
 }
 
-/**
- * Surface points of the rendered hand (src/three/instructor.ts) for a wrist and an explicit aim:
- * the palm ellipsoid's centre lies 2.8 cm along the fingers and its palm face 1.8 cm on the palm
- * side of the wrist line; the fingers' palm face lies 6.6 cm along, and the fingertips 9.6 cm along.
- */
-export function handPoints(wrist: Vec, aim: HandAim) {
-  const fingers = unit(aim.fingers);
-  const palm = unit(across(aim.palm, fingers));
-  return {
-    fingers, palm,
-    palmFace: add(wrist, add(scale(fingers, 2.8), scale(palm, 1.8))),
-    backFace: add(wrist, add(scale(fingers, 2.8), scale(palm, -2.2))),
-    fingerFace: add(wrist, add(scale(fingers, 6.6), scale(palm, 1.8))),
-    fingerBack: add(wrist, add(scale(fingers, 6.6), scale(palm, -.6))),
-    tip: add(wrist, scale(fingers, 9.6)),
-  };
-}
-
-/**
- * The outermost point of the rendered hand (src/three/instructor.ts: palm, fingers and thumb
- * ellipsoids) in the direction `normal`, for a wrist and an explicit aim. Where two parts stand
- * out about equally the point blends between them, so it moves smoothly as the hand turns.
- */
-export function handSurface(wrist: Vec, aim: HandAim, normal: Vec, side: Side): Vec {
-  const fingers = unit(aim.fingers);
-  const palm = unit(across(aim.palm, fingers));
-  const radial = scale(cross(fingers, palm), side < 0 ? 1 : -1);
-  const at = (along: number, palmward: number, thumbward: number) =>
-    add(wrist, add(scale(fingers, along), add(scale(palm, palmward), scale(radial, thumbward))));
-  const n = unit(normal);
-  const parts = ([[at(2.8, -.2, 0), [4.7, 2, 2.7]], [at(6.6, .6, 0), [3, 1.2, 2.3]], [at(2.8, .3, 2.3), [2.5, 1.5, 1]]] as const)
-    .map(([center, radii]) => {
-      const axes = [fingers, palm, radial];
-      const norm = Math.sqrt(axes.reduce((sum, u, i) => sum + (radii[i] * dot(n, u)) ** 2, 0));
-      const point = axes.reduce((sum, u, i) => add(sum, scale(u, radii[i] ** 2 * dot(n, u) / norm)), center);
-      return { point, reach: dot(point, n) };
-    });
-  const most = Math.max(...parts.map(({ reach }) => reach));
-  const weights = parts.map(({ reach }) => Math.exp((reach - most) / .3));
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  const blend = parts.reduce((sum, { point }, i) => add(sum, scale(point, weights[i] / total)), [0, 0, 0] as Vec);
-  return add(blend, scale(n, most - dot(blend, n)));
-}
-
-/** The wrist that lays the palm face on `contact`, palm against the surface whose outward normal is `normal`, `gap` cm off it. */
-export function wristForPalm(contact: Vec, normal: Vec, fingers: Vec, gap = .2): { wrist: Vec; aim: HandAim } {
+/** The wrist that lays the palm on `contact`, palm against the surface whose outward normal is `normal`, `gap` cm off it, `reach` cm along the hand. */
+export function wristForPalm(contact: Vec, normal: Vec, fingers: Vec, gap = .2, reach: number = handSize.palmCentre): { wrist: Vec; aim: HandAim } {
   const n = unit(normal);
   const f = unit(across(fingers, n));
-  return { wrist: add(contact, add(scale(n, gap + 1.8), scale(f, -2.8))), aim: { fingers: f, palm: scale(n, -1) } };
+  return { wrist: add(contact, add(scale(n, gap + handSize.palmFace), scale(f, -reach))), aim: { fingers: f, palm: scale(n, -1) } };
 }
 
 /** An arm hanging relaxed beside the thigh, as in the standing forward fold's start. */
@@ -84,24 +50,38 @@ export function blendLimb(a: Limb, b: Limb, t: number, start: Vec = a[0]): Limb 
     Math.hypot(...sub(a[1], a[0])), Math.hypot(...sub(a[2], a[1])));
 }
 
-// Body-segment mass fractions and centre positions (Dempster, after Winter): head and neck,
-// trunk, upper arm, forearm and hand, thigh, shank and foot.
-const mass = { head: .081, trunk: .497, upper: .028, fore: .022, thigh: .1, shank: .061 };
+// Body-segment mass fractions and centre positions (after Winter): pelvis, abdomen and chest along the
+// spine, head and neck, upper arm, forearm, hand, thigh, shank and foot.
+const mass = { pelvis: .142, abdomen: .139, chest: .216, head: .081, upper: .028, fore: .016, hand: .006, thigh: .1, shank: .0465, foot: .0145 };
 
 /** Whole-body centre of mass of a pose (cm). */
 export function centreOfMass(pose: Pose): Vec {
   const chest = pose.spine.at(-1)!;
-  const head = along(chest, sub(pose.crown, chest), 16);
-  const trunk = scale(pose.spine.reduce((sum, point) => add(sum, point), [0, 0, 0] as Vec), 1 / pose.spine.length);
-  let total: Vec = add(scale(head, mass.head), scale(trunk, mass.trunk));
   const at = (a: Vec, b: Vec, t: number) => add(a, scale(sub(b, a), t));
-  for (const { arm, leg } of pose.halves) {
-    total = add(total, scale(at(arm[0], arm[1], .436), mass.upper));
-    total = add(total, scale(at(arm[1], arm[2], .68), mass.fore));
-    total = add(total, scale(at(leg[0], leg[1], .433), mass.thigh));
-    total = add(total, scale(at(leg[1], leg[2], .606), mass.shank));
+  const spine = (fraction: number) => {
+    const index = fraction * (pose.spine.length - 1);
+    const i = Math.min(pose.spine.length - 2, Math.floor(index));
+    return at(pose.spine[i], pose.spine[i + 1], index - i);
+  };
+  const parts: [Vec, number][] = [[spine(.04), mass.pelvis], [spine(.38), mass.abdomen], [spine(.8), mass.chest], [at(chest, pose.crown, .62), mass.head]];
+  for (const { arm, leg, foot } of pose.halves) {
+    parts.push([at(arm[0], arm[1], .436), mass.upper], [at(arm[1], arm[2], .43), mass.fore], [at(arm[1], arm[2], 1.2), mass.hand],
+      [at(leg[0], leg[1], .433), mass.thigh], [at(leg[1], leg[2], .433), mass.shank], [at(leg[2], foot, .4), mass.foot]);
   }
-  return total;
+  return parts.reduce((sum, [point, share]) => add(sum, scale(point, share)), [0, 0, 0] as Vec);
+}
+
+/** Moves the pelvis (x and z) until the centre of mass lies over `target` (x, z). */
+export function balance(make: (shift: Vec) => Pose, target: readonly [number, number], free: readonly [boolean, boolean] = [true, true], from: Vec = [0, 0, 0]) {
+  let shift = from;
+  let pose = make(shift);
+  for (let i = 0; i < 8; i++) {
+    const com = centreOfMass(pose);
+    // About 85% of the body mass moves with the pelvis.
+    shift = add(shift, [free[0] ? (target[0] - com[0]) / .85 : 0, 0, free[1] ? (target[1] - com[2]) / .85 : 0]);
+    pose = make(shift);
+  }
+  return { pose, shift };
 }
 
 /** Interior bend at a joint in degrees: 0 for a straight limb. */

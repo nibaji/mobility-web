@@ -42,18 +42,30 @@ export interface HeldProp { kind: 'kettlebell' | 'plate'; center: Vec; normal: V
 // point and the direction the palm faces. It replaces the HandMode orientation (wrist circles,
 // palms turned up, hands on the hips); the mode still seats a 'floor' hand.
 export interface HandAim { fingers: Vec; palm: Vec }
+// Optional shape of one hand, in radians. Everything is 0 for the flat hand the figure has without it.
+//   knuckles: the four fingers bend toward the palm at the knuckles (up to about 1.5).
+//   fingers:  they bend further at the middle joints (up to about 1.7).
+//   thumbOut: the thumb swings away from the index finger in the plane of the palm (up to about 1.2).
+//   thumbIn:  the thumb closes over the palm toward the little finger (up to about .9).
+// The hand is 18 cm long from the wrist joint. `fingertipAt`, `thumbTipAt` and `handSize` in
+// src/three/hand.ts give the resulting tip positions and the distances to the palm and knuckles.
+export interface HandShape { knuckles?: number; fingers?: number; thumbOut?: number; thumbIn?: number }
 export interface Pose {
   halves: [Half, Half];
   hands?: [HandMode, HandMode];
   feet?: [FootMode, FootMode];
   held?: HeldProp;
   handAims?: [HandAim | undefined, HandAim | undefined];
+  handShapes?: [HandShape | undefined, HandShape | undefined];
   // For a 'free' foot: the ankle-to-toe direction, replacing the right angle to the shin (ankle circles).
   // For a 'kneel' foot: the horizontal direction the knees point, replacing the face-and-crown estimate.
   footAims?: [Vec | undefined, Vec | undefined];
   // For a 'free' foot: the direction the sole faces, replacing the shin direction (soles together, a foot on its edge).
   soleAims?: [Vec | undefined, Vec | undefined];
   spine: readonly Vec[];
+  // The direction of the pelvis's long axis, from the tail toward the lower back, when it tilts
+  // independently of the first spine segment. The lower back bends to join it to the trunk.
+  pelvis?: Vec;
   crown: Vec;
   face: Vec;
   contacts: readonly Vec[];
@@ -105,4 +117,53 @@ export function pulse(t: number) {
 export function bilateral(t: number) {
   const p = Math.min(1,Math.max(0,t));
   return { sign: (p < .5 ? -1 : 1) as Side, amount: pulse(p < .5 ? p*2 : (p-.5)*2) };
+}
+
+const cross = (a: Vec, b: Vec): Vec => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+
+export interface PelvisFrame { centre: Vec; up: Vec; lateral: Vec; front: Vec }
+
+/**
+ * The pelvis as the figure draws it: `up` along its long axis toward the lower back, `lateral` from
+ * halves[0]'s hip joint toward halves[1]'s and `front` out of the belly. Measure hip angles against
+ * this frame, not against the whole trunk.
+ */
+export function pelvisFrame(pose: Pose): PelvisFrame {
+  const [start, next] = pose.spine;
+  const across = unit(sub(pose.halves[1].leg[0], pose.halves[0].leg[0]));
+  const axis = unit(pose.pelvis ?? sub(next, start));
+  const up = unit(sub(axis, scale(across, dot(axis, across))));
+  // The front is on the face's side of the chest; the shoulder line and the hip line run the same way.
+  const shoulders = sub(pose.halves[1].arm[0], pose.halves[0].arm[0]);
+  const chestFront = cross(shoulders, sub(pose.crown, pose.spine[pose.spine.length - 1]));
+  const sign = dot(chestFront, pose.face) < 0 ? -1 : 1;
+  return { centre: start, up, lateral: across, front: scale(cross(across, up), sign) };
+}
+
+// The stiff pelvis below the lower back, and the part of the spine that bends when it tilts (cm).
+const pelvisLength = 10;
+const lumbarLength = 18;
+
+export interface TiltedTrunk { spine: Vec[]; pelvis: Vec; hip: Vec; joint: (side: Side) => Vec }
+
+/**
+ * A trunk whose chest stays at `chest` while the pelvis tilts `tilt` radians: positive tucks the
+ * tail toward `front` (posterior tilt, the lower back rounds), negative arches the lower back.
+ * `toHips` points from the chest to the hips of the untilted trunk. Spread the result into the
+ * pose: `spine` and `pelvis`, with each leg starting at `joint(side)`, `halfHips` cm along `lateral`.
+ */
+export function tiltedTrunk(chest: Vec, toHips: Vec, front: Vec, tilt: number, lateral: Vec = [1,0,0], halfHips = 10): TiltedTrunk {
+  const tail = unit(toHips);
+  const ahead = unit(sub(front, scale(tail, dot(front, tail))));
+  const at = (angle: number) => add(scale(tail, Math.cos(angle)), scale(ahead, Math.sin(angle)));
+  const segments = 8;
+  const chord = lengths.trunk / segments;
+  const bendStart = lengths.trunk - pelvisLength - lumbarLength;
+  const points: Vec[] = [chest];
+  for (let k = 0; k < segments; k++) {
+    const share = Math.min(1, Math.max(0, ((k + .5) * chord - bendStart) / lumbarLength));
+    points.push(along(points[k], at(tilt * share), chord));
+  }
+  const hip = points[segments];
+  return { spine: points.reverse(), pelvis: scale(at(tilt), -1), hip, joint: (side) => add(hip, scale(unit(lateral), side * halfHips)) };
 }

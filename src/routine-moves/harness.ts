@@ -225,6 +225,8 @@ export function checkThumbs(move: RoutineMove) {
         const palm = new Vector3(0, -1, 0).applyQuaternion(hand.quaternion);
         const thumb = hand.getObjectByName('thumb')!.getWorldPosition(new Vector3())
           .sub(hand.getObjectByName('palm')!.getWorldPosition(new Vector3()));
+        // Across the hand only: the thumb's middle also lies further along the fingers than the palm's.
+        thumb.addScaledVector(fingers, -thumb.dot(fingers));
         const radial = fingers.clone().cross(palm).multiplyScalar(right ? 1 : -1);
         if (thumb.dot(radial) <= 0) add(`half ${half} (${right ? 'right' : 'left'}) thumb is on the little-finger side at ${i / 40}`);
         const fore = wrist.clone().sub(elbow).normalize();
